@@ -1,0 +1,38 @@
+# Valores de ejemplo. Sustituir los hosts ficticios del archivo .env.example.
+# El consumidor Robotín debe expandir ${VARIABLE} antes de abrir MCP.
+servers:
+  medicina:
+    owner: Gahel
+    computer: PC1
+    url: "${MEDICINA_MCP_URL}"
+    transport: streamable-http
+    path: /mcp
+    port: 8001
+  soporte:
+    owner: Gahel
+    computer: PC1
+    url: "${SOPORTE_MCP_URL}"
+    transport: streamable-http
+    path: /mcp
+    port: 8002
+  marketing:
+    owner: Diego
+    computer: PC2
+    url: "${MARKETING_MCP_URL}"
+    transport: streamable-http
+    path: /mcp
+    port: 8003
+  base_datos:
+    owner: Diego
+    computer: PC2
+    url: "${BASE_DATOS_MCP_URL}"
+    transport: streamable-http
+    path: /mcp
+    port: 8004
+  citas:
+    owner: Bruce
+    computer: PC3
+    url: "${CITAS_MCP_URL}"
+    transport: streamable-http
+    path: /mcp
+    port: 8005
