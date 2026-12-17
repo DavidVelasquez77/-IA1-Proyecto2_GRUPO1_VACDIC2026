@@ -1,0 +1,9 @@
+{
+  "fixture_only": true,
+  "scenario": "success",
+  "card": "citas",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "listar_servicios" },
+  "sample": { "result": [{ "servicio": "SERVICIO-DEMO", "duracion_minutos": 30, "sucursal": "SUC-DEMO" }] },
+  "note": "Servicio y sucursal sintéticos; no representan horarios ni disponibilidad real."
+}

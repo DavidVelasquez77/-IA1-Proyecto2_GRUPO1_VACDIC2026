@@ -1,0 +1,9 @@
+{
+  "fixture_only": true,
+  "scenario": "permission_denied",
+  "card": "medicina",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "diagnosticar" },
+  "expected": { "outcome": "denied", "data_returned": false },
+  "note": "El rol cliente no carga Medicina según PR2. No fija un código de error MCP."
+}

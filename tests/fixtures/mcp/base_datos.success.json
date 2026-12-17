@@ -1,0 +1,9 @@
+{
+  "fixture_only": true,
+  "scenario": "success",
+  "card": "base_datos",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "listar_vistas" },
+  "sample": { "result": [{ "nombre": "vista-demo-catalogo-publico", "descripcion": "Vista sintética de prueba" }] },
+  "note": "Nombre y descripción ficticios; Diego debe publicar los nombres reales de vistas."
+}

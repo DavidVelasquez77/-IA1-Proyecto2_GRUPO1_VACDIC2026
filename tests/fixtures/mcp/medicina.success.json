@@ -1,0 +1,12 @@
+{
+  "fixture_only": true,
+  "scenario": "success",
+  "card": "medicina",
+  "role": "farmaceutico",
+  "operation": { "kind": "tool", "name": "revisar_existencias" },
+  "sample": {
+    "arguments": { "medicamento": "MED-DEMO", "sucursal": "SUC-DEMO" },
+    "result": { "unidades_disponibles": 3 }
+  },
+  "note": "IDs y cantidad sintéticos; no es dato clínico ni de inventario real."
+}

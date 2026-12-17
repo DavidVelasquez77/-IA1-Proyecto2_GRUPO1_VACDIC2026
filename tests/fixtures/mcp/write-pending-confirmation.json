@@ -1,0 +1,10 @@
+{
+  "fixture_only": true,
+  "scenario": "write_pending_confirmation",
+  "card": "citas",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "agendar_cita" },
+  "arguments": { "servicio": "SERVICIO-DEMO", "sucursal": "SUC-DEMO", "inicio": "FECHA-HORA-PENDIENTE-DE-ESQUEMA" },
+  "expected": { "confirmation": "pending", "tool_invoked": false },
+  "note": "La fecha es marcador, no ISO ejecutable. Bruce debe publicar el formato; no llamar al servidor antes de confirmar."
+}
