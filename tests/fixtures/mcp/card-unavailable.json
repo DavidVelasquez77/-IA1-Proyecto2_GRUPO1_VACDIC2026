@@ -1,0 +1,9 @@
+{
+  "fixture_only": true,
+  "scenario": "card_unavailable",
+  "card": "citas",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "consultar_disponibilidad" },
+  "expected": { "outcome": "unavailable", "do_not_claim_success": true },
+  "note": "Simula timeout/desconexión; el timeout y el texto final de error quedan por acordar."
+}

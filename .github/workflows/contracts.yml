@@ -1,0 +1,26 @@
+name: Contratos iniciales de Robotín
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-contracts:
+    name: Validar configuración y fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencia de validación
+        run: python -m pip install -r requirements-ci.txt
+      - name: Validar contratos MCP
+        run: python scripts/validate_contracts.py
+      - name: Comprobar rechazo de configuración inválida
+        run: python -m unittest discover -s tests -v

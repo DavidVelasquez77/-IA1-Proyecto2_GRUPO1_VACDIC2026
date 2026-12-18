@@ -1,0 +1,12 @@
+{
+  "fixture_only": true,
+  "scenario": "success",
+  "card": "marketing",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "productos_relacionados" },
+  "sample": {
+    "arguments": { "producto": "PRODUCTO-DEMO", "n": 1 },
+    "result": [{ "producto": "PRODUCTO-RELACIONADO-DEMO", "soporte": 0.1, "confianza": 0.5, "lift": 1.2 }]
+  },
+  "note": "Producto y métricas sintéticos; no constituyen una recomendación real."
+}

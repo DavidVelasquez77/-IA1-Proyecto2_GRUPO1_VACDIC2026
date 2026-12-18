@@ -1,0 +1,157 @@
+# Nombres y permisos tomados de PR2.pdf, secciones de cada tarjeta.
+# Los esquemas MCP de argumentos y resultados los publica cada responsable.
+tool_catalog:
+  medicina:
+    - diagnosticar
+    - recomendar_medicamento
+    - verificar_interacciones
+    - revisar_existencias
+    - sugerir_alternativa
+  soporte:
+    - buscar_producto
+    - consultar_precio
+    - consultar_politica
+    - reindexar_catalogo
+    - buscar_en_internet # opcional en PR2; nunca para precios o existencias
+  marketing:
+    - evaluar_k
+    - segmentar_clientes
+    - describir_segmento
+    - segmento_de_cliente
+    - riesgo_abandono
+    - clientes_en_riesgo
+    - productos_relacionados
+    - proponer_campana
+  base_datos:
+    - listar_vistas
+    - describir_vista
+    - consultar
+    - explicar_consulta
+  citas:
+    - listar_servicios
+    - consultar_disponibilidad
+    - agendar_cita
+    - mis_citas
+    - cancelar_cita
+    - agenda_sucursal
+    - registrar_asistencia
+
+resource_catalog:
+  medicina:
+    - medicina://enfermedades
+    - medicina://medicamentos/{principio_activo}
+    - medicina://signos-alarma
+  soporte:
+    - soporte://indice
+    - soporte://documentos
+    - soporte://documentos/{id}
+  marketing:
+    - marketing://variables
+    - marketing://segmentacion/actual
+    - marketing://segmentos/{id}
+    - marketing://modelos/abandono
+    - marketing://reglas-asociacion
+  base_datos:
+    - bd://vistas
+    - bd://vistas/{nombre}
+  citas:
+    - citas://servicios
+    - citas://politica-cancelacion
+    - citas://agenda/{sucursal}/{fecha}
+
+prompt_catalog:
+  medicina:
+    - consulta_paciente
+    - revisar_tratamiento
+  soporte:
+    - atencion_cliente
+    - comparar_productos
+  marketing:
+    - plan_de_campanas
+    - explicar_segmentacion
+    - plan_de_retencion
+  base_datos:
+    - pregunta_a_sql
+  citas:
+    - agendar_guiado
+    - resumen_agenda
+
+roles:
+  cliente:
+    cards:
+      soporte:
+        tools: [buscar_producto, consultar_precio, consultar_politica, buscar_en_internet]
+        resources: [soporte://indice, soporte://documentos, "soporte://documentos/{id}"]
+        prompts: [atencion_cliente, comparar_productos]
+      base_datos:
+        tools: [listar_vistas, describir_vista, consultar]
+        resources: [bd://vistas, "bd://vistas/{nombre}"]
+        prompts: [pregunta_a_sql]
+      citas:
+        tools: [listar_servicios, consultar_disponibilidad, agendar_cita, mis_citas, cancelar_cita]
+        resources: [citas://servicios, citas://politica-cancelacion]
+        prompts: [agendar_guiado]
+      marketing:
+        tools: [productos_relacionados]
+        resources: []
+        prompts: []
+  farmaceutico:
+    cards:
+      medicina:
+        tools: [diagnosticar, recomendar_medicamento, verificar_interacciones, revisar_existencias, sugerir_alternativa]
+        resources: [medicina://enfermedades, "medicina://medicamentos/{principio_activo}", medicina://signos-alarma]
+        prompts: [consulta_paciente, revisar_tratamiento]
+      soporte:
+        tools: [buscar_producto, consultar_precio, consultar_politica, buscar_en_internet]
+        resources: [soporte://indice, soporte://documentos, "soporte://documentos/{id}"]
+        prompts: [atencion_cliente, comparar_productos]
+      base_datos:
+        tools: [listar_vistas, describir_vista, consultar]
+        resources: [bd://vistas, "bd://vistas/{nombre}"]
+        prompts: [pregunta_a_sql]
+      citas:
+        tools: [listar_servicios, consultar_disponibilidad, agendar_cita, cancelar_cita, agenda_sucursal, registrar_asistencia]
+        resources: [citas://servicios, citas://politica-cancelacion, "citas://agenda/{sucursal}/{fecha}"]
+        prompts: [agendar_guiado, resumen_agenda]
+      marketing:
+        tools: [productos_relacionados]
+        resources: []
+        prompts: []
+  gerente:
+    cards:
+      medicina:
+        tools: [diagnosticar, recomendar_medicamento, verificar_interacciones, revisar_existencias, sugerir_alternativa]
+        resources: [medicina://enfermedades, "medicina://medicamentos/{principio_activo}", medicina://signos-alarma]
+        prompts: [consulta_paciente, revisar_tratamiento]
+      soporte:
+        tools: [buscar_producto, consultar_precio, consultar_politica, reindexar_catalogo, buscar_en_internet]
+        resources: [soporte://indice, soporte://documentos, "soporte://documentos/{id}"]
+        prompts: [atencion_cliente, comparar_productos]
+      marketing:
+        tools: [evaluar_k, segmentar_clientes, describir_segmento, segmento_de_cliente, riesgo_abandono, clientes_en_riesgo, productos_relacionados, proponer_campana]
+        resources: [marketing://variables, marketing://segmentacion/actual, "marketing://segmentos/{id}", marketing://modelos/abandono, marketing://reglas-asociacion]
+        prompts: [plan_de_campanas, explicar_segmentacion, plan_de_retencion]
+      base_datos:
+        tools: [listar_vistas, describir_vista, consultar, explicar_consulta]
+        resources: [bd://vistas, "bd://vistas/{nombre}"]
+        prompts: [pregunta_a_sql]
+      citas:
+        tools: [listar_servicios, consultar_disponibilidad, agenda_sucursal]
+        resources: [citas://servicios, citas://politica-cancelacion, "citas://agenda/{sucursal}/{fecha}"]
+        prompts: [resumen_agenda]
+
+# PR2 marca estas tools como modificadoras (✎). Robotín pide confirmación
+# explícita antes de invocarlas; cancelar la confirmación no ejecuta la tool.
+write_actions:
+  - card: soporte
+    tool: reindexar_catalogo
+    confirmation: required
+  - card: citas
+    tool: agendar_cita
+    confirmation: required
+  - card: citas
+    tool: cancelar_cita
+    confirmation: required
+  - card: citas
+    tool: registrar_asistencia
+    confirmation: required

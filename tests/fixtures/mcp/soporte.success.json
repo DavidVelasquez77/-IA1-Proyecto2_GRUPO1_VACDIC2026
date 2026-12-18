@@ -1,0 +1,12 @@
+{
+  "fixture_only": true,
+  "scenario": "success",
+  "card": "soporte",
+  "role": "cliente",
+  "operation": { "kind": "tool", "name": "consultar_precio" },
+  "sample": {
+    "arguments": { "producto": "PRODUCTO-DEMO", "presentacion": "PRESENTACION-DEMO" },
+    "result": { "encontrado": true, "precio": "Q 12.34", "fuente": "catalogo-demo.csv, fila 1" }
+  },
+  "note": "Producto, importe y fuente ficticios; solo ilustran una respuesta con cita."
+}
