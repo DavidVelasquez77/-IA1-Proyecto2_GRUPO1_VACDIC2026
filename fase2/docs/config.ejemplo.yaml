@@ -1,0 +1,63 @@
+# Configuración de ejemplo del pipeline de Fase 2 (contracts/pipeline.md).
+# Valores ficticios. La cadena de conexión real se toma de la variable de entorno.
+version: 1
+
+origen:
+  postgres:
+    url_env: FASE2_DATABASE_URL   # ej. postgresql://usuario:***@host:5433/farmacia (no versionar)
+    esquema: farmacia
+  practica:
+    directorio: datos/practica    # Carpeta practica/ del paquete del auxiliar
+    formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]
+
+salida:
+  directorio: salidas/fase2       # Se crea una subcarpeta por corrida
+
+fecha_corte: "2026-11-29"   # Domingo de la última semana completa
+zona_horaria: America/Guatemala
+
+# Las carpetas tests/fixtures/pipeline/* las crea #21 con salidas simuladas.
+etapas:
+  limpieza:
+    modo: real
+    comando: [python, -m, fase2.limpieza]
+    depende_de: []
+    salidas_obligatorias:
+      - datos/cliente.csv
+      - datos/detalle_venta.csv
+      - datos/producto.csv
+      - datos/sucursal.csv
+      - datos/venta.csv
+      - reporte_calidad.json
+    parametros:
+      tabla_equivalencias: fase2/docs/muestras/equivalencias.csv
+  pronostico:
+    modo: simulada
+    fixture_dir: docs/fase-2/fixtures
+    depende_de: [limpieza]
+    salidas_obligatorias: [pronostico-compras-ejemplo.csv]
+    parametros:
+      horizonte_semanas: 4
+      modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
+  compras:
+    modo: simulada
+    fixture_dir: tests/fixtures/pipeline/compras
+    depende_de: [pronostico]
+    salidas_obligatorias: ["*.csv", sin_correspondencia.csv]
+  reglas:
+    modo: simulada
+    fixture_dir: tests/fixtures/pipeline/reglas
+    depende_de: [limpieza]
+    salidas_obligatorias: [reglas.json, metrics.json]
+    parametros:
+      min_support: 0.01
+      min_confidence: 0.2
+      min_lift: 1.0
+  abandono:
+    modo: simulada
+    fixture_dir: tests/fixtures/pipeline/abandono
+    depende_de: [limpieza]
+    salidas_obligatorias: [model.onnx, metrics.json]
+    parametros:
+      dias_abandono: 60
+      regla_base_dias: 45

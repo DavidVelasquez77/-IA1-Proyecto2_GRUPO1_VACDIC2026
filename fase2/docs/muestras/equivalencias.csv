@@ -1,0 +1,9 @@
+tabla,campo,valor_original,valor_normalizado
+cliente,genero,F,femenino
+cliente,genero,fem,femenino
+cliente,genero,Femenino,femenino
+cliente,genero,M,masculino
+cliente,genero,masc,masculino
+cliente,genero,Masculino,masculino
+sucursal,estado,Abierta,abierta
+sucursal,estado,Cerrada,cerrada

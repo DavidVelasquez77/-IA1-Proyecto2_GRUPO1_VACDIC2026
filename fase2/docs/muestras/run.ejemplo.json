@@ -1,0 +1,127 @@
+{
+  "run_id": "fixture-dev-001",
+  "estado": "completada",
+  "etapa_fallida": null,
+  "fecha_corte": "2026-11-29",
+  "zona_horaria": "America/Guatemala",
+  "inicio": "2026-12-20T17:58:10-06:00",
+  "fin": "2026-12-20T18:00:00-06:00",
+  "duracion_s": 110,
+  "origen": {
+    "postgres": {
+      "host": "farmacia-demo.tailnet.invalid",
+      "base": "farmacia",
+      "leido_en": "2026-12-20T17:58:12-06:00",
+      "tablas": {
+        "venta": 3,
+        "detalle_venta": 4,
+        "producto": 3,
+        "sucursal": 2,
+        "cliente": 2
+      }
+    },
+    "practica": {
+      "directorio": "datos/practica",
+      "archivos": [
+        {
+          "archivo": "practica/cliente.csv",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "filas": 3
+        },
+        {
+          "archivo": "practica/detalle_venta.csv",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "filas": 7
+        },
+        {
+          "archivo": "practica/producto.csv",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "filas": 5
+        },
+        {
+          "archivo": "practica/sucursal.csv",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "filas": 2
+        },
+        {
+          "archivo": "practica/venta.csv",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "filas": 4
+        }
+      ]
+    }
+  },
+  "etapas": [
+    {
+      "nombre": "limpieza",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 4.2,
+      "archivos": [
+        "limpieza/datos/cliente.csv",
+        "limpieza/datos/detalle_venta.csv",
+        "limpieza/datos/producto.csv",
+        "limpieza/datos/sucursal.csv",
+        "limpieza/datos/venta.csv",
+        "limpieza/reporte_calidad.json",
+        "limpieza/reporte_calidad.md"
+      ]
+    },
+    {
+      "nombre": "pronostico",
+      "modo": "simulada",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 0.1,
+      "archivos": [
+        "pronostico/pronostico-compras-ejemplo.csv"
+      ]
+    },
+    {
+      "nombre": "compras",
+      "modo": "simulada",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 0.1,
+      "archivos": [
+        "compras/orden-proveedor-demo.csv",
+        "compras/sin_correspondencia.csv"
+      ]
+    },
+    {
+      "nombre": "reglas",
+      "modo": "simulada",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 0.1,
+      "archivos": [
+        "reglas/reglas.json",
+        "reglas/metrics.json"
+      ]
+    },
+    {
+      "nombre": "abandono",
+      "modo": "simulada",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 0.1,
+      "archivos": [
+        "abandono/model.onnx",
+        "abandono/metrics.json"
+      ]
+    },
+    {
+      "nombre": "empaquetar",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 0.3,
+      "archivos": [
+        "paquete/models/manifest.json"
+      ]
+    }
+  ],
+  "paquete": "paquete/models",
+  "note": "Corrida ficticia con etapas simuladas. Nunca incluye usuario, contraseña ni cadena de conexión."
+}
