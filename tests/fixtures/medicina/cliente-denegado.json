@@ -1,0 +1,25 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "cliente",
+  "scenario": "permission_denied",
+  "operation": {
+    "kind": "tool",
+    "name": "diagnosticar",
+    "arguments": {
+      "sintomas": ["fiebre"],
+      "edad": 30,
+      "peso_kg": 70.0,
+      "embarazo": false,
+      "alergias": [],
+      "medicamentos_actuales": []
+    }
+  },
+  "expected": {
+    "outcome": "denied",
+    "data_returned": false,
+    "error_code": "FORBIDDEN_ROLE",
+    "message": "El rol 'cliente' no tiene acceso a las capacidades del servidor Medicina."
+  },
+  "note": "El rol cliente es rechazado en Capa 2 aun si intenta llamar directamente el endpoint de Medicina."
+}

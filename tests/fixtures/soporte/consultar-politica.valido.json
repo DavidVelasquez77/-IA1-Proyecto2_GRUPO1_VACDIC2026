@@ -1,0 +1,34 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "cliente",
+  "scenario": "consultar_politica_valido",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_politica",
+    "arguments": {
+      "pregunta": "¿Cuál es el plazo de devolución para productos de farmacia?"
+    }
+  },
+  "sample": {
+    "result": {
+      "encontrado": true,
+      "respuesta": "Según la política de ejemplo, las devoluciones aplican dentro de los primeros 7 días hábiles con empaque sellado y comprobante.",
+      "fuente": {
+        "tipo": "politica_md",
+        "archivo": "politica-demo-devoluciones.md",
+        "seccion": "## Devoluciones y cambios",
+        "fragmento": "Las devoluciones aplican dentro de los primeros 7 días hábiles con empaque sellado y comprobante."
+      },
+      "citas": [
+        {
+          "tipo": "politica_md",
+          "archivo": "politica-demo-devoluciones.md",
+          "seccion": "## Devoluciones y cambios",
+          "fragmento": "Las devoluciones aplican dentro de los primeros 7 días hábiles con empaque sellado y comprobante."
+        }
+      ]
+    }
+  },
+  "note": "Nombre de archivo y texto ficticios; los nombres reales de las 6 políticas entran al recibir soporte_documentos/."
+}

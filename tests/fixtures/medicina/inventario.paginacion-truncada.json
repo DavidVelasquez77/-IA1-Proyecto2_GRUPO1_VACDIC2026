@@ -1,0 +1,98 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "inventory_truncated_pagination",
+  "operation": {
+    "kind": "tool",
+    "name": "revisar_existencias",
+    "arguments": {
+      "medicamento": "principio_multipagina_demo"
+    }
+  },
+  "upstream_base_datos": {
+    "tool": "consultar",
+    "service_sub": "svc-medicina",
+    "role": "farmaceutico",
+    "vista": "farmacia.vw_inventario_vigente",
+    "pages": [
+      {
+        "page": 1,
+        "limite_aplicado": 2,
+        "truncado": true,
+        "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(principio_activo) = LOWER('principio_multipagina_demo') ORDER BY producto_id, sucursal_id",
+        "ultimo_cursor": { "producto_id": 910, "sucursal_id": 2 }
+      },
+      {
+        "page": 2,
+        "limite_aplicado": 2,
+        "truncado": false,
+        "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(principio_activo) = LOWER('principio_multipagina_demo') AND (producto_id, sucursal_id) > (910, 2) ORDER BY producto_id, sucursal_id",
+        "ultimo_cursor": { "producto_id": 910, "sucursal_id": 3 }
+      }
+    ]
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "motivo": null,
+      "vista": "farmacia.vw_inventario_vigente",
+      "requiere_precision": false,
+      "paginas_consultadas": 2,
+      "resultado_parcial": false,
+      "truncado": false,
+      "total_filas_consultadas": 3,
+      "items": [
+        {
+          "producto_id": 910,
+          "producto": "Producto Multipágina Demo",
+          "principio_activo": "principio_multipagina_demo",
+          "presentacion": "tabletas 250 mg x 12",
+          "requiere_receta": false,
+          "sucursal_id": 1,
+          "sucursal": "Zona 1",
+          "region": "Metropolitana",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 12
+        },
+        {
+          "producto_id": 910,
+          "producto": "Producto Multipágina Demo",
+          "principio_activo": "principio_multipagina_demo",
+          "presentacion": "tabletas 250 mg x 12",
+          "requiere_receta": false,
+          "sucursal_id": 2,
+          "sucursal": "Zona 10",
+          "region": "Metropolitana",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 5
+        },
+        {
+          "producto_id": 910,
+          "producto": "Producto Multipágina Demo",
+          "principio_activo": "principio_multipagina_demo",
+          "presentacion": "tabletas 250 mg x 12",
+          "requiere_receta": false,
+          "sucursal_id": 3,
+          "sucursal": "Quetzaltenango",
+          "region": "Occidente",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 9
+        }
+      ],
+      "sucursales_sin_existencias": [],
+      "total_filas": 3
+    },
+    "fallback_partial_result": {
+      "estado": "resultado_valido",
+      "resultado_parcial": true,
+      "truncado": true,
+      "motivo": "limite_paginacion_alcanzado",
+      "aviso": "Base de datos mantuvo truncado: true tras alcanzar el máximo de páginas; existen registros adicionales sin recuperar."
+    }
+  },
+  "note": "Cubre truncado: true de base-datos.md: paginación determinista por cursor (producto_id, sucursal_id) o marca explícita de resultado_parcial: true."
+}

@@ -1,0 +1,27 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "cliente",
+  "scenario": "consultar_precio_sin_coincidencia",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_precio",
+    "arguments": {
+      "producto": "Jarabe Inventado XYZ"
+    }
+  },
+  "sample": {
+    "result": {
+      "encontrado": false,
+      "requiere_precision": false,
+      "motivo": "producto_no_encontrado",
+      "producto": "Jarabe Inventado XYZ",
+      "presentacion": null,
+      "precio_q": null,
+      "precio_formateado": null,
+      "fuente": null,
+      "mensaje": "No existe una fila exacta en el catálogo indexado para 'Jarabe Inventado XYZ'; no se proporciona precio estimado."
+    }
+  },
+  "note": "Producto ausente: encontrado false y ningún precio numérico ni texto con importe."
+}

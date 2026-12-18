@@ -1,0 +1,27 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "gerente",
+  "scenario": "reindexar_gerente_valido",
+  "operation": {
+    "kind": "tool",
+    "name": "reindexar_catalogo",
+    "arguments": {
+      "ruta": "soporte_documentos_demo"
+    }
+  },
+  "expected": {
+    "requires_confirmation_in_robotin": true,
+    "path_traversal_checked": true
+  },
+  "sample": {
+    "result": {
+      "estado": "reindexado",
+      "ruta_autorizada": "soporte_documentos_demo",
+      "documentos_indexados": 7,
+      "fragmentos_indexados": 42,
+      "indice_anterior_preservado_en_fallo": true
+    }
+  },
+  "note": "Simula reindexación atómica autorizada por gerente tras confirmación explícita en Robotín."
+}

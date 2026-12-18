@@ -1,0 +1,46 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "diagnosticar_valido",
+  "operation": {
+    "kind": "tool",
+    "name": "diagnosticar",
+    "arguments": {
+      "sintomas": ["fiebre_alta", "odinofagia", "exudado_amigdalar"],
+      "edad": 28,
+      "peso_kg": 70.0,
+      "embarazo": false,
+      "alergias": ["penicilina"],
+      "medicamentos_actuales": []
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "requiere_referencia": false,
+      "destino_referencia": null,
+      "alarmas_detectadas": [],
+      "diagnosticos_compatibles": [
+        {
+          "enfermedad_id": "faringitis_demo",
+          "nombre": "Faringitis bacteriana (ficticio)",
+          "nivel_probabilidad": "alto",
+          "puntaje_reglas": 0.85,
+          "criterios_cumplidos": ["fiebre_alta", "odinofagia", "exudado_amigdalar"],
+          "reglas_activadas": ["r_diag_faringitis_demo"],
+          "justificacion": "Cumple los criterios mínimos modelados en Prolog sin exclusiones activas."
+        }
+      ],
+      "diagnosticos_descartados": [
+        {
+          "enfermedad_id": "resfriado_demo",
+          "motivo": "Excluida por fiebre alta y exudado amigdalar.",
+          "regla_id": "r_excl_resfriado_demo"
+        }
+      ],
+      "aviso_academico": "Resultado académico con fines de simulación; no sustituye evaluación médica profesional."
+    }
+  },
+  "note": "Caso clínico completamente ficticio para pruebas unitarias y mocks de Robotín."
+}

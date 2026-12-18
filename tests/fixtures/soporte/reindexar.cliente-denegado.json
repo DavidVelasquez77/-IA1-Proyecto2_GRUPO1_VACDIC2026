@@ -1,0 +1,18 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "cliente",
+  "scenario": "permission_denied",
+  "operation": {
+    "kind": "tool",
+    "name": "reindexar_catalogo",
+    "arguments": {}
+  },
+  "expected": {
+    "outcome": "denied",
+    "data_returned": false,
+    "error_code": "FORBIDDEN_ROLE",
+    "message": "El rol 'cliente' no está autorizado para ejecutar reindexar_catalogo; solo gerente."
+  },
+  "note": "Solo gerente puede invocar reindexar_catalogo y requiere confirmación explícita en Robotín."
+}

@@ -1,0 +1,32 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "inventory_not_found",
+  "operation": {
+    "kind": "tool",
+    "name": "revisar_existencias",
+    "arguments": {
+      "medicamento": "MedicamentoInexistente",
+      "sucursal": "Zona 10"
+    }
+  },
+  "upstream_base_datos": {
+    "tool": "consultar",
+    "service_sub": "svc-medicina",
+    "role": "farmaceutico",
+    "vista": "farmacia.vw_inventario_vigente",
+    "total_filas": 0
+  },
+  "sample": {
+    "result": {
+      "estado": "sin_resultados",
+      "motivo": "no_encontrado",
+      "vista": "farmacia.vw_inventario_vigente",
+      "requiere_precision": false,
+      "items": [],
+      "total_filas": 0
+    }
+  },
+  "note": "total_filas = 0 distingue producto o sucursal inexistente de un producto conocido con existencias = 0."
+}

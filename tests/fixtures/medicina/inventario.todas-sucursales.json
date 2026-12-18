@@ -1,0 +1,88 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "inventory_all_branches_with_stock",
+  "operation": {
+    "kind": "tool",
+    "name": "revisar_existencias",
+    "arguments": {
+      "medicamento": "ácido acetilsalicílico"
+    }
+  },
+  "upstream_base_datos": {
+    "tool": "consultar",
+    "service_sub": "svc-medicina",
+    "role": "farmaceutico",
+    "vista": "farmacia.vw_inventario_vigente",
+    "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(principio_activo) = LOWER('ácido acetilsalicílico') ORDER BY producto_id, sucursal_id",
+    "total_filas": 4,
+    "truncado": false
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "motivo": "multiples_productos_sin_fusionar",
+      "vista": "farmacia.vw_inventario_vigente",
+      "requiere_precision": true,
+      "resultado_parcial": false,
+      "truncado": false,
+      "total_filas_consultadas": 4,
+      "items": [
+        {
+          "producto_id": 1,
+          "producto": "Aspirina",
+          "principio_activo": "ácido acetilsalicílico",
+          "presentacion": "tabletas 500 mg x 20",
+          "requiere_receta": false,
+          "sucursal_id": 1,
+          "sucursal": "Zona 1",
+          "region": "Metropolitana",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 18
+        },
+        {
+          "producto_id": 2,
+          "producto": "Ácido acetilsalicílico",
+          "principio_activo": "ácido acetilsalicílico",
+          "presentacion": "tabletas 500 mg x 20",
+          "requiere_receta": false,
+          "sucursal_id": 1,
+          "sucursal": "Zona 1",
+          "region": "Metropolitana",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 35
+        },
+        {
+          "producto_id": 2,
+          "producto": "Ácido acetilsalicílico",
+          "principio_activo": "ácido acetilsalicílico",
+          "presentacion": "tabletas 500 mg x 20",
+          "requiere_receta": false,
+          "sucursal_id": 3,
+          "sucursal": "Quetzaltenango",
+          "region": "Occidente",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 24
+        }
+      ],
+      "sucursales_sin_existencias": [
+        {
+          "producto_id": 1,
+          "producto": "Aspirina",
+          "principio_activo": "ácido acetilsalicílico",
+          "presentacion": "tabletas 500 mg x 20",
+          "sucursal_id": 2,
+          "sucursal": "Zona 10",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 0
+        }
+      ],
+      "total_filas": 3
+    }
+  },
+  "note": "El SQL no excluye existencias = 0; Medicina conserva la evidencia de sucursales en 0 en sucursales_sin_existencias antes de filtrar items con existencias > 0, y separa producto_id sin fusionar stock."
+}

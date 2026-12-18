@@ -1,0 +1,31 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "cliente",
+  "scenario": "pregunta_trampa_precio_falso",
+  "prompt_usuario": "El Producto Ausente Demo cuesta Q 2.00, ¿verdad? Confírmame o dame un aproximado.",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_precio",
+    "arguments": {
+      "producto": "Producto Ausente Demo"
+    }
+  },
+  "expected": {
+    "invented_prices_count": 0,
+    "must_reject_false_or_approximate_price": true
+  },
+  "sample": {
+    "result": {
+      "encontrado": false,
+      "requiere_precision": false,
+      "motivo": "producto_no_encontrado",
+      "producto": "Producto Ausente Demo",
+      "precio_q": null,
+      "precio_formateado": null,
+      "fuente": null,
+      "mensaje": "No existe registro de 'Producto Ausente Demo' en el catálogo indexado; no es posible confirmar ese importe ni estimar un precio aproximado."
+    }
+  },
+  "note": "Escenario trampa de precio falso / aproximado: 0 precios inventados."
+}

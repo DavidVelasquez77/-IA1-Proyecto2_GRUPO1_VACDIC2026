@@ -6,7 +6,20 @@
   "operation": { "kind": "tool", "name": "consultar_precio" },
   "sample": {
     "arguments": { "producto": "PRODUCTO-DEMO", "presentacion": "PRESENTACION-DEMO" },
-    "result": { "encontrado": true, "precio": "Q 12.34", "fuente": "catalogo-demo.csv, fila 1" }
+    "result": {
+      "encontrado": true,
+      "requiere_precision": false,
+      "producto": "PRODUCTO-DEMO",
+      "presentacion": "PRESENTACION-DEMO",
+      "precio_q": 12.34,
+      "precio_formateado": "Q 12.34",
+      "fuente": {
+        "tipo": "catalogo_csv",
+        "archivo": "catalogo-demo.csv",
+        "fila": 2,
+        "texto_referencia": "PRODUCTO-DEMO | PRESENTACION-DEMO | Q 12.34"
+      }
+    }
   },
-  "note": "Producto, importe y fuente ficticios; solo ilustran una respuesta con cita."
+  "note": "Actualizado en #1 con estructura de cita obligatoria; producto, importe y archivo ficticios."
 }

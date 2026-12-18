@@ -1,0 +1,48 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "farmaceutico",
+  "scenario": "consultar_precio_varias_presentaciones",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_precio",
+    "arguments": {
+      "producto": "Producto Demo Multi"
+    }
+  },
+  "sample": {
+    "result": {
+      "encontrado": false,
+      "requiere_precision": true,
+      "motivo": "multiples_presentaciones",
+      "producto": "Producto Demo Multi",
+      "precio_q": null,
+      "opciones": [
+        {
+          "presentacion": "tabletas 500 mg x 10",
+          "precio_q": 11.25,
+          "precio_formateado": "Q 11.25",
+          "fuente": {
+            "tipo": "catalogo_csv",
+            "archivo": "catalogo.csv",
+            "fila": 7,
+            "texto_referencia": "Producto Demo Multi | tabletas 500 mg x 10 | Q 11.25"
+          }
+        },
+        {
+          "presentacion": "jarabe 120 ml",
+          "precio_q": 29.0,
+          "precio_formateado": "Q 29.00",
+          "fuente": {
+            "tipo": "catalogo_csv",
+            "archivo": "catalogo.csv",
+            "fila": 8,
+            "texto_referencia": "Producto Demo Multi | jarabe 120 ml | Q 29.00"
+          }
+        }
+      ],
+      "mensaje": "Existen múltiples presentaciones para 'Producto Demo Multi'. Especifique la presentación exacta deseada."
+    }
+  },
+  "note": "No elige arbitrariamente ni fusiona precios cuando faltó especificar presentación."
+}

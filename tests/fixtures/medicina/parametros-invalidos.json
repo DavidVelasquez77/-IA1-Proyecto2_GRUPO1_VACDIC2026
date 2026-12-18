@@ -1,0 +1,37 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "validation_error",
+  "operation": {
+    "kind": "tool",
+    "name": "diagnosticar",
+    "arguments": {
+      "sintomas": ["fiebre"],
+      "edad": -3,
+      "peso_kg": 0,
+      "embarazo": false,
+      "alergias": [],
+      "medicamentos_actuales": []
+    }
+  },
+  "expected": {
+    "outcome": "error",
+    "estado": "error_validacion",
+    "error_code": "VALIDATION_ERROR",
+    "invalid_fields": ["edad", "peso_kg"],
+    "prolog_invoked": false
+  },
+  "sample": {
+    "result": {
+      "estado": "error_validacion",
+      "error_code": "VALIDATION_ERROR",
+      "message": "Parámetros fuera de rango válido: 'edad' debe estar entre 0 y 120; 'peso_kg' debe ser mayor a 0.",
+      "errores": [
+        { "campo": "edad", "motivo": "Debe ser un entero entre 0 y 120." },
+        { "campo": "peso_kg", "motivo": "Debe ser un número positivo mayor que 0." }
+      ]
+    }
+  },
+  "note": "Python valida tipos y rangos antes de invocar SWI-Prolog."
+}

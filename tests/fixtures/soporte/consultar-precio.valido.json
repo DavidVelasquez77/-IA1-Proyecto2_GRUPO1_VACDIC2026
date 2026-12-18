@@ -1,0 +1,32 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "cliente",
+  "scenario": "consultar_precio_valido",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_precio",
+    "arguments": {
+      "producto": "Producto Demo A",
+      "presentacion": "tabletas 500 mg x 20"
+    }
+  },
+  "sample": {
+    "result": {
+      "encontrado": true,
+      "requiere_precision": false,
+      "producto": "Producto Demo A",
+      "presentacion": "tabletas 500 mg x 20",
+      "precio_q": 18.5,
+      "precio_formateado": "Q 18.50",
+      "requiere_receta": false,
+      "fuente": {
+        "tipo": "catalogo_csv",
+        "archivo": "catalogo.csv",
+        "fila": 4,
+        "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 18.50"
+      }
+    }
+  },
+  "note": "Precio y fila ficticios para validar citación exacta de catalogo.csv (fila 1 = encabezado)."
+}

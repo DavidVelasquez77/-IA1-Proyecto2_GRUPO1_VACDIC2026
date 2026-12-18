@@ -1,0 +1,52 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "recomendar_valido_y_descarte",
+  "operation": {
+    "kind": "tool",
+    "name": "recomendar_medicamento",
+    "arguments": {
+      "diagnostico": "faringitis_demo",
+      "edad": 30,
+      "peso_kg": 68.0,
+      "embarazo": false,
+      "alergias": ["penicilina"],
+      "medicamentos_actuales": []
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "diagnostico": "faringitis_demo",
+      "requiere_referencia": false,
+      "destino_referencia": null,
+      "es_simulado": true,
+      "recomendaciones": [
+        {
+          "principio_activo": "compuesto_analgesico_demo",
+          "nombre_referencia": "Analgésico Simulado Demo",
+          "es_simulado": true,
+          "dosis_referencia": {
+            "disponible": false,
+            "valor": null,
+            "fuente_oficial": null,
+            "motivo": "Dosis de referencia sin documentar: pendiente de ficha verificable del auxiliar."
+          },
+          "regla_id": "r_rec_compuesto_demo",
+          "justificacion": "Opción ficticia compatible en Prolog sin alergia ni interacción activa."
+        }
+      ],
+      "descartados": [
+        {
+          "principio_activo": "betalactamico_demo",
+          "categoria_descarte": "alergia",
+          "motivo": "Alergia a penicilina registrada en el paciente ficticio (reactividad cruzada simulada).",
+          "regla_id": "r_desc_alergia_betalactamico_demo"
+        }
+      ],
+      "aviso_academico": "Simulación académica con medicamento ficticio; no sustituye criterio médico."
+    }
+  },
+  "note": "Medicamento completamente ficticio, dosis oficial sin documentar (fuente_oficial: null) y descarte explícito por alergia; si existe alarma prevalece referencia prioritaria."
+}

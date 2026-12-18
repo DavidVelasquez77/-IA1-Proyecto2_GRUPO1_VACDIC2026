@@ -1,0 +1,35 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "gerente",
+  "scenario": "recomendar_datos_insuficientes",
+  "operation": {
+    "kind": "tool",
+    "name": "recomendar_medicamento",
+    "arguments": {
+      "diagnostico": "infeccion_sin_ficha_demo",
+      "edad": 26,
+      "peso_kg": 60.0,
+      "embarazo": true,
+      "alergias": [],
+      "medicamentos_actuales": ["medicamento_previo_demo"]
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "informacion_insuficiente",
+      "diagnostico": "infeccion_sin_ficha_demo",
+      "requiere_referencia": false,
+      "destino_referencia": null,
+      "recomendaciones": [],
+      "descartados": [],
+      "datos_faltantes": [
+        "dosis_oficial_embarazo",
+        "interaccion_medicamento_previo_demo"
+      ],
+      "motivo": "La base clínica oficial pendiente del auxiliar no documenta seguridad en embarazo ni interacción para este diagnóstico; no se inventa dosis ni autorización.",
+      "aviso_academico": "Ausencia de información clínica nunca equivale a seguridad ni autorización."
+    }
+  },
+  "note": "Demuestra la regla de decisión abierta: no inventar dosis ni autorizaciones cuando falta fuente oficial."
+}

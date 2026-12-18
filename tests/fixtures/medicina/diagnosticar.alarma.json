@@ -1,0 +1,46 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "diagnosticar_alarma",
+  "operation": {
+    "kind": "tool",
+    "name": "diagnosticar",
+    "arguments": {
+      "sintomas": ["fiebre_alta", "dolor_abdominal_intenso", "vomitos_persistentes"],
+      "edad": 25,
+      "peso_kg": 64.0,
+      "embarazo": false,
+      "alergias": [],
+      "medicamentos_actuales": []
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "referencia_prioritaria",
+      "requiere_referencia": true,
+      "destino_referencia": "emergencias",
+      "alarmas_detectadas": [
+        {
+          "alarma_id": "alarma_dolor_abdominal_intenso_demo",
+          "regla_id": "r_alarma_emergencia_demo",
+          "motivo": "Signos de alarma compatibles con cuadro agudo que requiere atención urgente."
+        }
+      ],
+      "recomendaciones": [],
+      "diagnosticos_compatibles": [
+        {
+          "enfermedad_id": "cuadro_febril_alarma_demo",
+          "nombre": "Cuadro febril con alarma (ficticio)",
+          "nivel_probabilidad": "alto",
+          "puntaje_reglas": 0.9,
+          "criterios_cumplidos": ["fiebre_alta", "dolor_abdominal_intenso"],
+          "reglas_activadas": ["r_alarma_emergencia_demo"],
+          "justificacion": "Prioridad absoluta de referencia médica; bloqueada cualquier recomendación farmacológica."
+        }
+      ],
+      "aviso_academico": "Ante signo de alarma se ordena referencia inmediata y no se recomiendan medicamentos."
+    }
+  },
+  "note": "Fixture sintético de alarma: recomendaciones siempre vacío y requiere_referencia: true."
+}
