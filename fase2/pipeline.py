@@ -204,12 +204,13 @@ def execute(config: Config, run_id: str, solo: str | None, origen: dict[str, Any
     }
     run_json = run_dir / "run.json"
     _write_json(run_json, run)
+    current: dict[str, str] = {}
     try:
-        return _execute_stages(config, run_id, stages, partial, run, run_dir, started)
+        return _execute_stages(config, run_id, stages, partial, run, run_dir, started, current)
     except BaseException as exc:
         # Nunca dejar una corrida "en_curso": se marca fallida aunque el error sea inesperado.
         run["estado"] = "fallida"
-        run["etapa_fallida"] = run["etapa_fallida"] or (run["etapas"][-1]["nombre"] if run["etapas"] else "inicio")
+        run["etapa_fallida"] = run["etapa_fallida"] or current.get("etapa") or "inicio"
         run["error"] = "Interrumpido" if isinstance(exc, KeyboardInterrupt) else f"{type(exc).__name__}: {exc}"
         run["fin"] = _now(config).isoformat()
         shutil.rmtree(run_dir / "paquete.tmp", ignore_errors=True)
@@ -220,7 +221,7 @@ def execute(config: Config, run_id: str, solo: str | None, origen: dict[str, Any
 
 
 def _execute_stages(config: Config, run_id: str, stages: list[Stage], partial: bool,
-                    run: dict[str, Any], run_dir: Path, started: float) -> int:
+                    run: dict[str, Any], run_dir: Path, started: float, current: dict[str, str]) -> int:
     run_json = run_dir / "run.json"
     if "practica" in run["origen"]:
         run["origen"]["practica"]["archivos"] = practica_files(config)
@@ -236,6 +237,7 @@ def _execute_stages(config: Config, run_id: str, stages: list[Stage], partial: b
             failed.add(stage.nombre)
         else:
             t0 = time.monotonic()
+            current["etapa"] = stage.nombre
             code, error = run_stage(stage, config, run_dir, run_id)
             stage_dir = run_dir / stage.nombre
             entry.update(
@@ -260,6 +262,7 @@ def _execute_stages(config: Config, run_id: str, stages: list[Stage], partial: b
         real = {s.nombre for s in stages if s.modo == "real"}
         # Basta una etapa simulada (incluida la limpieza) para que todo el paquete sea de prueba.
         es_fixture = any(s.modo == "simulada" for s in stages)
+        current["etapa"] = "empaquetar"
         try:
             package = build_package(config, run_dir, run_id, real, es_fixture)
             run["etapas"].append({"nombre": "empaquetar", "modo": "real", "estado": "completada",

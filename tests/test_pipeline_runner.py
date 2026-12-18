@@ -292,6 +292,18 @@ class ExecutionTests(RunnerTestCase):
         run = json.loads((self.run_dir("run-inesperado") / "run.json").read_text(encoding="utf-8"))
         self.assertEqual(run["estado"], "fallida")
         self.assertIn("disco lleno", run["error"])
+        self.assertEqual(run["etapa_fallida"], "limpieza")
+
+        def falla_en_abandono(stage, *args):
+            if stage.nombre == "abandono":
+                raise PermissionError("sin permiso")
+            return original(stage, *args)
+
+        original = pipeline.run_stage
+        with mock.patch.object(pipeline, "run_stage", side_effect=falla_en_abandono):
+            code, _ = run_cli("--config", self.write_config(), "--run-id", "run-inesperado-2")
+        run = json.loads((self.run_dir("run-inesperado-2") / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(run["etapa_fallida"], "abandono")
         self.assertFalse((self.run_dir("run-inesperado") / "paquete").exists())
 
     def test_partial_run_never_publishes(self) -> None:
