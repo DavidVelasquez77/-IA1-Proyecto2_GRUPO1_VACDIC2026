@@ -1,0 +1,47 @@
+{
+  "fixture_only": true,
+  "schema_version": "1.0.0",
+  "modelo_version": "abandono-v1.0.0-fixture",
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-09-30",
+  "horizonte_dias": 60,
+  "ventana_features_dias": 90,
+  "es_fixture": true,
+  "clasificador": "LogisticRegression",
+  "clase_positiva": 1,
+  "indice_probabilidad_positiva": 1,
+  "umbral": 0.42,
+  "onnx": {
+    "input_name": "float_input",
+    "input_dtype": "float32",
+    "input_shape": [
+      1,
+      7
+    ],
+    "output_label_name": "output_label",
+    "output_prob_name": "output_probability",
+    "features_order": [
+      "recencia_dias",
+      "frecuencia_90d",
+      "monto_90d",
+      "ticket_promedio_90d",
+      "pct_uso_promocion_90d",
+      "afiliado_lealtad",
+      "antiguedad_dias"
+    ]
+  },
+  "metricas_test": {
+    "precision": 0.71,
+    "recall": 0.76,
+    "f1": 0.73,
+    "roc_auc": 0.81,
+    "baseline_recencia_45d_f1": 0.56,
+    "matriz_confusion": {
+      "tn": 48,
+      "fp": 11,
+      "fn": 8,
+      "tp": 25
+    }
+  },
+  "note": "Metadatos de referencia para el cargador ONNX de Marketing (#10). Los tensores definitivos se validarán al exportar en #15 y #19."
+}

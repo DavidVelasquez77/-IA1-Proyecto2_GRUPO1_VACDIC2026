@@ -1,0 +1,92 @@
+{
+  "fixture_only": true,
+  "schema_version": "1.0.0",
+  "reglas_version": "reglas-v1.0.0-fixture",
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-10-31",
+  "es_fixture": true,
+  "parametros": {
+    "algoritmo": "fpgrowth",
+    "granularidad": "producto_id",
+    "min_support": 0.02,
+    "min_confidence": 0.25,
+    "min_lift": 1.0,
+    "orden": [
+      "lift DESC",
+      "confianza DESC",
+      "soporte DESC",
+      "consecuente_id ASC"
+    ]
+  },
+  "reglas": [
+    {
+      "antecedentes": [
+        5
+      ],
+      "antecedentes_nombres": [
+        "Antigripal"
+      ],
+      "consecuentes": [
+        7
+      ],
+      "consecuentes_nombres": [
+        "Pañuelos desechables"
+      ],
+      "soporte": 0.045,
+      "confianza": 0.42,
+      "lift": 2.35
+    },
+    {
+      "antecedentes": [
+        5
+      ],
+      "antecedentes_nombres": [
+        "Antigripal"
+      ],
+      "consecuentes": [
+        11
+      ],
+      "consecuentes_nombres": [
+        "Amoxicilina"
+      ],
+      "soporte": 0.031,
+      "confianza": 0.34,
+      "lift": 1.88
+    },
+    {
+      "antecedentes": [
+        5
+      ],
+      "antecedentes_nombres": [
+        "Antigripal"
+      ],
+      "consecuentes": [
+        8
+      ],
+      "consecuentes_nombres": [
+        "Vitamina C"
+      ],
+      "soporte": 0.028,
+      "confianza": 0.31,
+      "lift": 1.64
+    },
+    {
+      "antecedentes": [
+        5
+      ],
+      "antecedentes_nombres": [
+        "Antigripal"
+      ],
+      "consecuentes": [
+        1
+      ],
+      "consecuentes_nombres": [
+        "Aspirina"
+      ],
+      "soporte": 0.024,
+      "confianza": 0.27,
+      "lift": 1.4
+    }
+  ],
+  "note": "JSON de ejemplo para alinear el lector TypeScript (#10) y el exportador Python de Gahel (#14/#18). Incluye candidato permitido (7, 8), candidato con receta (11) y candidato para probar filtro de stock cero (1)."
+}

@@ -14,3 +14,6 @@ __pycache__/
 .venv-*/
 venv/
 venv-*/
+
+# Salidas locales del pipeline de Fase 2
+salidas/
