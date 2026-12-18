@@ -1,0 +1,31 @@
+regla_id,tabla,campo,entrada,accion_esperada,valor_esperado,destino_fila
+R01,venta,encabezado,"venta_id,fecha,sucursal_id,cliente_id",rechazar_tabla,ESQUEMA_INVALIDO,
+R02,venta,venta_id," 15 ",corregir,15,conservada
+R02,venta,venta_id,15.0,corregir,15,conservada
+R02,venta,venta_id,15.5,descartar,,descartada
+R03,sucursal,nombre,"  Sucursal   Demo Centro ",corregir,Sucursal Demo Centro,conservada
+R04,venta,fecha,05/03/2026 10:15,corregir,2026-03-05T10:15:00-06:00,conservada
+R05,venta,fecha,2026-02-30 10:00,cuarentena,,cuarentena
+R05,cliente,fecha_nacimiento,2026-02-30,anular_campo,,conservada
+R06,venta,fecha,03-04-26,cuarentena,,cuarentena
+R07,cliente,fecha_nacimiento,2099-01-01,anular_campo,,conservada
+R08,cliente,afiliado_lealtad,Sí,corregir,true,conservada
+R08,producto,requiere_receta,quizá,descartar,,descartada
+R09,cliente,genero,fem,corregir,femenino,conservada
+R10,detalle_venta,venta_id,,descartar,,descartada
+R11,venta,cliente_id,,ninguna,,conservada
+R12,venta,fila,duplicado exacto de venta_id 101,descartar,,descartada
+R13,sucursal,fila,"misma sucursal con ""Zona 1"" y ""zona 1""",descartar,,descartada
+R14,producto,producto_id,producto_id 7 con dos precios distintos,cuarentena,,cuarentena
+R15,producto,presentacion,mismo nombre en tabletas y jarabe,ninguna,,conservada
+R16,producto,nombre,Acetaminofen sin equivalencia declarada,reportar,Acetaminofen,conservada
+R17,detalle_venta,venta_id,999,cuarentena,,cuarentena
+R18,detalle_venta,cantidad,0,descartar,,descartada
+R18,detalle_venta,cantidad,-2,descartar,,descartada
+R19,detalle_venta,descuento,120,descartar,,descartada
+R20,producto,precio_venta,0,descartar,,descartada
+R21,detalle_venta,cantidad,40,reportar,40,conservada
+R22,producto,costo,costo 30 con precio_venta 25,reportar,30.00,conservada
+R23,venta,total,total 100.00 con detalle neto 95.00,reportar,100.00,conservada
+R24,cliente,correo,correo-sin-arroba,anular_campo,,conservada
+R25,todas,fila,salida limpia de una corrida anterior,ninguna,,conservada
