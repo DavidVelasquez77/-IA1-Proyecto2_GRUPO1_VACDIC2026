@@ -1,0 +1,139 @@
+"""Acceso a PostgreSQL Citas con el usuario robotin_citas y los claims en la sesión local."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, time
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .auth import Identidad
+from .errores import CitasError
+from .tiempo import Intervalo
+
+
+class Repositorio:
+    def __init__(self, url: str, statement_timeout_ms: int = 15000, lock_timeout_ms: int = 5000) -> None:
+        self.url = url
+        self.statement_timeout_ms = statement_timeout_ms
+        self.lock_timeout_ms = lock_timeout_ms
+
+    @contextmanager
+    def transaccion(self, identidad: Identidad) -> Iterator[Transaccion]:
+        """Abre una transacción con los claims verificados; RLS los lee con current_setting."""
+        try:
+            conn = psycopg.connect(self.url, connect_timeout=5, row_factory=dict_row)
+        except psycopg.OperationalError:
+            raise CitasError("DB_UNAVAILABLE") from None
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT set_config('robotin.rol', %s, true), set_config('robotin.cliente_id', %s, true),"
+                    " set_config('robotin.sucursal_id', %s, true), set_config('statement_timeout', %s, true),"
+                    " set_config('lock_timeout', %s, true)",
+                    (
+                        identidad.rol,
+                        str(identidad.cliente_id or ""),
+                        str(identidad.sucursal_id or ""),
+                        f"{self.statement_timeout_ms}ms",
+                        f"{self.lock_timeout_ms}ms",
+                    ),
+                )
+                yield Transaccion(conn)
+        except psycopg.OperationalError:
+            raise CitasError("DB_UNAVAILABLE") from None
+        finally:
+            conn.close()
+
+
+class Transaccion:
+    def __init__(self, conn: psycopg.Connection) -> None:
+        self.conn = conn
+
+    def _todos(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+        return self.conn.execute(sql, params).fetchall()
+
+    def _uno(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+        return self.conn.execute(sql, params).fetchone()
+
+    # Catálogo
+    def servicios(self) -> list[dict[str, Any]]:
+        return self._todos(
+            "SELECT servicio_id, nombre, duracion_min, plazo_cancelacion_horas FROM agenda.servicio ORDER BY servicio_id"
+        )
+
+    def sucursales_de_servicios(self) -> list[dict[str, Any]]:
+        return self._todos(
+            "SELECT DISTINCT servicio_id, sucursal_id, sucursal_nombre FROM agenda.horario_atencion"
+            " ORDER BY servicio_id, sucursal_id"
+        )
+
+    def horarios(self) -> list[dict[str, Any]]:
+        return self._todos(
+            "SELECT servicio_id, sucursal_id, sucursal_nombre, dia_semana, hora_inicio, hora_fin"
+            " FROM agenda.horario_atencion ORDER BY servicio_id, sucursal_id, dia_semana, hora_inicio"
+        )
+
+    def resolver_servicio(self, texto: str) -> dict[str, Any] | None:
+        return self._uno(
+            "SELECT servicio_id, nombre, duracion_min, plazo_cancelacion_horas FROM agenda.servicio"
+            " WHERE servicio_id = %s OR lower(nombre) = lower(%s) ORDER BY servicio_id <> %s LIMIT 1",
+            (texto, texto, texto),
+        )
+
+    def resolver_sucursal(self, texto: str, servicio_id: str | None = None) -> dict[str, Any] | None:
+        filtro = " AND servicio_id = %s" if servicio_id else ""
+        extra: tuple[Any, ...] = (servicio_id,) if servicio_id else ()
+        if texto.isdigit():
+            return self._uno(
+                "SELECT sucursal_id, min(sucursal_nombre) AS sucursal_nombre FROM agenda.horario_atencion"
+                f" WHERE sucursal_id = %s{filtro} GROUP BY sucursal_id",
+                (int(texto), *extra),
+            )
+        return self._uno(
+            "SELECT sucursal_id, min(sucursal_nombre) AS sucursal_nombre FROM agenda.horario_atencion"
+            f" WHERE lower(sucursal_nombre) = lower(%s){filtro} GROUP BY sucursal_id ORDER BY sucursal_id LIMIT 1",
+            (texto, *extra),
+        )
+
+    def bloques(self, servicio_id: str, sucursal_id: int, dia_semana: int) -> list[tuple[time, time]]:
+        filas = self._todos(
+            "SELECT hora_inicio, hora_fin FROM agenda.horario_atencion"
+            " WHERE servicio_id = %s AND sucursal_id = %s AND dia_semana = %s ORDER BY hora_inicio",
+            (servicio_id, sucursal_id, dia_semana),
+        )
+        return [(f["hora_inicio"], f["hora_fin"]) for f in filas]
+
+    def calendarios(self, sucursal_id: int) -> list[str]:
+        filas = self._todos(
+            "SELECT DISTINCT calendario_google FROM agenda.horario_atencion WHERE sucursal_id = %s ORDER BY 1",
+            (sucursal_id,),
+        )
+        return [f["calendario_google"] for f in filas]
+
+    # Citas
+    def ocupacion(self, sucursal_id: int, desde: datetime, hasta: datetime) -> list[Intervalo]:
+        """Intervalos activos de toda la sucursal, sin datos de clientes (función SECURITY DEFINER)."""
+        filas = self._todos("SELECT inicio, fin FROM agenda.ocupacion_sucursal(%s, %s, %s)", (sucursal_id, desde, hasta))
+        return [(f["inicio"], f["fin"]) for f in filas]
+
+    def citas_futuras_propias(self, desde: datetime) -> list[dict[str, Any]]:
+        """RLS limita la consulta al cliente_id del JWT."""
+        return self._todos(
+            "SELECT c.cita_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, c.estado,"
+            " (SELECT min(h.sucursal_nombre) FROM agenda.horario_atencion h WHERE h.sucursal_id = c.sucursal_id)"
+            " AS sucursal_nombre FROM agenda.cita c"
+            " WHERE c.estado = 'confirmada' AND c.inicio >= %s ORDER BY c.inicio, c.cita_id",
+            (desde,),
+        )
+
+    def agenda(self, sucursal_id: int, desde: datetime, hasta: datetime) -> list[dict[str, Any]]:
+        """RLS limita al farmacéutico a su sucursal; el gerente lee todas."""
+        return self._todos(
+            "SELECT cita_id, cliente_id, servicio_id, inicio, fin, estado, asistio FROM agenda.cita"
+            " WHERE sucursal_id = %s AND inicio >= %s AND inicio < %s ORDER BY inicio, cita_id",
+            (sucursal_id, desde, hasta),
+        )
