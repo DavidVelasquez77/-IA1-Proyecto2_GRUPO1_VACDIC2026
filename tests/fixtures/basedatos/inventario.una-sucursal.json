@@ -1,0 +1,39 @@
+{
+  "fixture_only": true,
+  "scenario": "inventory_single_branch",
+  "card": "base_datos",
+  "role": "farmaceutico",
+  "service_sub": "svc-medicina",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar",
+    "arguments": {
+      "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('Acetaminofén') AND LOWER(sucursal) = LOWER('Zona 10') ORDER BY producto_id, sucursal_id",
+      "limite": 100
+    }
+  },
+  "sample": {
+    "result": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "principio_activo",
+        "presentacion",
+        "requiere_receta",
+        "sucursal_id",
+        "sucursal",
+        "estado_sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [
+        [3, "Acetaminofén", "paracetamol", "tabletas 500 mg x 24", false, 2, "Zona 10", "abierta", "2026-11-30", 42]
+      ],
+      "total_filas": 1,
+      "limite_aplicado": 100,
+      "truncado": false,
+      "sql_ejecutado": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('Acetaminofén') AND LOWER(sucursal) = LOWER('Zona 10') ORDER BY producto_id, sucursal_id LIMIT 100"
+    }
+  },
+  "note": "Fixture sintético de stock vigente en una sucursal (sin sumar registros históricos)."
+}

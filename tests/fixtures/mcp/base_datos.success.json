@@ -4,6 +4,17 @@
   "card": "base_datos",
   "role": "cliente",
   "operation": { "kind": "tool", "name": "listar_vistas" },
-  "sample": { "result": [{ "nombre": "vista-demo-catalogo-publico", "descripcion": "Vista sintética de prueba" }] },
-  "note": "Nombre y descripción ficticios; Diego debe publicar los nombres reales de vistas."
+  "sample": {
+    "result": [
+      {
+        "nombre": "farmacia.vw_catalogo_publico",
+        "descripcion": "Catálogo público con producto, presentación, precio de venta, receta y disponibilidad booleana."
+      },
+      {
+        "nombre": "farmacia.vw_sucursales_publicas",
+        "descripcion": "Sucursales disponibles con región y estado."
+      }
+    ]
+  },
+  "note": "Actualizado en #2 con los nombres reales de vistas acordadas para el rol cliente."
 }

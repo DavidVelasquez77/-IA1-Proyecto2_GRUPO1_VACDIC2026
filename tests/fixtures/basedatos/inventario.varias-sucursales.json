@@ -1,0 +1,42 @@
+{
+  "fixture_only": true,
+  "scenario": "inventory_multiple_branches",
+  "card": "base_datos",
+  "role": "farmaceutico",
+  "service_sub": "svc-medicina",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar",
+    "arguments": {
+      "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(principio_activo) = LOWER('ácido acetilsalicílico') ORDER BY producto_id, sucursal_id",
+      "limite": 100
+    }
+  },
+  "sample": {
+    "result": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "principio_activo",
+        "presentacion",
+        "requiere_receta",
+        "sucursal_id",
+        "sucursal",
+        "estado_sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [
+        [1, "Aspirina", "ácido acetilsalicílico", "tabletas 500 mg x 20", false, 1, "Zona 1", "abierta", "2026-11-30", 18],
+        [1, "Aspirina", "ácido acetilsalicílico", "tabletas 500 mg x 20", false, 2, "Zona 10", "abierta", "2026-11-30", 0],
+        [2, "Ácido acetilsalicílico", "ácido acetilsalicílico", "tabletas 500 mg x 20", false, 1, "Zona 1", "abierta", "2026-11-30", 35],
+        [2, "Ácido acetilsalicílico", "ácido acetilsalicílico", "tabletas 500 mg x 20", false, 3, "Quetzaltenango", "abierta", "2026-11-30", 24]
+      ],
+      "total_filas": 4,
+      "limite_aplicado": 100,
+      "truncado": false,
+      "sql_ejecutado": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(principio_activo) = LOWER('ácido acetilsalicílico') ORDER BY producto_id, sucursal_id LIMIT 100"
+    }
+  },
+  "note": "Fixture que ilustra múltiples sucursales y múltiples productos compartiendo principio activo; Medicina los distingue por producto_id y presentacion."
+}

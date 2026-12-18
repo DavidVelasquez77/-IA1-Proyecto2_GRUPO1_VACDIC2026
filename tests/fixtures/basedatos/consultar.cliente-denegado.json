@@ -1,0 +1,21 @@
+{
+  "fixture_only": true,
+  "scenario": "permission_denied",
+  "card": "base_datos",
+  "role": "cliente",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar",
+    "arguments": {
+      "sql": "SELECT venta_id, total FROM farmacia.venta LIMIT 5",
+      "limite": 5
+    }
+  },
+  "expected": {
+    "outcome": "denied",
+    "data_returned": false,
+    "error_code": "PERMISSION_DENIED",
+    "message": "Permiso denegado por PostgreSQL para la relación solicitada bajo el rol cliente."
+  },
+  "note": "La denegación proviene del rol PostgreSQL robotin_cliente en Capa 3, sin exponer cadena de conexión ni estructura de tablas restringidas."
+}
