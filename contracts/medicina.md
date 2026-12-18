@@ -89,36 +89,38 @@ Los nombres coinciden exactamente con `PR2.pdf` y [roles.yaml](roles.yaml).
 * **Reglas de seguridad obligatorias en Prolog:**
   1. Si el contexto clínico o el diagnóstico implica un signo de alarma activo, **responde `estado: "referencia_prioritaria"`**, `requiere_referencia: true`, `recomendaciones: []`.
   2. Nunca recomienda un fármaco contraindicado por edad, embarazo, alergia (incluida reactividad cruzada) o interacción conocida.
-  3. **Dosis de referencia:** se incluye **únicamente** si existe una fuente oficial documentada en la base del auxiliar; si falta fuente oficial, devuelve `estado: "informacion_insuficiente"` o marca la dosis como no documentada sin inventar valores.
-* **Salida válida (`estado: "resultado_valido"`):**
+  3. **Dosis de referencia:** se incluye **únicamente** cuando existe una ficha oficial verificable cargada desde el auxiliar; si falta fuente oficial verificable, `dosis_referencia` permanece sin documentar (`disponible: false`, `valor: null`, `fuente_oficial: null`) y, si aplica a todo el caso clínico, responde `estado: "informacion_insuficiente"`. Ningún dato de prueba simulado puede colocarse dentro de `fuente_oficial`.
+* **Salida válida (`estado: "resultado_valido"` con dato de prueba simulado y dosis oficial aún sin documentar):**
   ```json
   {
     "estado": "resultado_valido",
     "diagnostico": "faringitis_demo",
     "requiere_referencia": false,
     "destino_referencia": null,
+    "es_simulado": true,
     "recomendaciones": [
       {
-        "principio_activo": "acetaminofen",
-        "nombre_referencia": "Acetaminofén",
+        "principio_activo": "compuesto_analgesico_demo",
+        "nombre_referencia": "Analgésico Simulado Demo",
         "dosis_referencia": {
-          "disponible": true,
-          "valor": "500 mg cada 6 h (máx. 3000 mg/día)",
-          "fuente_oficial": "DailyMed NLM · ficha de referencia académica"
+          "disponible": false,
+          "valor": null,
+          "fuente_oficial": null,
+          "motivo": "Dosis oficial pendiente en la base clínica del auxiliar; no se inventa dosificación."
         },
-        "regla_id": "r_rec_acetaminofen_demo",
-        "justificacion": "Indicado para control sintomático sin alergia ni interacción activa."
+        "regla_id": "r_rec_compuesto_demo",
+        "justificacion": "Opción ficticia compatible en Prolog sin alergia ni interacción activa."
       }
     ],
     "descartados": [
       {
-        "principio_activo": "amoxicilina",
+        "principio_activo": "betalactamico_demo",
         "categoria_descarte": "alergia",
-        "motivo": "Paciente reporta alergia a penicilina con reactividad cruzada.",
-        "regla_id": "r_desc_alergia_penicilina_demo"
+        "motivo": "Paciente ficticio reporta alergia a penicilina con reactividad cruzada simulada.",
+        "regla_id": "r_desc_alergia_betalactamico_demo"
       }
     ],
-    "aviso_academico": "Simulación académica; no sustituye prescripción médica."
+    "aviso_academico": "Simulación académica con medicamento ficticio; no sustituye prescripción médica."
   }
   ```
 
@@ -154,7 +156,8 @@ Los nombres coinciden exactamente con `PR2.pdf` y [roles.yaml](roles.yaml).
   * `sucursal`: `str | None` (opcional; si se omite o es `null`, consulta todas las sucursales).
 * **Comportamiento acordado:**
   * Con `sucursal`: consulta únicamente esa sucursal en `farmacia.vw_inventario_vigente` y retorna sus filas (`existencias` puede ser `0`).
-  * Sin `sucursal`: consulta todas las sucursales en `farmacia.vw_inventario_vigente` y filtra/expone las sucursales con existencias vigentes (`existencias > 0`, diferenciando claramente si todo el catálogo tiene stock `0` vs. producto inexistente).
+  * Sin `sucursal`: consulta todas las sucursales en `farmacia.vw_inventario_vigente` con `ORDER BY producto_id, sucursal_id` **sin filtrar `existencias > 0` en el SQL**, conserva la evidencia de filas con `existencias == 0` (`sucursales_sin_existencias` y `total_filas_consultadas`) antes de filtrar `items` con `existencias > 0`, y distingue explícitamente: (a) stock `0` en todas las sucursales, (b) producto inexistente (`total_filas == 0`) y (c) servicio indisponible (`INVENTORY_UNAVAILABLE`).
+  * Si `Base de datos` devuelve `truncado: true`, pagina de forma determinista por `(producto_id, sucursal_id)` hasta obtener `truncado: false` o declara explícitamente `resultado_parcial: true` si alcanza el límite de páginas.
   * Si existen múltiples `producto_id` o presentaciones distintas para el mismo principio activo/nombre, **nunca fusiona existencias**; devuelve cada presentación por separado e indica `requiere_precision: true` cuando corresponde.
 
 ### 2.5 `sugerir_alternativa(medicamento, sucursal, datos_del_paciente)`
@@ -197,7 +200,7 @@ Toda respuesta de herramienta en Medicina distingue explícitamente su `estado` 
 | --- | --- | --- | --- | --- |
 | 1 | **Resultado válido / recomendación respaldada** | `"resultado_valido"` | Prolog encuentra compatibilidad/opción segura respaldada o Base de datos responde existencias. | Incluye `reglas_activadas` / `regla_id`, `aviso_academico` y dosis oficial **solo** si existe fuente verificada. |
 | 2 | **Referencia prioritaria por alarma** | `"referencia_prioritaria"` | Prolog detecta al menos un signo de alarma en síntomas o cuadro clínico. | `requiere_referencia: true`, `destino_referencia: "medico"` o `"emergencias"`, **`recomendaciones: []`** (nunca sugiere medicamento). |
-| 3 | **Sin resultados** | `"sin_resultados"` | Ninguna enfermedad/alternativa cumple criterios o `revisar_existencias` obtiene `0` filas / `0` unidades vigentes. | Distingue `"sin_coincidencias_clinicas"`, `"existencias_cero"` (`total_filas >= 1` con `existencias: 0`) y `"no_encontrado"` (`total_filas: 0`). |
+| 3 | **Sin resultados** | `"sin_resultados"` | Ninguna enfermedad/alternativa cumple criterios o `revisar_existencias` obtiene `0` filas / `0` unidades vigentes. | Distingue `"sin_coincidencias_clinicas"`, `"existencias_cero"` (una sucursal con `total_filas >= 1` y `existencias: 0`), `"existencias_cero_todas_sucursales"` (sin sucursal, `total_filas >= 1` y todas en `0`) y `"no_encontrado"` (`total_filas: 0`). |
 | 4 | **Información insuficiente** | `"informacion_insuficiente"` | Falta fuente clínica oficial (dosis, contraindicación o interacción no documentada) o faltan hallazgos mínimos para diagnosticar. | Nunca equivale a autorización ni a *"libre de interacciones"*; solicita o reporta el dato faltante. |
 | 5 | **Parámetros inválidos** | `"error_validacion"` (`error_code: "VALIDATION_ERROR"`) | `edad < 0` o `> 120`, `peso_kg <= 0`, listas vacías donde son obligatorias, menos de 2 fármacos en interacciones o tipos incorrectos. | Rechaza antes de invocar Prolog o SQL, indicando campo y motivo exactos. |
 | 6 | **Inventario indisponible / Permiso denegado** | `"servicio_indisponible"` (`error_code: "INVENTORY_UNAVAILABLE"`) / `"permiso_denegado"` (`error_code: "FORBIDDEN_ROLE"` o HTTP `401`) | Timeout/error de conexión con `BASE_DATOS_MCP_URL`, o token inválido/rol `cliente`. | `INVENTORY_UNAVAILABLE` **nunca** se traduce a `existencias: 0`; `cliente` nunca recibe datos clínicos (`data_returned: false`). |
@@ -217,13 +220,17 @@ Medicina actúa como cliente MCP autenticado hacia Base de datos (`BASE_DATOS_MC
 
 ### Reglas y casos de borde de la consulta de inventario
 
-1. **Una sucursal (`sucursal != null`):** filtra por medicamento (`LOWER(producto) = LOWER(...) OR LOWER(principio_activo) = LOWER(...)`) y `LOWER(sucursal) = LOWER(...)`. Puede retornar `1` o más filas si hay múltiples presentaciones.
-2. **Todas las sucursales con existencias (`sucursal == null`):** omite filtro de sucursal, filtra `existencias > 0` (o ordena por `producto_id, sucursal_id` y filtra las disponibles) y lista cada `(producto_id, presentacion, sucursal, existencias, fecha_vigencia)`.
-3. **Producto con `0` unidades vigentes:** `Base de datos` devuelve `total_filas >= 1` con `existencias: 0` y `fecha_vigencia` definida. Medicina lo mapea a `estado: "sin_resultados"`, `motivo: "existencias_cero"` (y en flujo clínico habilita `sugerir_alternativa`).
-4. **Producto o sucursal inexistente:** `Base de datos` devuelve `total_filas: 0`, `filas: []`. Medicina lo mapea a `estado: "sin_resultados"`, `motivo: "no_encontrado"` (nunca lo reporta como stock 0 confirmado de un producto existente).
+1. **Una sucursal (`sucursal != null`):** filtra por medicamento (`LOWER(producto) = LOWER(...) OR LOWER(principio_activo) = LOWER(...)`) y `LOWER(sucursal) = LOWER(...)` con `ORDER BY producto_id, sucursal_id`. Puede retornar `1` o más filas si hay múltiples presentaciones.
+2. **Todas las sucursales sin filtrar `existencias > 0` en SQL (`sucursal == null`):** omite el filtro de sucursal y **mantiene intacto el `WHERE` sin excluir `existencias = 0`**, ordenando por `producto_id, sucursal_id`. Medicina conserva en `sucursales_sin_existencias` (y `total_filas_consultadas`) las coincidencias con `existencias == 0` antes de filtrar `items` con `existencias > 0`.
+3. **Distinción obligatoria entre (a) stock cero en todas las sucursales, (b) producto inexistente y (c) servicio indisponible:**
+   * **(a) Stock cero en todas las sucursales:** `Base de datos` retorna `total_filas >= 1` filas en `farmacia.vw_inventario_vigente`, pero todas tienen `existencias == 0`. Medicina devuelve `estado: "sin_resultados"`, `motivo: "existencias_cero_todas_sucursales"`, `items: []` y preserva `sucursales_sin_existencias` con su `fecha_vigencia` (en consulta de una sucursal usa `motivo: "existencias_cero"`).
+   * **(b) Producto o sucursal inexistente:** `Base de datos` retorna `total_filas: 0`, `filas: []`. Medicina devuelve `estado: "sin_resultados"`, `motivo: "no_encontrado"`, `items: []` y `sucursales_sin_existencias: []` (nunca lo interpreta como stock cero confirmado de un producto existente).
+   * **(c) Servicio indisponible (`BASE_DATOS_MCP_URL`):** cualquier fallo HTTP, error de conexión o timeout retorna `estado: "servicio_indisponible"`, `error_code: "INVENTORY_UNAVAILABLE"` y `disponible_servicio: false` (nunca se reporta como stock `0` ni como `no_encontrado`).
+4. **Manejo explícito de `truncado: true` (límite `1..500` de `base-datos.md`):** conforme a [base-datos.md §2.3](base-datos.md#23-consultar-sql-string-limite-integer--100), si `Base de datos` devuelve `truncado: true`, Medicina **no** asume que recibió todas las sucursales ni declara ausencia de stock con una página incompleta:
+   * **Paginación determinista:** usando el orden estable `ORDER BY producto_id, sucursal_id`, solicita las páginas siguientes mediante cursor `(producto_id, sucursal_id) > (ultimo_producto_id, ultimo_sucursal_id)` (o `OFFSET` acumulado sobre el mismo orden determinista) hasta obtener `truncado: false` (con tope configurable por llamada, por defecto `5` páginas).
+   * **Resultado parcial explícito:** si alcanza el límite máximo de páginas configurado y `Base de datos` aún devuelve `truncado: true`, Medicina marca explícitamente `"resultado_parcial": true` y `"truncado": true` en la salida y advierte que pueden existir más sucursales o presentaciones fuera del rango recuperado.
 5. **Ambigüedad de múltiples `producto_id` o `presentacion`:** cuando la búsqueda por nombre parcial o `principio_activo` devuelve más de un `producto_id` o más de una `presentacion`, Medicina **no suma ni fusiona existencias**; devuelve la lista desagregada por `(producto_id, producto, presentacion, sucursal)` con `requiere_precision: true`.
 6. **Construcción segura de SQL:** Python normaliza y valida la entrada (longitud, caracteres permitidos, rechazo de palabras clave/delimitadores SQL) y escapa literales simples con expresiones exactas validadas; **nunca** concatena texto libre crudo del usuario ni del modelo directo en `sql`.
-7. **Fallo o timeout de red (`BASE_DATOS_MCP_URL`):** cualquier error HTTP, timeout o caída de red retorna `estado: "servicio_indisponible"` con `error_code: "INVENTORY_UNAVAILABLE"` y `disponible_servicio: false`.
 
 ```sql
 SELECT producto_id, producto, principio_activo, presentacion, requiere_receta,
