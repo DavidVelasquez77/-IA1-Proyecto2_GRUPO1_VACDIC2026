@@ -6,11 +6,9 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from fastmcp import FastMCP
-from fastmcp.exceptions import PromptError, ResourceError
-from fastmcp.server.dependencies import get_http_request
-from fastmcp.tools import ToolResult
-from mcp.types import TextContent
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError
+from mcp_types import CallToolResult, TextContent, ToolAnnotations
 
 from .auth import CLAVE_SCOPE, AuthOriginMiddleware, Identidad
 from .calendario import Calendario, CalendarioSimulado
@@ -19,87 +17,103 @@ from .errores import CitasError
 from .repositorio import Repositorio
 from .servicio import CitasService
 
-LECTURA = {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}
-ESCRITURA = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}
+LECTURA = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+ESCRITURA = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True)
 
 
-def identidad_actual() -> Identidad:
+# Los recursos fijos son públicos para los tres roles (el middleware ya exigió un JWT válido)
+# y solo leen agenda.servicio y agenda.horario_atencion, que no tienen datos de clientes.
+LECTOR_CATALOGO = Identidad(sub="catalogo", rol="gerente")
+
+
+class PromptError(ValueError):
+    """Prompt no disponible para el rol de la identidad verificada."""
+
+
+def identidad_actual(ctx: Context) -> Identidad:
     """Identidad que dejó AuthOriginMiddleware; sin ella no se atiende la llamada."""
-    identidad = getattr(get_http_request().state, CLAVE_SCOPE, None)
+    peticion = ctx.request_context.request
+    identidad = getattr(getattr(peticion, "state", None), CLAVE_SCOPE, None)
     if not isinstance(identidad, Identidad):
         raise CitasError("FORBIDDEN_ROLE", "La llamada no trae una identidad verificada.")
     return identidad
 
 
-def _resultado(operacion: Callable[[Identidad], dict[str, Any]]) -> ToolResult:
+def _resultado(ctx: Context, operacion: Callable[[Identidad], dict[str, Any]]) -> CallToolResult:
     """Ejecuta la operación y convierte CitasError en un resultado MCP con isError."""
     try:
-        cuerpo = operacion(identidad_actual())
+        cuerpo = operacion(identidad_actual(ctx))
         es_error = False
     except CitasError as error:
         cuerpo = error.respuesta()
         es_error = True
     texto = json.dumps(cuerpo, ensure_ascii=False)
-    return ToolResult(content=[TextContent(type="text", text=texto)], structured_content=cuerpo, is_error=es_error)
+    return CallToolResult(content=[TextContent(type="text", text=texto)], structured_content=cuerpo, is_error=es_error)
 
 
-def crear_servidor(citas: CitasService) -> FastMCP:
-    mcp = FastMCP("Robotin Citas", instructions="Citas de servicios de salud por sucursal. La identidad viene del JWT.")
+def crear_servidor(citas: CitasService) -> MCPServer:
+    mcp = MCPServer(
+        "Robotin Citas",
+        instructions="Citas de servicios de salud por sucursal. La identidad viene del JWT.",
+        log_level="WARNING",
+    )
 
-    @mcp.tool(annotations=LECTURA, output_schema=None)
-    def listar_servicios() -> ToolResult:
+    @mcp.tool(annotations=LECTURA)
+    def listar_servicios(ctx: Context) -> CallToolResult:
         """Lista los servicios con duración, plazo de cancelación y sucursales que los atienden."""
-        return _resultado(citas.listar_servicios)
+        return _resultado(ctx, citas.listar_servicios)
 
-    @mcp.tool(annotations=LECTURA, output_schema=None)
-    def consultar_disponibilidad(servicio: str, sucursal: str, fecha: str) -> ToolResult:
+    @mcp.tool(annotations=LECTURA)
+    def consultar_disponibilidad(servicio: str, sucursal: str, fecha: str, ctx: Context) -> CallToolResult:
         """Espacios libres de un servicio en una sucursal y fecha (YYYY-MM-DD). No reserva."""
-        return _resultado(lambda i: citas.consultar_disponibilidad(i, servicio, sucursal, fecha))
+        return _resultado(ctx, lambda i: citas.consultar_disponibilidad(i, servicio, sucursal, fecha))
 
-    @mcp.tool(annotations=LECTURA, output_schema=None)
-    def mis_citas() -> ToolResult:
+    @mcp.tool(annotations=LECTURA)
+    def mis_citas(ctx: Context) -> CallToolResult:
         """Citas futuras confirmadas del cliente autenticado."""
-        return _resultado(citas.mis_citas)
+        return _resultado(ctx, citas.mis_citas)
 
-    @mcp.tool(annotations=LECTURA, output_schema=None)
-    def agenda_sucursal(sucursal: str, fecha: str) -> ToolResult:
+    @mcp.tool(annotations=LECTURA)
+    def agenda_sucursal(sucursal: str, fecha: str, ctx: Context) -> CallToolResult:
         """Agenda del día de una sucursal, sin nombre ni correo de clientes."""
-        return _resultado(lambda i: citas.agenda_sucursal(i, sucursal, fecha))
+        return _resultado(ctx, lambda i: citas.agenda_sucursal(i, sucursal, fecha))
 
-    @mcp.tool(annotations=ESCRITURA, output_schema=None)
-    def agendar_cita(servicio: str, sucursal: str, inicio: str, cliente_id: int | None = None) -> ToolResult:
+    @mcp.tool(annotations=ESCRITURA)
+    def agendar_cita(
+        servicio: str, sucursal: str, inicio: str, ctx: Context, cliente_id: int | None = None
+    ) -> CallToolResult:
         """Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla."""
-        return _resultado(lambda i: citas.agendar_cita(i, servicio, sucursal, inicio, cliente_id))
+        return _resultado(ctx, lambda i: citas.agendar_cita(i, servicio, sucursal, inicio, cliente_id))
 
-    @mcp.tool(annotations=ESCRITURA, output_schema=None)
-    def cancelar_cita(cita_id: int) -> ToolResult:
+    @mcp.tool(annotations=ESCRITURA)
+    def cancelar_cita(cita_id: int, ctx: Context) -> CallToolResult:
         """Cancela una cita confirmada dentro del plazo del servicio. Requiere confirmación."""
-        return _resultado(lambda i: citas.cancelar_cita(i, cita_id))
+        return _resultado(ctx, lambda i: citas.cancelar_cita(i, cita_id))
 
-    @mcp.tool(annotations=ESCRITURA, output_schema=None)
-    def registrar_asistencia(cita_id: int, asistio: bool) -> ToolResult:
+    @mcp.tool(annotations=ESCRITURA)
+    def registrar_asistencia(cita_id: int, asistio: bool, ctx: Context) -> CallToolResult:
         """Registra si el cliente asistió a una cita ya iniciada de su sucursal. Requiere confirmación."""
-        return _resultado(lambda i: citas.registrar_asistencia(i, cita_id, asistio))
+        return _resultado(ctx, lambda i: citas.registrar_asistencia(i, cita_id, asistio))
 
     @mcp.resource("citas://servicios", mime_type="application/json")
     def recurso_servicios() -> str:
         """Catálogo de servicios con horarios por sucursal y día ISO."""
-        return json.dumps(_recurso(citas.catalogo), ensure_ascii=False)
+        return json.dumps(citas.catalogo(LECTOR_CATALOGO), ensure_ascii=False)
 
     @mcp.resource("citas://politica-cancelacion", mime_type="text/markdown")
     def recurso_politica() -> str:
         """Regla de cancelación y plazos por servicio."""
-        return _recurso(citas.politica_cancelacion)
+        return citas.politica_cancelacion(LECTOR_CATALOGO)
 
     @mcp.resource("citas://agenda/{sucursal}/{fecha}", mime_type="application/json")
-    def recurso_agenda(sucursal: str, fecha: str) -> str:
+    def recurso_agenda(sucursal: str, fecha: str, ctx: Context) -> str:
         """Mismo contenido y alcance que agenda_sucursal."""
-        return json.dumps(_recurso(lambda i: citas.agenda_sucursal(i, sucursal, fecha)), ensure_ascii=False)
+        return json.dumps(_recurso(ctx, lambda i: citas.agenda_sucursal(i, sucursal, fecha)), ensure_ascii=False)
 
     @mcp.prompt()
-    def agendar_guiado(servicio: str) -> str:
+    def agendar_guiado(servicio: str, ctx: Context) -> str:
         """Guía para reservar una cita paso a paso."""
-        _exigir_prompt({"cliente", "farmaceutico"})
+        _exigir_prompt(ctx, {"cliente", "farmaceutico"})
         return (
             f"Ayuda a reservar el servicio «{servicio}». Pasos: 1) llama a listar_servicios para confirmar el servicio; "
             "2) pide la sucursal y la fecha; 3) llama a consultar_disponibilidad; 4) propone hasta tres espacios "
@@ -108,9 +122,9 @@ def crear_servidor(citas: CitasService) -> FastMCP:
         )
 
     @mcp.prompt()
-    def resumen_agenda(sucursal: str, fecha: str) -> str:
+    def resumen_agenda(sucursal: str, fecha: str, ctx: Context) -> str:
         """Guía para resumir la agenda de una sucursal en una fecha."""
-        _exigir_prompt({"farmaceutico", "gerente"})
+        _exigir_prompt(ctx, {"farmaceutico", "gerente"})
         return (
             f"Lee el recurso citas://agenda/{sucursal}/{fecha} y resume: citas por servicio, espacios libres, "
             "asistencias registradas y cancelaciones. Usa solo los identificadores de la agenda; no pidas ni muestres "
@@ -120,16 +134,16 @@ def crear_servidor(citas: CitasService) -> FastMCP:
     return mcp
 
 
-def _recurso(operacion: Callable[[Identidad], Any]) -> Any:
+def _recurso(ctx: Context, operacion: Callable[[Identidad], Any]) -> Any:
     try:
-        return operacion(identidad_actual())
+        return operacion(identidad_actual(ctx))
     except CitasError as error:
         raise ResourceError(json.dumps(error.respuesta(), ensure_ascii=False)) from None
 
 
-def _exigir_prompt(roles: set[str]) -> None:
+def _exigir_prompt(ctx: Context, roles: set[str]) -> None:
     try:
-        identidad = identidad_actual()
+        identidad = identidad_actual(ctx)
     except CitasError as error:
         raise PromptError(error.mensaje) from None
     if identidad.rol not in roles:
@@ -148,8 +162,17 @@ def crear_app(config: Config, servicio: CitasService | None = None) -> Any:
     """App ASGI protegida con JWT y Origin; sin estado entre peticiones."""
     if servicio is None:
         servicio = CitasService(config, Repositorio(config.database_url), crear_calendario(config))
-    app = crear_servidor(servicio).http_app(path="/mcp", transport="http", stateless_http=True, host_origin_protection=None)
+    # Origin lo valida AuthOriginMiddleware contra ALLOWED_ORIGINS; el host lo fija el despliegue.
+    app = crear_servidor(servicio).streamable_http_app(
+        streamable_http_path="/mcp", stateless_http=True, host=config.host, transport_security=_seguridad_transporte()
+    )
     return AuthOriginMiddleware(app, config.jwt_secret, config.allowed_origins)
+
+
+def _seguridad_transporte():
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    return TransportSecuritySettings(enable_dns_rebinding_protection=False)
 
 
 def main() -> None:

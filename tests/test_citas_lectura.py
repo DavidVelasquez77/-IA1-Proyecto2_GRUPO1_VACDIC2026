@@ -162,7 +162,7 @@ class LecturasHttpTests(unittest.TestCase):
         tools, recursos, plantillas, prompts = self._llamar(token("gerente"), listar)
         self.assertTrue({"listar_servicios", "consultar_disponibilidad", "mis_citas", "agenda_sucursal"} <= {t.name for t in tools})
         self.assertEqual({str(r.uri) for r in recursos}, {"citas://servicios", "citas://politica-cancelacion"})
-        self.assertEqual([p.uriTemplate for p in plantillas], ["citas://agenda/{sucursal}/{fecha}"])
+        self.assertEqual([p.uri_template for p in plantillas], ["citas://agenda/{sucursal}/{fecha}"])
         self.assertEqual({p.name for p in prompts}, {"agendar_guiado", "resumen_agenda"})
 
     def test_mis_citas_usa_la_identidad_del_jwt(self):
