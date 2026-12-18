@@ -1,0 +1,465 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+from typing import Any
+
+import jwt
+import streamlit as st
+from langchain_core.messages import SystemMessage
+
+from robotin.agent import create_chat_model, final_text, run_turn
+from robotin.audit import AuditLogger, sanitize
+from robotin.auth import (
+    AuthenticatedSession,
+    AuthenticationError,
+    SessionExpired,
+    authenticate_user,
+    verify_jwt,
+)
+from robotin.confirmations import ConfirmationError, PendingActionStore
+from robotin.mcp_gateway import (
+    CardSnapshot,
+    MCPGateway,
+    render_resource_uri,
+    template_arguments,
+)
+
+
+_PENDING_ACTIONS_KEY = "robotin_pending_actions"
+
+
+def _audit(settings: Any) -> AuditLogger:
+    return AuditLogger(settings.audit_log)
+
+
+def _reset_user_state() -> None:
+    keys = (
+        "robotin_session",
+        "robotin_snapshot",
+        "robotin_snapshot_error",
+        "robotin_transcript",
+        "robotin_langchain_messages",
+        "robotin_trace_events",
+        "robotin_pending_context",
+        "robotin_action_notice",
+        "robotin_action_result",
+        _PENDING_ACTIONS_KEY,
+        "robotin_test_model",
+    )
+    for key in keys:
+        st.session_state.pop(key, None)
+
+
+def _logout() -> None:
+    session = st.session_state.get("robotin_session")
+    if isinstance(session, AuthenticatedSession):
+        pending = st.session_state.get(_PENDING_ACTIONS_KEY)
+        if isinstance(pending, PendingActionStore):
+            pending.discard_session(session.session_id)
+        _audit(st.session_state.robotin_settings).write({
+            "event": "logout",
+            "subject": session.identity.sub,
+            "role": session.identity.role,
+        })
+    _reset_user_state()
+
+
+def _pending_actions_for_session() -> PendingActionStore:
+    pending = st.session_state.get(_PENDING_ACTIONS_KEY)
+    if not isinstance(pending, PendingActionStore):
+        pending = PendingActionStore(ttl_seconds=120)
+        st.session_state[_PENDING_ACTIONS_KEY] = pending
+    return pending
+
+
+def _login_callback(settings: Any) -> None:
+    username = st.session_state.get("robotin_username", "")
+    password = st.session_state.get("robotin_password", "")
+    try:
+        authenticated = authenticate_user(
+            settings.auth_dsn,
+            username,
+            password,
+            settings.jwt_secret,
+            settings.session_ttl_minutes,
+        )
+        _reset_user_state()
+        st.session_state.robotin_session = authenticated
+        st.session_state.robotin_transcript = []
+        st.session_state.robotin_langchain_messages = []
+        st.session_state.robotin_trace_events = []
+        st.session_state.robotin_pending_context = ""
+        st.session_state.robotin_login_error = ""
+    except AuthenticationError as exc:
+        # The exception text is an application-safe message. It contains no DSN or query.
+        st.session_state.robotin_login_error = str(exc)
+    except Exception:
+        st.session_state.robotin_login_error = "No fue posible iniciar sesión con la configuración local."
+    finally:
+        # Streamlit invokes this callback before rerunning the page.
+        st.session_state["robotin_password"] = ""
+
+
+def _check_session(settings: Any) -> AuthenticatedSession | None:
+    session = st.session_state.get("robotin_session")
+    if not isinstance(session, AuthenticatedSession):
+        return None
+    try:
+        if time.time() >= session.session_expires_at:
+            raise SessionExpired("Sesión vencida")
+        try:
+            claims = verify_jwt(session.token, settings.jwt_secret)
+        except jwt.ExpiredSignatureError:
+            session.token = ""
+            session.token_expires_at = 0
+            session.ensure_token(settings.jwt_secret)
+            claims = verify_jwt(session.token, settings.jwt_secret)
+        expected = (session.identity.sub, session.identity.role)
+        actual = (claims.get("sub"), claims.get("rol"))
+        if actual != expected:
+            raise SessionExpired("Claims de sesión inválidos")
+        if session.identity.role == "cliente" and claims.get("cliente_id") != session.identity.cliente_id:
+            raise SessionExpired("Alcance de cliente inválido")
+        if session.identity.role == "farmaceutico" and claims.get("sucursal_id") != session.identity.sucursal_id:
+            raise SessionExpired("Alcance de sucursal inválido")
+        return session
+    except Exception:
+        pending = st.session_state.get(_PENDING_ACTIONS_KEY)
+        if isinstance(pending, PendingActionStore):
+            pending.discard_session(session.session_id)
+        _reset_user_state()
+        st.session_state.robotin_login_error = "La sesión venció o dejó de ser válida. Inicia sesión de nuevo."
+        return None
+
+
+def _append_context(text: str) -> None:
+    previous = st.session_state.get("robotin_pending_context", "")
+    st.session_state.robotin_pending_context = (previous + "\n\n" + text).strip()
+
+
+def _snapshot_for(gateway: MCPGateway, session: AuthenticatedSession) -> dict[str, CardSnapshot]:
+    if st.session_state.get("robotin_snapshot") is not None:
+        return st.session_state.robotin_snapshot
+    try:
+        snapshot = asyncio.run(gateway.discover_all(session))
+        st.session_state.robotin_snapshot = snapshot
+        st.session_state.robotin_snapshot_error = ""
+        return snapshot
+    except Exception:
+        st.session_state.robotin_snapshot_error = "No fue posible actualizar las capacidades MCP."
+        return {}
+
+
+def _template_uri(template: Any) -> str:
+    value = getattr(template, "uri_template", None)
+    if value is None and isinstance(template, dict):
+        value = template.get("uriTemplate", template.get("uri_template", ""))
+    return str(value or "")
+
+
+def _chat_model(settings: Any) -> Any:
+    if os.environ.get("ROBOTIN_TEST_MODE") == "1":
+        test_model = st.session_state.get("robotin_test_model")
+        if test_model is not None:
+            return test_model
+    return create_chat_model(settings)
+
+
+def _render_login(settings: Any) -> None:
+    st.title("Robotín")
+    st.caption("Asistente académico de Farmacia. Inicia sesión con una cuenta ficticia de la copia local.")
+    if not settings.auth_dsn or not settings.jwt_secret:
+        st.error("Falta configurar ROBOTIN_AUTH_DSN o ROBOTIN_JWT_SECRET en el entorno local.")
+    with st.form("robotin_login", clear_on_submit=False):
+        st.text_input("Usuario", key="robotin_username", autocomplete="username")
+        st.text_input("Contraseña", type="password", key="robotin_password", autocomplete="current-password")
+        st.form_submit_button(
+            "Iniciar sesión",
+            on_click=_login_callback,
+            args=(settings,),
+            disabled=not (settings.auth_dsn and settings.jwt_secret),
+            type="primary",
+        )
+    error = st.session_state.get("robotin_login_error", "")
+    if error:
+        st.error(error)
+    st.info("Las credenciales ficticias están documentadas en el README del paquete base_datos_robotin_Calificación.")
+
+
+def _render_server_status(snapshot: dict[str, CardSnapshot], gateway: MCPGateway, session: AuthenticatedSession) -> None:
+    with st.sidebar:
+        st.subheader("Tarjetas MCP")
+        if st.button("Actualizar estado", use_container_width=True):
+            st.session_state.robotin_snapshot = None
+            st.rerun()
+        for card, config in gateway.settings.servers.items():
+            item = snapshot.get(card)
+            status = item.status if item else "sin consultar"
+            owner = config.get("owner", "")
+            st.write(f"**{card}** · {owner} · {status}")
+            if item and item.error_code:
+                st.caption(f"Código de error: {item.error_code}")
+        st.divider()
+        if gateway.settings.llm_provider == "groq" and gateway.settings.groq_api_key:
+            model_caption = f"Groq {gateway.settings.llm_model} · respaldo Ollama {gateway.settings.ollama_model}"
+        elif gateway.settings.llm_provider == "groq":
+            model_caption = f"Ollama {gateway.settings.ollama_model} · falta GROQ_API_KEY para habilitar Groq"
+        else:
+            model_caption = f"Ollama {gateway.settings.ollama_model}"
+        st.caption(f"Modelo activo: {model_caption}")
+        st.caption(f"Sesión vigente hasta {time.strftime('%H:%M', time.localtime(session.session_expires_at))}")
+        if st.button("Cerrar sesión", use_container_width=True):
+            _logout()
+            st.rerun()
+
+
+def _render_resources(gateway: MCPGateway, session: AuthenticatedSession, snapshot: dict[str, CardSnapshot]) -> None:
+    static_choices = [
+        (card, item)
+        for card, state in snapshot.items()
+        if state.status == "en línea"
+        for item in state.capabilities.resources
+    ]
+    template_choices = [
+        (card, item)
+        for card, state in snapshot.items()
+        if state.status == "en línea"
+        for item in state.capabilities.resource_templates
+    ]
+    prompt_choices = [
+        (card, item)
+        for card, state in snapshot.items()
+        if state.status == "en línea"
+        for item in state.capabilities.prompts
+    ]
+
+    with st.expander("Recursos y plantillas MCP"):
+        if static_choices:
+            with st.form("robotin_static_resource"):
+                selected_static = st.selectbox(
+                    "Recurso permitido",
+                    static_choices,
+                    format_func=lambda item: f"{item[0]} · {getattr(item[1], 'uri', '')}",
+                )
+                read_static = st.form_submit_button("Consultar recurso")
+            if read_static:
+                card, resource = selected_static
+                uri = str(getattr(resource, "uri", ""))
+                try:
+                    result = asyncio.run(gateway.read_resource(session, card, uri))
+                    rendered = "\n".join(str(value) for value in result)
+                    st.code(rendered)
+                    _append_context(f"Recurso MCP {card} · {uri}\n{rendered}")
+                    st.success("El contenido quedó disponible como contexto para el siguiente turno.")
+                except Exception:
+                    st.error("No fue posible consultar ese recurso.")
+        else:
+            st.caption("No hay recursos autorizados y disponibles en este momento.")
+
+        if template_choices:
+            selected_template = st.selectbox(
+                "Plantilla de recurso",
+                template_choices,
+                format_func=lambda item: f"{item[0]} · {_template_uri(item[1])}",
+                key="robotin_template_choice",
+            )
+            card, template = selected_template
+            uri_template = _template_uri(template)
+            keys = template_arguments(uri_template)
+            with st.form("robotin_template_resource"):
+                values = {key: st.text_input(key, key=f"resource_{card}_{key}") for key in keys}
+                read_template = st.form_submit_button("Consultar plantilla")
+            if read_template:
+                try:
+                    uri = render_resource_uri(uri_template, values)
+                    result = asyncio.run(gateway.read_resource(session, card, uri))
+                    rendered = "\n".join(str(value) for value in result)
+                    st.code(rendered)
+                    _append_context(f"Recurso MCP {card} · {uri}\n{rendered}")
+                    st.success("El contenido quedó disponible como contexto para el siguiente turno.")
+                except ValueError as exc:
+                    st.error(str(exc))
+                except Exception:
+                    st.error("No fue posible consultar esa plantilla.")
+
+    with st.expander("Prompts MCP"):
+        if not prompt_choices:
+            st.caption("No hay prompts autorizados y disponibles en este momento.")
+            return
+        selected_prompt = st.selectbox(
+            "Prompt permitido",
+            prompt_choices,
+            format_func=lambda item: f"{item[0]} · {getattr(item[1], 'name', '')}",
+        )
+        card, prompt = selected_prompt
+        prompt_name = str(getattr(prompt, "name", ""))
+        declared = getattr(prompt, "arguments", None) or []
+        with st.form("robotin_prompt_form"):
+            prompt_arguments: dict[str, str] = {}
+            for argument in declared:
+                name = getattr(argument, "name", "")
+                required = bool(getattr(argument, "required", False))
+                label = f"{name}{' *' if required else ''}"
+                prompt_arguments[name] = st.text_input(label, key=f"prompt_{card}_{prompt_name}_{name}")
+            invoke_prompt = st.form_submit_button("Cargar prompt como contexto")
+        if invoke_prompt:
+            prompt_arguments = {key: value for key, value in prompt_arguments.items() if value != ""}
+            try:
+                text = asyncio.run(
+                    gateway.get_prompt(
+                        session,
+                        card,
+                        prompt_name,
+                        prompt_arguments,
+                        snapshot.get(card),
+                    )
+                )
+                _append_context(f"Prompt MCP {card} · {prompt_name}\n{text}")
+                st.code(text)
+                st.success("El prompt quedó como contexto no confiable para el siguiente turno.")
+            except ValueError as exc:
+                st.error(str(exc))
+            except Exception:
+                st.error("No fue posible cargar ese prompt.")
+
+
+def _render_pending_actions(gateway: MCPGateway, session: AuthenticatedSession) -> None:
+    actions = gateway.pending_actions.list_for_session(session.identity, session.session_id)
+    if not actions:
+        return
+    st.subheader("Confirmación requerida")
+    st.warning("Robotín no ejecutará estas acciones hasta que confirmes cada una. La confirmación vence en dos minutos.")
+    for action in actions:
+        with st.container(border=True):
+            st.markdown(f"**{action.tool}** en la tarjeta **{action.card}**")
+            st.json(sanitize(action.arguments))
+            with st.form(f"write_confirmation_{action.action_id}"):
+                confirm = st.form_submit_button("Confirmar acción", type="primary")
+                cancel = st.form_submit_button("Cancelar")
+            if confirm:
+                try:
+                    result = asyncio.run(gateway.confirm_write(session, action.action_id))
+                    st.session_state.robotin_action_notice = "El servidor respondió a la acción confirmada."
+                    st.session_state.robotin_action_result = sanitize(result)
+                except ConfirmationError as exc:
+                    st.session_state.robotin_action_notice = str(exc)
+                    st.session_state.robotin_action_result = None
+                except Exception:
+                    st.session_state.robotin_action_notice = "La acción falló o su resultado quedó incierto. Robotín no la reintentó."
+                    st.session_state.robotin_action_result = None
+                st.rerun()
+            if cancel:
+                try:
+                    gateway.cancel_write(session, action.action_id)
+                    st.session_state.robotin_action_notice = "Acción cancelada. No se invocó la herramienta MCP."
+                    st.session_state.robotin_action_result = None
+                except ConfirmationError as exc:
+                    st.session_state.robotin_action_notice = str(exc)
+                    st.session_state.robotin_action_result = None
+                st.rerun()
+
+
+def _render_action_notice() -> None:
+    notice = st.session_state.pop("robotin_action_notice", None)
+    result = st.session_state.pop("robotin_action_result", None)
+    if not notice:
+        return
+    st.info(notice)
+    if result is not None:
+        st.json(result)
+
+
+def _render_traces() -> None:
+    with st.expander("Trazas de herramientas"):
+        events = st.session_state.get("robotin_trace_events", [])
+        if not events:
+            st.caption("Todavía no hay llamadas de herramientas en esta sesión.")
+        for event in events[-50:]:
+            st.json(event)
+
+
+def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: dict[str, CardSnapshot]) -> None:
+    st.subheader("Chat")
+    transcript = st.session_state.setdefault("robotin_transcript", [])
+    for entry in transcript:
+        with st.chat_message(entry["role"]):
+            st.markdown(entry["content"])
+
+    question = st.chat_input("Escribe una pregunta para Robotín")
+    if not question:
+        return
+
+    audit = gateway.audit
+    audit.log_message(session.identity.sub, session.identity.role, question)
+    transcript.append({"role": "user", "content": question})
+    context = st.session_state.get("robotin_pending_context", "")
+    st.session_state.robotin_pending_context = ""
+    try:
+        model = _chat_model(gateway.settings)
+        tools = gateway.build_agent_tools(session, snapshot)
+        new_messages = asyncio.run(
+            run_turn(
+                model,
+                tools,
+                st.session_state.get("robotin_langchain_messages", []),
+                question,
+                context or None,
+            )
+        )
+        st.session_state.robotin_langchain_messages = [
+            message for message in new_messages if not isinstance(message, SystemMessage)
+        ]
+        answer = final_text(new_messages)
+    except Exception:
+        audit.write({
+            "event": "model_or_agent_error",
+            "subject": session.identity.sub,
+            "role": session.identity.role,
+            "error_code": "agent_run_failed",
+        })
+        answer = "No fue posible completar la respuesta. Revisa el estado de las tarjetas y del modelo configurado."
+    st.session_state.robotin_trace_events.extend(gateway.trace_events)
+    transcript.append({"role": "assistant", "content": answer})
+    st.rerun()
+
+
+def main() -> None:
+    st.set_page_config(page_title="Robotín", page_icon="🤖", layout="wide")
+    st.title("Robotín")
+    try:
+        settings = st.session_state.get("robotin_settings")
+        if settings is None:
+            from robotin.config import load_settings
+
+            settings = load_settings()
+            st.session_state.robotin_settings = settings
+    except Exception:
+        st.error("No fue posible cargar la configuración local de Robotín.")
+        st.stop()
+
+    session = _check_session(settings)
+    if session is None:
+        _render_login(settings)
+        return
+
+    st.session_state.setdefault("robotin_transcript", [])
+    st.session_state.setdefault("robotin_langchain_messages", [])
+    st.session_state.setdefault("robotin_trace_events", [])
+    st.session_state.setdefault("robotin_pending_context", "")
+    gateway = MCPGateway(settings, _audit(settings), _pending_actions_for_session())
+    snapshot = _snapshot_for(gateway, session)
+    st.caption(f"Sesión autenticada como **{session.identity.username}** · rol **{session.identity.role}**")
+    if st.session_state.get("robotin_snapshot_error"):
+        st.warning(st.session_state.robotin_snapshot_error)
+    _render_server_status(snapshot, gateway, session)
+    _render_action_notice()
+    _render_pending_actions(gateway, session)
+    _render_resources(gateway, session, snapshot)
+    _render_chat(gateway, session, snapshot)
+    _render_traces()
+
+
+if __name__ == "__main__":
+    main()
