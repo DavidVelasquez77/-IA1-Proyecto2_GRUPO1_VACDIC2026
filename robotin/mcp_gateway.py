@@ -23,6 +23,7 @@ from robotin.permissions import (
     write_actions,
 )
 
+
 @dataclass
 class CardSnapshot:
     card: str
@@ -32,6 +33,7 @@ class CardSnapshot:
         default_factory=lambda: FilteredCapabilities((), (), (), ())
     )
     error_code: str | None = None
+
 
 def _attribute(value: Any, *names: str, default: Any = None) -> Any:
     for name in names:
@@ -43,6 +45,76 @@ def _attribute(value: Any, *names: str, default: Any = None) -> Any:
         if result is not None:
             return result
     return default
+
+
+def _mcp_result_value(result: Any) -> Any:
+    if bool(_attribute(result, "is_error", "isError", default=False)):
+        raise RuntimeError("MCP_TOOL_ERROR")
+    structured = _attribute(result, "structured_content", "structuredContent", "data")
+    if structured is not None:
+        return structured
+    content = _attribute(result, "content", default=[])
+    converted: list[Any] = []
+    for block in content or []:
+        text = _attribute(block, "text")
+        if text is not None:
+            converted.append(text)
+        else:
+            converted.append(str(block))
+    return converted[0] if len(converted) == 1 else converted
+
+
+def _prompt_text(prompt_result: Any) -> str:
+    messages = _attribute(prompt_result, "messages", default=[]) or []
+    chunks: list[str] = []
+    for message in messages:
+        content = _attribute(message, "content", default="")
+        text = _attribute(content, "text")
+        if text is not None:
+            chunks.append(str(text))
+        elif isinstance(content, str):
+            chunks.append(content)
+        else:
+            chunks.append(str(content))
+    return "\n".join(chunks)
+
+
+def template_arguments(uri_template: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"\{([^{}]+)\}", uri_template))
+
+
+def render_resource_uri(uri_template: str, arguments: dict[str, str]) -> str:
+    expected = set(template_arguments(uri_template))
+    if set(arguments) != expected:
+        missing = sorted(expected - set(arguments))
+        extra = sorted(set(arguments) - expected)
+        raise ValueError(f"Argumentos de recurso inválidos. Faltan {missing}. Sobran {extra}.")
+    if any(not value.strip() for value in arguments.values()):
+        raise ValueError("Todos los argumentos de la plantilla deben tener valor")
+    rendered = uri_template
+    for key, value in arguments.items():
+        rendered = rendered.replace("{" + key + "}", quote(value.strip(), safe=""))
+    return rendered
+
+
+def validate_prompt_arguments(prompt: Any, arguments: dict[str, Any]) -> None:
+    declared = _attribute(prompt, "arguments", default=[]) or []
+    required: set[str] = set()
+    allowed: set[str] = set()
+    for argument in declared:
+        name = _attribute(argument, "name")
+        if not isinstance(name, str):
+            continue
+        allowed.add(name)
+        if bool(_attribute(argument, "required", default=False)):
+            required.add(name)
+    missing = sorted(name for name in required if not arguments.get(name))
+    extra = sorted(set(arguments) - allowed)
+    if missing or extra:
+        raise ValueError(f"Argumentos de prompt inválidos. Faltan {missing}. Sobran {extra}.")
+    if any(not isinstance(value, str) for value in arguments.values()):
+        raise ValueError("Los argumentos de prompt MCP deben ser texto")
+
 
 class MCPGateway:
     def __init__(
@@ -177,6 +249,111 @@ class MCPGateway:
                     )
                 )
         return tools
+
+    async def invoke_tool(
+        self,
+        session: AuthenticatedSession,
+        card: str,
+        tool: str,
+        arguments: dict[str, Any],
+        writes: frozenset[tuple[str, str]] | None = None,
+    ) -> Any:
+        started = time.perf_counter()
+        try:
+            require_allowed(self.settings.roles, session.identity.role, card, "tool", tool)
+        except CapabilityDenied:
+            self._record(session, "tool", card, tool, arguments, None, "denegado", started, "permission_denied")
+            raise
+        if (card, tool) in (writes if writes is not None else write_actions(self.settings.roles)):
+            pending = self.pending_actions.create(session.identity, session.session_id, card, tool, arguments)
+            result = {"estado": "pendiente_confirmacion", "accion_id": pending.action_id}
+            self._record(session, "tool", card, tool, arguments, {"estado": "pendiente_confirmacion"}, "pendiente_confirmacion", started)
+            return "La acción quedó pendiente. Robotín espera confirmación explícita antes de invocarla."
+        return await self._execute_tool(session, card, tool, arguments, started)
+
+    async def _execute_tool(
+        self,
+        session: AuthenticatedSession,
+        card: str,
+        tool: str,
+        arguments: dict[str, Any],
+        started: float | None = None,
+    ) -> Any:
+        began = time.perf_counter() if started is None else started
+        try:
+            client = self._new_client(card, session)
+            async with client:
+                response = await client.call_tool(tool, arguments, raise_on_error=True)
+            value = _mcp_result_value(response)
+            self._record(session, "tool", card, tool, arguments, value, "ok", began)
+            return value
+        except (TimeoutError, asyncio.TimeoutError):
+            self._record(session, "tool", card, tool, arguments, None, "fallo", began, "timeout")
+            if (card, tool) in write_actions(self.settings.roles):
+                raise RuntimeError("Resultado incierto tras timeout. La acción no se reintentó.") from None
+            raise RuntimeError(f"La tarjeta {card} no respondió a tiempo") from None
+        except Exception as exc:
+            code = self._error_code(exc)
+            self._record(session, "tool", card, tool, arguments, None, "fallo", began, code)
+            if code == "timeout" and (card, tool) in write_actions(self.settings.roles):
+                raise RuntimeError("Resultado incierto tras timeout. La acción no se reintentó.") from None
+            if code == "timeout":
+                raise RuntimeError(f"La tarjeta {card} no respondió a tiempo") from None
+            raise RuntimeError(f"No se pudo completar {card}.{tool} ({code})") from None
+
+
+    async def read_resource(
+        self,
+        session: AuthenticatedSession,
+        card: str,
+        uri: str,
+    ) -> Any:
+        started = time.perf_counter()
+        require_allowed(self.settings.roles, session.identity.role, card, "resource", uri)
+        try:
+            client = self._new_client(card, session)
+            async with client:
+                result = await client.read_resource(uri)
+            value = [
+                _attribute(item, "text", default="[contenido binario]")
+                for item in result
+            ]
+            self._record(session, "resource", card, uri, {}, value, "ok", started)
+            return value
+        except Exception as exc:
+            code = self._error_code(exc)
+            self._record(session, "resource", card, uri, {}, None, "fallo", started, code)
+            raise RuntimeError(f"No se pudo consultar el recurso {card} ({code})") from None
+
+    async def get_prompt(
+        self,
+        session: AuthenticatedSession,
+        card: str,
+        name: str,
+        arguments: dict[str, Any],
+        snapshot: CardSnapshot | None = None,
+    ) -> str:
+        started = time.perf_counter()
+        require_allowed(self.settings.roles, session.identity.role, card, "prompt", name)
+        active = snapshot or self.snapshots.get(card)
+        prompt = next(
+            (item for item in active.capabilities.prompts if _attribute(item, "name") == name),
+            None,
+        ) if active else None
+        if prompt is None:
+            raise ValueError("La plantilla no fue descubierta o no está disponible para este rol")
+        validate_prompt_arguments(prompt, arguments)
+        try:
+            client = self._new_client(card, session)
+            async with client:
+                result = await client.get_prompt(name, arguments)
+            value = _prompt_text(result)
+            self._record(session, "prompt", card, name, arguments, value, "ok", started)
+            return value
+        except Exception as exc:
+            code = self._error_code(exc)
+            self._record(session, "prompt", card, name, arguments, None, "fallo", started, code)
+            raise RuntimeError(f"No se pudo cargar el prompt {card}.{name} ({code})") from None
 
     @staticmethod
     def _error_code(error: BaseException) -> str:
