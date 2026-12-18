@@ -155,3 +155,127 @@ Farmacéutico de la sucursal de la cita. La cita debe estar `confirmada`, `atend
 | RLS en `agenda.cita` | `cliente_id = robotin.cliente_id` | `sucursal_id = robotin.sucursal_id` | `SELECT` sin filas de escritura |
 
 En cada transacción el servidor fija la sesión local desde los claims verificados con `set_config('robotin.rol', ..., true)`, `set_config('robotin.cliente_id', ..., true)` y `set_config('robotin.sucursal_id', ..., true)`. Las políticas RLS de `db/citas.sql` (#11) leen esos valores. Así, aunque el servidor tuviera un fallo, la consulta bajo `robotin_citas` no devuelve filas ajenas.
+
+---
+
+## 7. Secuencias de reserva, cancelación y asistencia
+
+### 7.1 Reserva
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Cliente o farmacéutico
+    participant R as Robotín
+    participant C as MCP Citas
+    participant P as PostgreSQL Citas
+    participant G as Google Calendar
+
+    U->>R: Solicita una cita
+    R->>C: consultar_disponibilidad(servicio, sucursal, fecha)
+    C->>P: Horario del día ISO y citas activas de la sucursal
+    C->>G: freebusy(calendarios de la sucursal, día)
+    C-->>R: Espacios donde cabe duracion_min
+    R-->>U: Propone espacios y pide confirmación
+    U->>R: Confirma
+    R->>C: agendar_cita(servicio, sucursal, inicio, cliente_id?)
+    C->>C: Valida JWT, rol, alcance y argumentos
+    C->>P: BEGIN, set_config(claims), lock por sucursal y día
+    C->>P: Recalcula horario y citas activas
+    C->>G: freebusy del intervalo [inicio, fin)
+    C->>P: INSERT cita (confirmada). La exclusión rechaza traslapes
+    C->>G: events.insert(id determinista, cita_id en propiedades privadas)
+    alt Calendar confirma
+        C->>P: UPDATE google_event_id y COMMIT
+        C-->>R: estado confirmada, cita_id
+    else Calendar rechaza
+        C->>P: ROLLBACK
+        C-->>R: CALENDAR_UNAVAILABLE, sin cita
+    end
+```
+
+1. **Antes de la transacción:** se valida JWT, rol, alcance (sucursal del farmacéutico), formato de argumentos, que `inicio` no esté en el pasado y que el servicio y la sucursal existan.
+2. **Apertura:** `BEGIN` con la identidad `robotin_citas`, claims en la sesión local y `pg_advisory_xact_lock` sobre `(sucursal_id, fecha)` para serializar reservas del mismo día y sucursal.
+3. **Recalcular dentro de la escritura:** el intervalo debe caber en un bloque de horario y no chocar con citas activas. `freebusy` se consulta de nuevo para el intervalo exacto.
+4. **Detectar conflictos:** la restricción de exclusión `EXCLUDE USING gist (sucursal_id WITH =, tstzrange(inicio, fin, '[)') WITH &&) WHERE (estado <> 'cancelada')` es la garantía final. Si dos solicitudes concurrentes llegan al `INSERT`, una falla con `exclusion_violation` y se responde `HORARIO_NO_DISPONIBLE`. Un bloque ocupado en `freebusy` produce el mismo código.
+5. **Crear el evento:** el ID del evento es determinista (`robotincita` + `cita_id` en base32hex) y `extendedProperties.private.cita_id` guarda el vínculo. Así un reintento puede comprobar con `events.get` si el evento ya existe antes de crearlo otra vez.
+6. **Confirmar:** se guarda `google_event_id`, se hace `COMMIT` y solo entonces se responde `confirmada`.
+
+### 7.2 Cancelación
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant R as Robotín
+    participant C as MCP Citas
+    participant P as PostgreSQL Citas
+    participant G as Google Calendar
+
+    R->>C: cancelar_cita(cita_id) tras confirmar
+    C->>P: BEGIN, set_config(claims)
+    C->>P: SELECT ... FOR UPDATE (RLS limita a propias o a la sucursal)
+    C->>C: Valida estado confirmada y plazo del servicio
+    C->>G: events.delete(google_event_id)
+    alt Calendar elimina o el evento ya no existe (404/410)
+        C->>P: UPDATE estado = cancelada y COMMIT
+        C-->>R: estado cancelada
+    else Calendar falla
+        C->>P: ROLLBACK (la cita sigue confirmada)
+        C->>P: Registra caso de reconciliación
+        C-->>R: CALENDAR_UNAVAILABLE
+    end
+```
+
+* La fila se bloquea con `FOR UPDATE` para evitar dos cancelaciones simultáneas.
+* El plazo se calcula con `plazo_cancelacion_horas` del servicio de **esa** cita: se permite cancelar si `ahora <= inicio - plazo`.
+* La cancelación libera el intervalo porque la exclusión solo aplica a filas con `estado <> 'cancelada'`.
+
+### 7.3 Asistencia
+
+1. Valida rol farmacéutico, que la cita pertenece a su sucursal, que el estado es `confirmada`, `atendida` o `no_asistio` y que `inicio <= ahora`.
+2. En una transacción actualiza `asistio` y `estado` (`atendida` o `no_asistio`) y hace `COMMIT`. PostgreSQL es la fuente de verdad del dato.
+3. Después actualiza el evento con `events.patch` (`extendedProperties.private.asistencia`). Si Calendar falla, el dato local queda guardado, la respuesta indica `calendar_sincronizado: false` y se registra el caso para reconciliación.
+
+## 8. Fallos y reconciliación con Google
+
+| Situación | Qué hace Citas | Qué recibe Robotín |
+| --- | --- | --- |
+| `freebusy` falla en disponibilidad | No ofrece espacios. | `CALENDAR_UNAVAILABLE` |
+| Calendar rechaza el alta (4xx/5xx definitivo) | `ROLLBACK`. No queda fila activa. | `CALENDAR_UNAVAILABLE`, sin `cita_id` |
+| Timeout o respuesta incierta del alta | Consulta `events.get` con el ID determinista. Si existe, continúa y confirma; si no existe, `ROLLBACK`. Si no se puede comprobar, `ROLLBACK` y registra el ID para eliminar el evento si aparece después. | Éxito solo si se verificó. Si no, `CALENDAR_UNAVAILABLE` |
+| Calendar creó el evento, pero falla el `COMMIT` | Intenta `events.delete` y registra el caso para reconciliación. | `DB_UNAVAILABLE`, sin cita confirmada |
+| Calendar falla al cancelar | `ROLLBACK`: la cita sigue `confirmada` y el evento sigue activo. Registra el caso. | `CALENDAR_UNAVAILABLE`. El usuario puede reintentar |
+| Calendar eliminó el evento, pero falla el `COMMIT` de la cancelación | Registra el caso. La reconciliación termina la cancelación local. | `DB_UNAVAILABLE` con `reconciliacion_pendiente: true` |
+| Calendar falla al registrar asistencia | El dato local queda guardado. | Éxito con `calendar_sincronizado: false` |
+
+Los casos se guardan en una tabla propia `agenda.reconciliacion_calendar` (`cita_id`, `google_event_id`, `operacion`, `detalle`, `creada_en`, `resuelta_en`) que se crea en `db/citas.sql` (#11). Un comando de reconciliación compara cada caso con `events.get` y deja BD y Calendar coherentes. Los mensajes de error nunca incluyen IDs de calendario, tokens ni correos.
+
+## 9. Catálogo de errores
+
+Todas las respuestas de error usan la misma forma para que Robotín muestre un mensaje claro:
+
+```json
+{
+  "estado": "error",
+  "error_code": "HORARIO_NO_DISPONIBLE",
+  "mensaje": "El horario solicitado ya no está disponible en esa sucursal.",
+  "campo": "inicio",
+  "data_returned": false
+}
+```
+
+| `error_code` | Cuándo | Modifica datos |
+| --- | --- | --- |
+| HTTP `401` | Token ausente, vencido, alterado o sin claims requeridos | No |
+| `FORBIDDEN_ROLE` | El rol no tiene la capacidad (gerente que escribe, cliente que lee agenda) | No |
+| `FORBIDDEN_SCOPE` | Farmacéutico que usa otra sucursal | No |
+| `VALIDATION_ERROR` | Tipos o formatos inválidos, fecha pasada o fuera de rango, `cliente_id` faltante para farmacéutico | No |
+| `SERVICIO_NO_ENCONTRADO` | `servicio` no existe | No |
+| `SUCURSAL_NO_ENCONTRADA` | `sucursal` no existe o no atiende ese servicio | No |
+| `FUERA_DE_HORARIO` | El intervalo no cabe en un bloque de `horario_atencion` | No |
+| `HORARIO_NO_DISPONIBLE` | Traslape con una cita activa de la sucursal o con un bloque ocupado de Calendar | No |
+| `CITA_NO_ENCONTRADA` | La cita no existe o no pertenece al alcance del usuario | No |
+| `ESTADO_INVALIDO` | Cancelar una cita no confirmada o registrar asistencia de una cancelada o futura | No |
+| `PLAZO_CANCELACION_VENCIDO` | Se superó `inicio - plazo_cancelacion_horas` | No |
+| `CALENDAR_UNAVAILABLE` | Google no respondió o rechazó la operación | No (se revierte) |
+| `DB_UNAVAILABLE` | PostgreSQL Citas no respondió o falló el `COMMIT` | No confirmado |
