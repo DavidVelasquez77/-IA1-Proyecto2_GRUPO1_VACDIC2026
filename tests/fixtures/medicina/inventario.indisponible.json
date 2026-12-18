@@ -1,0 +1,30 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "inventory_unavailable",
+  "operation": {
+    "kind": "tool",
+    "name": "revisar_existencias",
+    "arguments": {
+      "medicamento": "Acetaminofén",
+      "sucursal": "Zona 10"
+    }
+  },
+  "expected": {
+    "outcome": "unavailable",
+    "do_not_claim_zero_stock": true,
+    "error_code": "INVENTORY_UNAVAILABLE"
+  },
+  "sample": {
+    "result": {
+      "estado": "servicio_indisponible",
+      "error_code": "INVENTORY_UNAVAILABLE",
+      "disponible_servicio": false,
+      "vista": "farmacia.vw_inventario_vigente",
+      "items": [],
+      "message": "El servidor MCP de Base de datos no respondió dentro del tiempo límite; no es posible confirmar existencias."
+    }
+  },
+  "note": "Fallo o timeout de Base de datos (puerto 8004) debe reportar INVENTORY_UNAVAILABLE y nunca devolver existencias = 0."
+}

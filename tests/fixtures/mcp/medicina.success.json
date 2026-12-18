@@ -5,8 +5,28 @@
   "role": "farmaceutico",
   "operation": { "kind": "tool", "name": "revisar_existencias" },
   "sample": {
-    "arguments": { "medicamento": "MED-DEMO", "sucursal": "SUC-DEMO" },
-    "result": { "unidades_disponibles": 3 }
+    "arguments": { "medicamento": "MED-DEMO", "sucursal": "Zona 10" },
+    "result": {
+      "estado": "resultado_valido",
+      "vista": "farmacia.vw_inventario_vigente",
+      "requiere_precision": false,
+      "items": [
+        {
+          "producto_id": 999,
+          "producto": "MED-DEMO",
+          "principio_activo": "principio_demo",
+          "presentacion": "tabletas demo x 10",
+          "requiere_receta": false,
+          "sucursal_id": 2,
+          "sucursal": "Zona 10",
+          "region": "Metropolitana",
+          "estado_sucursal": "abierta",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 3
+        }
+      ],
+      "total_filas": 1
+    }
   },
-  "note": "IDs y cantidad sintéticos; no es dato clínico ni de inventario real."
+  "note": "Actualizado en #1 para alinear con contracts/medicina.md y farmacia.vw_inventario_vigente usando valores sintéticos."
 }

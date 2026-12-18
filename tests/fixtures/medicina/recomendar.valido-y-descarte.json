@@ -1,0 +1,49 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "recomendar_valido_y_descarte",
+  "operation": {
+    "kind": "tool",
+    "name": "recomendar_medicamento",
+    "arguments": {
+      "diagnostico": "faringitis_demo",
+      "edad": 30,
+      "peso_kg": 68.0,
+      "embarazo": false,
+      "alergias": ["penicilina"],
+      "medicamentos_actuales": []
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "diagnostico": "faringitis_demo",
+      "requiere_referencia": false,
+      "destino_referencia": null,
+      "recomendaciones": [
+        {
+          "principio_activo": "principio_seguro_demo",
+          "nombre_referencia": "Medicamento Seguro Demo",
+          "dosis_referencia": {
+            "disponible": true,
+            "valor": "500 mg cada 8 h (dato sintético de prueba)",
+            "fuente_oficial": "Fixture sintético de referencia"
+          },
+          "regla_id": "r_rec_seguro_demo",
+          "justificacion": "Sin alergia ni contraindicación activa para el perfil evaluado."
+        }
+      ],
+      "descartados": [
+        {
+          "principio_activo": "amoxicilina",
+          "categoria_descarte": "alergia",
+          "motivo": "Alergia a penicilina registrada en el paciente (reactividad cruzada).",
+          "regla_id": "r_desc_alergia_penicilina_demo"
+        }
+      ],
+      "aviso_academico": "Simulación académica con datos ficticios; no sustituye criterio médico."
+    }
+  },
+  "note": "Incluye al menos una opción segura y un descarte explícito con regla y motivo."
+}

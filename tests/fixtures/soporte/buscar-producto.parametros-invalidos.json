@@ -1,0 +1,32 @@
+{
+  "fixture_only": true,
+  "card": "soporte",
+  "role": "cliente",
+  "scenario": "validation_error",
+  "operation": {
+    "kind": "tool",
+    "name": "buscar_producto",
+    "arguments": {
+      "consulta": "   ",
+      "k": 0
+    }
+  },
+  "expected": {
+    "outcome": "error",
+    "error_code": "VALIDATION_ERROR",
+    "invalid_fields": ["consulta", "k"],
+    "index_queried": false
+  },
+  "sample": {
+    "result": {
+      "estado": "error_validacion",
+      "error_code": "VALIDATION_ERROR",
+      "message": "Parámetros inválidos: 'consulta' no puede estar vacía y 'k' debe estar entre 1 y 20.",
+      "errores": [
+        { "campo": "consulta", "motivo": "Debe incluir texto no vacío." },
+        { "campo": "k", "motivo": "Debe ser un entero entre 1 y 20." }
+      ]
+    }
+  },
+  "note": "Rechaza parámetros vacíos o k <= 0 antes de consultar embeddings o el índice vectorial."
+}
