@@ -1,0 +1,9 @@
+# Overlay aislado para issue #12. Se usa junto al compose del paquete de datos
+# y cambia puerto, nombre del contenedor y volumen del proyecto de prueba.
+services:
+  farmacia:
+    container_name: robotin-issue12-farmacia
+    ports: !override
+      - "127.0.0.1:55433:5432"
+    environment:
+      POSTGRES_PASSWORD: ${PHARMACY_POSTGRES_PASSWORD:-robotin-local-only}

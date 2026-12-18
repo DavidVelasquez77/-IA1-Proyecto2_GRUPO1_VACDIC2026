@@ -1,0 +1,96 @@
+name: robotin-issue12-pc4
+
+x-image: &image
+  image: robotin-issue12:local
+
+x-build: &build
+  <<: *image
+  build:
+    context: ..
+    dockerfile: robotin/Dockerfile
+
+x-mcp-environment: &mcp-environment
+  ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Define ROBOTIN_JWT_SECRET en el archivo de entorno local}
+  ROBOTIN_ORIGIN: ${ROBOTIN_ORIGIN:-http://localhost:8501}
+  ROBOTIN_MCP_TIMEOUT_SECONDS: ${ROBOTIN_MCP_TIMEOUT_SECONDS:-8}
+  MEDICINA_MCP_URL: http://medicina:8001/mcp
+  SOPORTE_MCP_URL: http://soporte:8002/mcp
+  MARKETING_MCP_URL: http://marketing:8003/mcp
+  BASE_DATOS_MCP_URL: http://base_datos:8004/mcp
+  CITAS_MCP_URL: http://citas:8005/mcp
+
+x-mock: &mock
+  <<: *image
+  environment:
+    <<: *mcp-environment
+    ROBOTIN_MOCK_HOST: 0.0.0.0
+  restart: unless-stopped
+
+services:
+  robotin:
+    <<: *build
+    command:
+      - python
+      - -m
+      - streamlit
+      - run
+      - robotin/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --browser.gatherUsageStats=false
+    environment:
+      <<: *mcp-environment
+      ROBOTIN_AUTH_DSN: ${ROBOTIN_AUTH_DSN:?Define ROBOTIN_AUTH_DSN para la copia aislada de Farmacia}
+      ROBOTIN_SESSION_TTL_MINUTES: ${ROBOTIN_SESSION_TTL_MINUTES:-480}
+      ROBOTIN_LLM_PROVIDER: ${ROBOTIN_LLM_PROVIDER:-groq}
+      ROBOTIN_LLM_MODEL: ${ROBOTIN_LLM_MODEL:-llama-3.3-70b-versatile}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      ROBOTIN_AUDIT_LOG: /var/log/robotin/audit.jsonl
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - 127.0.0.1:8501:8501
+    volumes:
+      - robotin_audit:/var/log/robotin
+    depends_on:
+      - medicina
+      - soporte
+      - marketing
+      - base_datos
+      - citas
+    restart: unless-stopped
+
+  medicina:
+    <<: *mock
+    command: [python, -m, robotin.mocks.server, --card, medicina]
+    ports:
+      - 127.0.0.1:8001:8001
+
+  soporte:
+    <<: *mock
+    command: [python, -m, robotin.mocks.server, --card, soporte]
+    ports:
+      - 127.0.0.1:8002:8002
+
+  marketing:
+    <<: *mock
+    command: [python, -m, robotin.mocks.server, --card, marketing]
+    ports:
+      - 127.0.0.1:8003:8003
+
+  base_datos:
+    <<: *mock
+    command: [python, -m, robotin.mocks.server, --card, base_datos]
+    ports:
+      - 127.0.0.1:8004:8004
+
+  citas:
+    <<: *mock
+    command: [python, -m, robotin.mocks.server, --card, citas]
+    ports:
+      - 127.0.0.1:8005:8005
+
+volumes:
+  robotin_audit:

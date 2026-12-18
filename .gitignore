@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+robotin/.env
+robotin/.env.*
+!robotin/.env.example
+.streamlit/secrets.toml
+robotin/.streamlit/secrets.toml
+*.log
+*.jsonl
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+venv/
+venv-*/
