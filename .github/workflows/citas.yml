@@ -1,0 +1,42 @@
+name: Citas MCP
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-citas:
+    name: Probar Citas con PostgreSQL y calendario simulado
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: solo-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      CITAS_TEST_ADMIN_URL: postgresql://postgres:solo-ci@127.0.0.1:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-robotin.lock.txt
+      - name: Instalar dependencias fijadas
+        run: python -m pip install -r requirements-robotin.lock.txt
+      - name: Ejecutar pruebas de Citas
+        run: python -m unittest discover -s tests -p "test_citas*.py" -v
+      - name: Construir imagen del servidor
+        run: docker build -f servers/citas/Dockerfile -t robotin-citas:ci .

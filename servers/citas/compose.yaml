@@ -1,0 +1,48 @@
+# Despliegue de Citas en PC3. Uso, desde la raíz del repositorio:
+#   cp servers/citas/.env.example servers/citas/.env   # completar valores locales
+#   docker compose -f servers/citas/compose.yaml --env-file servers/citas/.env up -d --build
+services:
+  citas-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: citas
+      POSTGRES_USER: ${CITAS_DB_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${CITAS_DB_ADMIN_PASSWORD:?Defina CITAS_DB_ADMIN_PASSWORD}
+      CITAS_APP_PASSWORD: ${CITAS_APP_PASSWORD:?Defina CITAS_APP_PASSWORD}
+    ports:
+      - "${CITAS_DB_BIND:-127.0.0.1}:5434:5432"
+    volumes:
+      - citas-data:/var/lib/postgresql/data
+      # Carpeta citas/ del paquete base_datos_robotin_Calificación (fuera del repositorio).
+      - ${CITAS_PAQUETE_DIR:?Defina CITAS_PAQUETE_DIR}:/paquete:ro
+      - ../../db/citas.sql:/robotin/citas.sql:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d citas"]
+      interval: 5s
+      retries: 20
+
+  citas-mcp:
+    build:
+      context: ../..
+      dockerfile: servers/citas/Dockerfile
+    depends_on:
+      citas-db:
+        condition: service_healthy
+    environment:
+      CITAS_DATABASE_URL: postgresql://robotin_citas:${CITAS_APP_PASSWORD}@citas-db:5432/citas
+      ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Defina ROBOTIN_JWT_SECRET}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Defina ALLOWED_ORIGINS}
+      CITAS_CALENDAR_MODE: ${CITAS_CALENDAR_MODE:-simulado}
+      GOOGLE_APPLICATION_CREDENTIALS: ${CITAS_GOOGLE_CREDENTIALS_EN_CONTENEDOR:-}
+      CITAS_PASO_MIN: ${CITAS_PASO_MIN:-15}
+      CITAS_DIAS_MAXIMOS: ${CITAS_DIAS_MAXIMOS:-60}
+      CITAS_CALENDAR_TIMEOUT_S: ${CITAS_CALENDAR_TIMEOUT_S:-8}
+    volumes:
+      # Credenciales de la cuenta de servicio, solo en PC3. Sin modo google se monta /dev/null.
+      - ${CITAS_GOOGLE_CREDENTIALS_HOST:-/dev/null}:/run/secrets/google-calendar.json:ro
+    ports:
+      - "${CITAS_MCP_BIND:-0.0.0.0}:8005:8005"
+
+volumes:
+  citas-data:
