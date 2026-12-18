@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,6 +21,8 @@ EXIT_OUTPUT = 5
 
 MODES = {"real", "simulada"}
 STAGE_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+RESERVED_STAGES = {"paquete", "paquete_tmp", "logs", "empaquetar"}
+IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -62,6 +64,7 @@ class Config:
     raw: dict[str, Any]
     url_env: str | None
     esquema: str
+    tablas: tuple[str, ...]
     practica_dir: Path | None
     formatos_fecha: tuple[str, ...]
     salida_dir: Path
@@ -97,6 +100,8 @@ def _str_list(value: Any, label: str) -> tuple[str, ...]:
 def _parse_stage(nombre: Any, data: Any) -> Stage:
     if not isinstance(nombre, str) or not STAGE_NAME.fullmatch(nombre):
         raise ConfigError(f"Nombre de etapa inválido: {nombre!r}")
+    if nombre in RESERVED_STAGES:
+        raise ConfigError(f"'{nombre}' es un nombre reservado por el runner")
     if not isinstance(data, dict):
         raise ConfigError(f"La etapa '{nombre}' debe ser un mapping")
     modo = _require(data, "modo", f"etapas.{nombre}.modo")
@@ -125,7 +130,7 @@ def _parse_stage(nombre: Any, data: Any) -> Stage:
         if not comando:
             raise ConfigError(f"etapas.{nombre}.comando no puede estar vacío")
     else:
-        fixture_dir = Path(str(_require(data, "fixture_dir", f"etapas.{nombre}.fixture_dir")))
+        fixture_dir = Path(str(_require(data, "fixture_dir", f"etapas.{nombre}.fixture_dir"))).resolve()
         if not fixture_dir.is_dir():
             raise ConfigError(f"etapas.{nombre}.fixture_dir no existe: {fixture_dir}")
         usa_postgres = False  # Una etapa simulada nunca abre la base.
@@ -172,18 +177,20 @@ def load_config(path: str | Path) -> Config:
         raise ConfigError("Versión de configuración no soportada; se espera version: 1")
 
     origen = _require(raw, "origen", "origen")
-    postgres = origen.get("postgres") if isinstance(origen, dict) else None
-    practica = origen.get("practica") if isinstance(origen, dict) else None
-    url_env = _require(postgres, "url_env", "origen.postgres.url_env") if postgres is not None else None
-    if url_env is not None and (not isinstance(url_env, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", url_env)):
+    postgres = _require(origen, "postgres", "origen.postgres")
+    practica = _require(origen, "practica", "origen.practica")
+    url_env = _require(postgres, "url_env", "origen.postgres.url_env")
+    if not isinstance(url_env, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", url_env):
         raise ConfigError("origen.postgres.url_env debe ser el nombre de una variable de entorno")
-    esquema = (postgres or {}).get("esquema", "farmacia")
-    practica_dir = Path(str(_require(practica, "directorio", "origen.practica.directorio"))) if practica is not None else None
-    formatos = _str_list((practica or {}).get("formatos_fecha"), "origen.practica.formatos_fecha")
-    if postgres is None and practica is None:
-        raise ConfigError("Falta el campo obligatorio 'origen.postgres' u 'origen.practica'")
+    esquema = str(postgres.get("esquema", "farmacia"))
+    tablas = _str_list(postgres.get("tablas"), "origen.postgres.tablas")
+    for nombre in (esquema, *tablas):
+        if not IDENT.fullmatch(nombre):
+            raise ConfigError(f"Identificador de PostgreSQL inválido: {nombre!r}")
+    practica_dir = Path(str(_require(practica, "directorio", "origen.practica.directorio"))).resolve()
+    formatos = _str_list(practica.get("formatos_fecha"), "origen.practica.formatos_fecha")
 
-    salida_dir = Path(str(_require(_require(raw, "salida", "salida"), "directorio", "salida.directorio")))
+    salida_dir = Path(str(_require(_require(raw, "salida", "salida"), "directorio", "salida.directorio"))).resolve()
 
     fecha_raw = _require(raw, "fecha_corte", "fecha_corte")
     try:
@@ -202,14 +209,13 @@ def load_config(path: str | Path) -> Config:
         raise ConfigError("'etapas' debe ser un mapping con al menos una etapa")
     etapas = tuple(_parse_stage(nombre, data) for nombre, data in etapas_raw.items())
     _check_dependencies(etapas)
-    if any(stage.usa_postgres for stage in etapas) and url_env is None:
-        raise ConfigError("Una etapa usa PostgreSQL, pero falta origen.postgres.url_env")
 
     return Config(
         path=config_path,
         raw=raw,
         url_env=url_env,
-        esquema=str(esquema),
+        esquema=esquema,
+        tablas=tablas,
         practica_dir=practica_dir,
         formatos_fecha=formatos,
         salida_dir=salida_dir,
@@ -240,7 +246,7 @@ def check_sources(config: Config, connect=None) -> dict[str, Any]:
         if not url:
             raise SourceError(f"La variable de entorno {config.url_env} no está definida")
         parts = urlsplit(url)
-        origen["postgres"] = {"host": parts.hostname, "base": parts.path.lstrip("/") or None}
+        leidas: dict[str, int] = {}
         if connect is None:
             try:
                 import psycopg
@@ -251,15 +257,28 @@ def check_sources(config: Config, connect=None) -> dict[str, Any]:
             with connect(url, connect_timeout=10) as conn:
                 with conn.cursor() as cur:
                     cur.execute("SET TRANSACTION READ ONLY")
-                    cur.execute(
-                        "SELECT count(*) FROM information_schema.tables WHERE table_schema = %s",
-                        (config.esquema,),
-                    )
-                    (tablas,) = cur.fetchone()
+                    if config.tablas:
+                        # Identificadores ya validados con IDENT: se pueden citar sin riesgo.
+                        for tabla in config.tablas:
+                            cur.execute(f'SELECT count(*) FROM "{config.esquema}"."{tabla}"')
+                            leidas[tabla] = int(cur.fetchone()[0])
+                    else:
+                        cur.execute(
+                            "SELECT count(*) FROM information_schema.tables WHERE table_schema = %s",
+                            (config.esquema,),
+                        )
+                        if not cur.fetchone()[0]:
+                            raise SourceError(f"El esquema '{config.esquema}' no tiene tablas legibles")
+        except SourceError:
+            raise
         except Exception as exc:  # noqa: BLE001 - nunca se muestra la URL
             raise SourceError(f"No se pudo leer PostgreSQL en {parts.hostname}: {type(exc).__name__}") from None
-        if not tablas:
-            raise SourceError(f"El esquema '{config.esquema}' no tiene tablas legibles")
+        origen["postgres"] = {
+            "host": parts.hostname,
+            "base": parts.path.lstrip("/") or None,
+            "leido_en": datetime.now(ZoneInfo(config.zona_horaria)).replace(microsecond=0).isoformat(),
+            "tablas": leidas,
+        }
     return origen
 
 

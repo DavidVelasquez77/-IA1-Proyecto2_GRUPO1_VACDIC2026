@@ -44,7 +44,8 @@ for name in os.environ.get('ARCHIVOS', '').split(','):
 if modo == 'metrics':
     run_id = os.environ['ROBOTIN_RUN_ID'] if os.environ.get('METRICS_OK') else 'otra-corrida'
     (salida / 'metrics.json').write_text(json.dumps({
-        'run_id': run_id, 'fecha_corte': os.environ['ROBOTIN_FECHA_CORTE'], 'modelo_version': 'v-test'}))
+        'run_id': run_id, 'fecha_corte': os.environ['ROBOTIN_FECHA_CORTE'], 'modelo_version': 'v-test',
+        'reglas_version': 'r-test', 'es_fixture': os.environ.get('ES_FIXTURE', '1') == '1'}))
 """
 
 
@@ -139,7 +140,9 @@ class ConfigValidationTests(RunnerTestCase):
         url = "postgresql://lector:clave-ficticia@pc2.tailnet.invalid:5433/farmacia"
         with mock.patch.dict(os.environ, {"FASE2_DATABASE_URL": url}):
             origen = check_sources(config, connect=connect)
-        self.assertEqual(origen["postgres"], {"host": "pc2.tailnet.invalid", "base": "farmacia"})
+        self.assertEqual(origen["postgres"]["host"], "pc2.tailnet.invalid")
+        self.assertEqual(origen["postgres"]["base"], "farmacia")
+        self.assertIn("leido_en", origen["postgres"])
         self.assertNotIn("clave-ficticia", json.dumps(origen))
 
         connect.side_effect = OSError("sin red")
@@ -147,6 +150,41 @@ class ConfigValidationTests(RunnerTestCase):
             with self.assertRaises(SourceError) as ctx:
                 check_sources(config, connect=connect)
         self.assertNotIn("clave-ficticia", str(ctx.exception))
+
+
+    def test_declared_tables_are_counted(self) -> None:
+        self.config["origen"]["postgres"]["tablas"] = ["venta", "detalle_venta"]
+        self.config["etapas"]["pronostico"].update(modo="real", comando=["true"], usa_postgres=True)
+        self.config["etapas"]["pronostico"].pop("fixture_dir")
+        config = load_config(self.write_config())
+        cursor = mock.MagicMock()
+        cursor.fetchone.side_effect = [(6100,), (8862,)]
+        conn = mock.MagicMock()
+        conn.__enter__.return_value.cursor.return_value.__enter__.return_value = cursor
+        with mock.patch.dict(os.environ, {"FASE2_DATABASE_URL": "postgresql://u:p@h:5433/farmacia"}):
+            origen = check_sources(config, connect=mock.MagicMock(return_value=conn))
+        self.assertEqual(origen["postgres"]["tablas"], {"venta": 6100, "detalle_venta": 8862})
+
+    def test_bad_identifiers_and_reserved_stage_names(self) -> None:
+        self.config["origen"]["postgres"]["tablas"] = ['venta"; DROP TABLE x; --']
+        self.assertEqual(run_cli("--config", self.write_config(), "--validar")[0], EXIT_CONFIG)
+        del self.config["origen"]["postgres"]["tablas"]
+        for nombre in ("paquete", "logs", "empaquetar"):
+            with self.subTest(nombre=nombre):
+                data = yaml.safe_load(yaml.safe_dump(self.config, sort_keys=False))
+                data["etapas"][nombre] = dict(data["etapas"]["reglas"])
+                code, output = run_cli("--config", self.write_config(data), "--validar")
+                self.assertEqual(code, EXIT_CONFIG)
+                self.assertIn("reservado", output)
+
+    def test_both_sources_are_required(self) -> None:
+        for fuente in ("postgres", "practica"):
+            with self.subTest(fuente=fuente):
+                data = yaml.safe_load(yaml.safe_dump(self.config, sort_keys=False))
+                del data["origen"][fuente]
+                code, output = run_cli("--config", self.write_config(data), "--validar")
+                self.assertEqual(code, EXIT_CONFIG)
+                self.assertIn(f"origen.{fuente}", output)
 
 
 class ExecutionTests(RunnerTestCase):
@@ -219,6 +257,43 @@ class ExecutionTests(RunnerTestCase):
         self.assertEqual(run["etapa_fallida"], "empaquetar")
         self.assertFalse((self.run_dir("run-mezcla") / "paquete").exists())
 
+    def test_es_fixture_follows_every_stage(self) -> None:
+        # abandono y reglas reales, pero limpieza simulada: el paquete sigue siendo de prueba.
+        self.real_stage("abandono")
+        self.real_stage("reglas")
+        env = {"MODO_PRUEBA": "metrics", "METRICS_OK": "1", "ARCHIVOS": "model.onnx,reglas.json"}
+        with mock.patch.dict(os.environ, env):
+            code, output = run_cli("--config", self.write_config(), "--run-id", "run-mixto")
+        self.assertEqual(code, EXIT_OK, output)
+        manifest = json.loads((self.run_dir("run-mixto") / "paquete/models/manifest.json").read_text(encoding="utf-8"))
+        self.assertIs(manifest["es_fixture"], True)
+
+        # Una etapa real que declara es_fixture distinto al de la corrida se rechaza.
+        with mock.patch.dict(os.environ, {**env, "ES_FIXTURE": "0"}):
+            code, _ = run_cli("--config", self.write_config(), "--run-id", "run-mixto-2")
+        self.assertEqual(code, EXIT_OUTPUT)
+
+        # Todas las etapas reales: es_fixture false.
+        for nombre in ("limpieza", "pronostico", "compras"):
+            self.real_stage(nombre)
+        archivos = ",".join(["model.onnx", "reglas.json", "pronostico-compras-ejemplo.csv", "orden.csv",
+                             "sin_correspondencia.csv", "reporte_calidad.json"])
+        self.config["etapas"]["limpieza"]["salidas_obligatorias"] = ["reporte_calidad.json"]
+        with mock.patch.dict(os.environ, {**env, "ES_FIXTURE": "0", "ARCHIVOS": archivos}):
+            code, output = run_cli("--config", self.write_config(), "--run-id", "run-real-total")
+        self.assertEqual(code, EXIT_OK, output)
+        manifest = json.loads((self.run_dir("run-real-total") / "paquete/models/manifest.json").read_text(encoding="utf-8"))
+        self.assertIs(manifest["es_fixture"], False)
+
+    def test_unexpected_error_marks_run_failed(self) -> None:
+        with mock.patch.object(pipeline, "run_stage", side_effect=RuntimeError("disco lleno")):
+            code, output = run_cli("--config", self.write_config(), "--run-id", "run-inesperado")
+        self.assertEqual(code, EXIT_STAGE)
+        run = json.loads((self.run_dir("run-inesperado") / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(run["estado"], "fallida")
+        self.assertIn("disco lleno", run["error"])
+        self.assertFalse((self.run_dir("run-inesperado") / "paquete").exists())
+
     def test_partial_run_never_publishes(self) -> None:
         code, output = run_cli("--config", self.write_config(), "--run-id", "run-parcial", "--solo", "limpieza,reglas")
         self.assertEqual(code, EXIT_OK, output)
@@ -227,6 +302,8 @@ class ExecutionTests(RunnerTestCase):
         self.assertIsNone(run["paquete"])
         self.assertFalse((self.run_dir("run-parcial") / "paquete").exists())
         self.assertEqual(run_cli("--config", self.write_config(), "--solo", "inventada")[0], EXIT_CONFIG)
+        code, output = run_cli("--config", self.write_config(), "--run-id", "run-aviso", "--solo", "compras")
+        self.assertIn("depende de pronostico", output)
 
     def test_output_path_is_configurable(self) -> None:
         self.config["salida"]["directorio"] = str(self.tmp / "otra" / "ruta")

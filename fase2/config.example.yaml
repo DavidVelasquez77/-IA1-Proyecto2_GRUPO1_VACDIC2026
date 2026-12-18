@@ -7,6 +7,7 @@ origen:
   postgres:
     url_env: FASE2_DATABASE_URL
     esquema: farmacia
+    # tablas: [venta, detalle_venta, producto, sucursal, inventario]   # se cuentan al arrancar
   practica:
     directorio: fase2/docs/muestras/limpia   # Cambiar por la carpeta practica/ del paquete
     formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]

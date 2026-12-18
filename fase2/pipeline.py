@@ -23,7 +23,6 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from fase2.runner_config import (
-    EXIT_CONFIG,
     EXIT_OK,
     EXIT_OUTPUT,
     EXIT_STAGE,
@@ -75,7 +74,7 @@ def practica_files(config: Config) -> list[dict[str, Any]]:
         return []
     archivos = []
     for path in sorted(config.practica_dir.glob("*.csv")):
-        with path.open(encoding="utf-8", newline="") as handle:
+        with path.open(encoding="utf-8", errors="replace", newline="") as handle:
             filas = max(sum(1 for _ in csv.reader(handle)) - 1, 0)
         archivos.append({"archivo": path.name, "sha256": _sha256(path), "filas": filas})
     return archivos
@@ -134,7 +133,7 @@ def run_stage(stage: Stage, config: Config, run_dir: Path, run_id: str) -> tuple
     return EXIT_OK, None
 
 
-def build_package(config: Config, run_dir: Path, run_id: str, real: set[str]) -> Path:
+def build_package(config: Config, run_dir: Path, run_id: str, real: set[str], es_fixture: bool) -> Path:
     """Valida artefactos y publica paquete/models de forma atómica."""
     staging = run_dir / "paquete.tmp"
     shutil.rmtree(staging, ignore_errors=True)
@@ -150,9 +149,10 @@ def build_package(config: Config, run_dir: Path, run_id: str, real: set[str]) ->
         except json.JSONDecodeError:
             raise PipelineError(f"{etapa}/metrics.json no es JSON válido", EXIT_OUTPUT, "empaquetar") from None
         if etapa in real:
-            # Una etapa real debe declarar la misma corrida y corte (marketing.md §4.3).
-            if metrics.get("run_id") != run_id or metrics.get("fecha_corte") != config.fecha_corte.isoformat():
-                raise PipelineError(f"{etapa}/metrics.json no coincide con run_id o fecha_corte",
+            # Una etapa real debe declarar la misma corrida, corte y tipo (marketing.md §4.3).
+            if (metrics.get("run_id") != run_id or metrics.get("fecha_corte") != config.fecha_corte.isoformat()
+                    or metrics.get("es_fixture") is not es_fixture):
+                raise PipelineError(f"{etapa}/metrics.json no coincide con run_id, fecha_corte o es_fixture",
                                     EXIT_OUTPUT, "empaquetar")
         (models / etapa).mkdir(parents=True)
         for name in files:
@@ -169,7 +169,7 @@ def build_package(config: Config, run_dir: Path, run_id: str, real: set[str]) ->
         "schema_version": "1.0",
         "run_id": run_id,
         "fecha_corte": config.fecha_corte.isoformat(),
-        "es_fixture": real != set(PACKAGE_FILES),
+        "es_fixture": es_fixture,
         "generado_en": _now(config).isoformat(),
         "artefactos": artefactos,
     })
@@ -180,6 +180,12 @@ def build_package(config: Config, run_dir: Path, run_id: str, real: set[str]) ->
 
 def execute(config: Config, run_id: str, solo: str | None, origen: dict[str, Any]) -> int:
     stages, partial = select_stages(config, solo)
+    selected = {s.nombre for s in stages}
+    for stage in stages:
+        outside = [dep for dep in stage.depende_de if dep not in selected]
+        if outside:
+            print(f"[pipeline] Aviso: '{stage.nombre}' depende de {', '.join(outside)}, que no se ejecuta en esta corrida",
+                  file=sys.stderr)
     run_dir = config.salida_dir / run_id
     try:
         run_dir.mkdir(parents=True, exist_ok=False)
@@ -189,8 +195,6 @@ def execute(config: Config, run_id: str, solo: str | None, origen: dict[str, Any
     (run_dir / "config.efectiva.yaml").write_text(
         yaml.safe_dump(config.raw, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
-    if "practica" in origen:
-        origen["practica"]["archivos"] = practica_files(config)
     started = time.monotonic()
     run: dict[str, Any] = {
         "run_id": run_id, "estado": "en_curso", "etapa_fallida": None,
@@ -200,6 +204,27 @@ def execute(config: Config, run_id: str, solo: str | None, origen: dict[str, Any
     }
     run_json = run_dir / "run.json"
     _write_json(run_json, run)
+    try:
+        return _execute_stages(config, run_id, stages, partial, run, run_dir, started)
+    except BaseException as exc:
+        # Nunca dejar una corrida "en_curso": se marca fallida aunque el error sea inesperado.
+        run["estado"] = "fallida"
+        run["etapa_fallida"] = run["etapa_fallida"] or (run["etapas"][-1]["nombre"] if run["etapas"] else "inicio")
+        run["error"] = "Interrumpido" if isinstance(exc, KeyboardInterrupt) else f"{type(exc).__name__}: {exc}"
+        run["fin"] = _now(config).isoformat()
+        shutil.rmtree(run_dir / "paquete.tmp", ignore_errors=True)
+        _write_json(run_json, run)
+        if isinstance(exc, PipelineError):
+            raise
+        raise PipelineError(f"Error inesperado en la corrida {run_id}: {run['error']}", EXIT_STAGE) from exc
+
+
+def _execute_stages(config: Config, run_id: str, stages: list[Stage], partial: bool,
+                    run: dict[str, Any], run_dir: Path, started: float) -> int:
+    run_json = run_dir / "run.json"
+    if "practica" in run["origen"]:
+        run["origen"]["practica"]["archivos"] = practica_files(config)
+        _write_json(run_json, run)
 
     exit_code = EXIT_OK
     failed: set[str] = set()
@@ -233,8 +258,10 @@ def execute(config: Config, run_id: str, solo: str | None, origen: dict[str, Any
 
     if exit_code == EXIT_OK and not partial:
         real = {s.nombre for s in stages if s.modo == "real"}
+        # Basta una etapa simulada (incluida la limpieza) para que todo el paquete sea de prueba.
+        es_fixture = any(s.modo == "simulada" for s in stages)
         try:
-            package = build_package(config, run_dir, run_id, real)
+            package = build_package(config, run_dir, run_id, real, es_fixture)
             run["etapas"].append({"nombre": "empaquetar", "modo": "real", "estado": "completada",
                                   "codigo_salida": EXIT_OK, "archivos": ["paquete/models/manifest.json"]})
             run["paquete"] = str(package.relative_to(run_dir))
@@ -280,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
         return exc.exit_code
     except KeyboardInterrupt:
         print("[pipeline] Interrumpido", file=sys.stderr)
-        return EXIT_CONFIG
+        return EXIT_STAGE
 
 
 if __name__ == "__main__":
