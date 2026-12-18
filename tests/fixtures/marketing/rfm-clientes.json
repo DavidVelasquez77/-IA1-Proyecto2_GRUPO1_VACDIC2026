@@ -1,0 +1,56 @@
+{
+  "fixture_only": true,
+  "source_view": "farmacia.vw_marketing_clientes_rfm",
+  "generated_at": "2026-11-30T00:00:00-06:00",
+  "rows": [
+    {
+      "cliente_id": 15,
+      "ultima_compra": "2026-10-09",
+      "recencia_dias": 52,
+      "frecuencia_ventas": 4,
+      "monto_total": 312.50,
+      "ticket_promedio": 78.13,
+      "categoria_preferida": "analgésico",
+      "sucursal_habitual_id": 2,
+      "sucursal_habitual": "Zona 10",
+      "lineas_con_descuento": 1,
+      "total_lineas": 6,
+      "pct_uso_promocion": 0.1667,
+      "afiliado_lealtad": 1,
+      "fecha_registro": "2025-07-10"
+    },
+    {
+      "cliente_id": 27,
+      "ultima_compra": "2026-11-22",
+      "recencia_dias": 8,
+      "frecuencia_ventas": 11,
+      "monto_total": 1480.00,
+      "ticket_promedio": 134.55,
+      "categoria_preferida": "vitaminas",
+      "sucursal_habitual_id": 1,
+      "sucursal_habitual": "Zona 1",
+      "lineas_con_descuento": 4,
+      "total_lineas": 18,
+      "pct_uso_promocion": 0.2222,
+      "afiliado_lealtad": 1,
+      "fecha_registro": "2025-06-05"
+    },
+    {
+      "cliente_id": 42,
+      "ultima_compra": "2026-08-15",
+      "recencia_dias": 107,
+      "frecuencia_ventas": 2,
+      "monto_total": 94.00,
+      "ticket_promedio": 47.00,
+      "categoria_preferida": "antigripal",
+      "sucursal_habitual_id": 3,
+      "sucursal_habitual": "Quetzaltenango",
+      "lineas_con_descuento": 0,
+      "total_lineas": 3,
+      "pct_uso_promocion": 0.0,
+      "afiliado_lealtad": 0,
+      "fecha_registro": "2026-01-18"
+    }
+  ],
+  "note": "Fixture sintético de agregados por cliente sin PII (sin nombre ni correo) para pruebas de K-means en TypeScript."
+}
