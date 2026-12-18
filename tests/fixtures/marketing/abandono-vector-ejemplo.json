@@ -1,0 +1,54 @@
+{
+  "fixture_only": true,
+  "fecha_corte": "2026-09-30",
+  "cliente_id_trazabilidad": 9001,
+  "pii_excluida": ["nombre", "correo", "fecha_nacimiento", "municipio"],
+  "features_crudas": {
+    "recencia_dias": 52.0,
+    "frecuencia_90d": 1.0,
+    "monto_90d": 78.5,
+    "ticket_promedio_90d": 78.5,
+    "tendencia_monto_90d": -0.9874,
+    "tendencia_frecuencia_90d": -1.0,
+    "frecuencia_historica": 4.0,
+    "antiguedad_dias": 447.0,
+    "pct_uso_descuento_90d": 0.0,
+    "categorias_distintas_90d": 1.0,
+    "afiliado_lealtad": 1.0
+  },
+  "onnx_input": {
+    "name": "float_input",
+    "dtype": "float32",
+    "shape": [1, 11],
+    "values": [52.0, 1.0, 78.5, 78.5, -0.9874, -1.0, 4.0, 447.0, 0.0, 1.0, 1.0]
+  },
+  "onnx_expected_output": {
+    "output_label": [1],
+    "output_probability": [0.22, 0.78],
+    "indice_probabilidad_positiva": 1,
+    "probabilidad_abandono": 0.78,
+    "umbral": 0.42,
+    "en_riesgo": true
+  },
+  "interpretacion_negocio": {
+    "resumen": "Probabilidad estimada de abandono del 78.0 % (supera el umbral operativo de 42.0 %).",
+    "factores_principales": [
+      {
+        "variable": "recencia_dias",
+        "valor": 52.0,
+        "explicacion": "Lleva 52 días sin comprar (promedio de referencia: 22.4 días)."
+      },
+      {
+        "variable": "tendencia_frecuencia_90d",
+        "valor": -1.0,
+        "explicacion": "Pasó de 1 compra en el tramo previo (-90 a -45 días) a 0 compras en los últimos 45 días."
+      },
+      {
+        "variable": "frecuencia_90d",
+        "valor": 1.0,
+        "explicacion": "Registra solo 1 compra en los últimos 90 días (promedio: 3.2)."
+      }
+    ]
+  },
+  "note": "Vector ficticio completo para pruebas de paridad Python-TypeScript y herramienta riesgo_abandono."
+}
