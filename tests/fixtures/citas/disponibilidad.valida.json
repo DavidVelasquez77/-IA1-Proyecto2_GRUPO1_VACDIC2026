@@ -48,5 +48,6 @@
       ]
     }
   },
-  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token. 09:00-09:15 está ocupado por la cita base y 09:45-10:00 por un bloque de Calendar."
+  "note": "Datos ficticios. Foto del día con solo la cita base 70001 (09:00-09:15); la vecina 70002 aún no existe. 09:45-10:00 está ocupado por un bloque de Calendar.",
+  "depends_on": "agendar.valido"
 }

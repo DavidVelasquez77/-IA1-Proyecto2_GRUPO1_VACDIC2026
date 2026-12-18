@@ -23,7 +23,8 @@
     "data_returned": false,
     "datos_modificados": false,
     "estado_cita": "confirmada",
-    "reconciliacion_registrada": true
+    "reconciliacion_registrada": true,
+    "reconciliacion_pendiente": true
   },
-  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+  "note": "Datos ficticios. Calendar no responde a tiempo al eliminar: se revierte y queda un caso para comprobar el evento."
 }

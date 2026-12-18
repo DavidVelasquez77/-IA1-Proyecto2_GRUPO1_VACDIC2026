@@ -152,7 +152,7 @@ Farmacéutico de la sucursal de la cita. La cita debe estar `confirmada`, `atend
 | Leer citas | Solo las propias (`mis_citas`) | Agenda de su sucursal | Agenda de cualquier sucursal, solo lectura |
 | Cancelar | Solo las propias, dentro del plazo | Citas de su sucursal, dentro del plazo | Denegado |
 | Registrar asistencia | Denegado | Citas de su sucursal | Denegado |
-| RLS en `agenda.cita` | `cliente_id = robotin.cliente_id` | `sucursal_id = robotin.sucursal_id` | `SELECT` sin filas de escritura |
+| RLS en `agenda.cita` | `cliente_id = robotin.cliente_id` | `sucursal_id = robotin.sucursal_id` | `SELECT` en cualquier sucursal; sin `INSERT` ni `UPDATE` |
 
 En cada transacción el servidor fija la sesión local desde los claims verificados con `set_config('robotin.rol', ..., true)`, `set_config('robotin.cliente_id', ..., true)` y `set_config('robotin.sucursal_id', ..., true)`. Las políticas RLS de `db/citas.sql` (#11) leen esos valores. Así, aunque el servidor tuviera un fallo, la consulta bajo `robotin_citas` no devuelve filas ajenas.
 
@@ -201,6 +201,8 @@ sequenceDiagram
 5. **Crear el evento:** el ID del evento es determinista (`robotincita` + `cita_id` en base32hex) y `extendedProperties.private.cita_id` guarda el vínculo. Así un reintento puede comprobar con `events.get` si el evento ya existe antes de crearlo otra vez.
 6. **Confirmar:** se guarda `google_event_id`, se hace `COMMIT` y solo entonces se responde `confirmada`.
 
+**Tiempos límite.** La transacción y el lock quedan abiertos mientras se llama a Google, así que cada llamada usa `CITAS_CALENDAR_TIMEOUT_S` (8 s por defecto) y la sesión fija `lock_timeout` y `statement_timeout`. Un timeout se trata como respuesta incierta (sección 8) y nunca deja el lock tomado más allá de la transacción.
+
 ### 7.2 Cancelación
 
 ```mermaid
@@ -221,7 +223,7 @@ sequenceDiagram
         C-->>R: estado cancelada
     else Calendar falla
         C->>P: ROLLBACK (la cita sigue confirmada)
-        C->>P: Registra caso de reconciliación
+        C->>P: Si fue timeout, registra caso de reconciliación
         C-->>R: CALENDAR_UNAVAILABLE
     end
 ```
@@ -244,13 +246,15 @@ sequenceDiagram
 | Calendar rechaza el alta (4xx/5xx definitivo) | `ROLLBACK`. No queda fila activa. | `CALENDAR_UNAVAILABLE`, sin `cita_id` |
 | Timeout o respuesta incierta del alta | Consulta `events.get` con el ID determinista. Si existe, continúa y confirma; si no existe, `ROLLBACK`. Si no se puede comprobar, `ROLLBACK` y registra el ID para eliminar el evento si aparece después. | Éxito solo si se verificó. Si no, `CALENDAR_UNAVAILABLE` |
 | Calendar creó el evento, pero falla el `COMMIT` | Intenta `events.delete` y registra el caso para reconciliación. | `DB_UNAVAILABLE`, sin cita confirmada |
-| Calendar falla al cancelar | `ROLLBACK`: la cita sigue `confirmada` y el evento sigue activo. Registra el caso. | `CALENDAR_UNAVAILABLE`. El usuario puede reintentar |
+| Calendar falla al cancelar | `ROLLBACK`: la cita sigue `confirmada`. Si la respuesta fue un timeout, el evento pudo haberse eliminado: se registra el caso para comprobarlo con `events.get`. | `CALENDAR_UNAVAILABLE`. El usuario puede reintentar |
 | Calendar eliminó el evento, pero falla el `COMMIT` de la cancelación | Registra el caso. La reconciliación termina la cancelación local. | `DB_UNAVAILABLE` con `reconciliacion_pendiente: true` |
 | Calendar falla al registrar asistencia | El dato local queda guardado. | Éxito con `calendar_sincronizado: false` |
 
 Los casos se guardan en una tabla propia `agenda.reconciliacion_calendar` (`cita_id`, `google_event_id`, `operacion`, `detalle`, `creada_en`, `resuelta_en`) que se crea en `db/citas.sql` (#11). Un comando de reconciliación compara cada caso con `events.get` y deja BD y Calendar coherentes. Los mensajes de error nunca incluyen IDs de calendario, tokens ni correos.
 
 ## 9. Catálogo de errores
+
+Los argumentos se validan en este orden: formato y tipos, existencia de servicio y sucursal, permisos de alcance y reglas de agenda. Se informa el **primer** error encontrado.
 
 Todas las respuestas de error usan la misma forma para que Robotín muestre un mensaje claro:
 
@@ -279,6 +283,14 @@ Todas las respuestas de error usan la misma forma para que Robotín muestre un m
 | `PLAZO_CANCELACION_VENCIDO` | Se superó `inicio - plazo_cancelacion_horas` | No |
 | `CALENDAR_UNAVAILABLE` | Google no respondió o rechazó la operación | No (se revierte) |
 | `DB_UNAVAILABLE` | PostgreSQL Citas no respondió o falló el `COMMIT` | No confirmado |
+
+### Campos opcionales de una respuesta
+
+| Campo | Dónde aparece | Significado |
+| --- | --- | --- |
+| `aviso` | Respuestas exitosas | Advertencia que no impide la operación. Valores: `CLIENTE_ID_IGNORADO` (se usó el `cliente_id` del JWT) y `SIN_INVITACION` (la cita quedó reservada, pero no se envió invitación; #31). |
+| `calendar_sincronizado` | Escrituras exitosas | `false` solo en asistencia cuando el evento no se pudo actualizar. |
+| `reconciliacion_pendiente` | Errores `DB_UNAVAILABLE` y `CALENDAR_UNAVAILABLE` | `true` cuando quedó un caso registrado en `agenda.reconciliacion_calendar`. |
 
 > La restricción de exclusión requiere la extensión `btree_gist` para combinar la igualdad de `sucursal_id` con el traslape de `tstzrange`. Se habilita en `db/citas.sql` (#11).
 
@@ -336,6 +348,8 @@ Respuesta del servidor (`structuredContent` del resultado MCP):
   "calendar_sincronizado": true
 }
 ```
+
+En `expected`, los campos `outcome`, `datos_modificados`, `cita_confirmada`, `fila_activa`, `estado_cita` y `reconciliacion_registrada` **no son parte de la respuesta**: describen lo que la prueba debe comprobar en BD o en el simulador de Calendar. `disponibilidad.valida` muestra el día con solo la cita base; la cita vecina 70002 se reserva después.
 
 Un error se devuelve como resultado MCP con `isError: true` y el cuerpo de la sección 9, para que Robotín lo muestre sin reintentar como si hubiera sido autorizado.
 
