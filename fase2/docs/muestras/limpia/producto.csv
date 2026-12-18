@@ -1,0 +1,4 @@
+producto_id,nombre,principio_activo,laboratorio,presentacion,categoria,precio_venta,costo,requiere_receta
+900001,Analgésico Demo 500 mg,compuesto_demo_a,Laboratorio Demo Uno,tabletas x 10,analgesicos,25.00,12.50,false
+900002,Analgésico Demo 500 mg,compuesto_demo_a,Laboratorio Demo Uno,jarabe 120 ml,analgesicos,38.00,19.00,false
+900003,Antibiótico Demo 250 mg,compuesto_demo_b,Laboratorio Demo Dos,cápsulas x 12,antibioticos,64.00,31.75,true

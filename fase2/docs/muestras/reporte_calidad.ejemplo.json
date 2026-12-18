@@ -1,0 +1,184 @@
+{
+  "run_id": "fixture-dev-001",
+  "es_fixture": true,
+  "fecha_corte": "2026-11-30",
+  "entradas": [
+    {
+      "archivo": "practica/cliente.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "filas": 3
+    },
+    {
+      "archivo": "practica/detalle_venta.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "filas": 7
+    },
+    {
+      "archivo": "practica/producto.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "filas": 4
+    },
+    {
+      "archivo": "practica/sucursal.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "filas": 2
+    },
+    {
+      "archivo": "practica/venta.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "filas": 4
+    }
+  ],
+  "tablas": {
+    "cliente": {
+      "filas_entrada": 3,
+      "conservadas": 2,
+      "corregidas": 1,
+      "descartadas": 1,
+      "cuarentena": 0
+    },
+    "detalle_venta": {
+      "filas_entrada": 7,
+      "conservadas": 4,
+      "corregidas": 0,
+      "descartadas": 2,
+      "cuarentena": 1
+    },
+    "producto": {
+      "filas_entrada": 4,
+      "conservadas": 3,
+      "corregidas": 0,
+      "descartadas": 0,
+      "cuarentena": 1
+    },
+    "sucursal": {
+      "filas_entrada": 2,
+      "conservadas": 2,
+      "corregidas": 1,
+      "descartadas": 0,
+      "cuarentena": 0
+    },
+    "venta": {
+      "filas_entrada": 4,
+      "conservadas": 3,
+      "corregidas": 1,
+      "descartadas": 1,
+      "cuarentena": 0
+    }
+  },
+  "reglas": [
+    {
+      "regla_id": "R03",
+      "tabla": "sucursal",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        9901
+      ],
+      "motivo": "Espacios repetidos en nombre."
+    },
+    {
+      "regla_id": "R04",
+      "tabla": "venta",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        700003
+      ],
+      "motivo": "Fecha en formato dd/mm/aaaa convertida a ISO."
+    },
+    {
+      "regla_id": "R09",
+      "tabla": "cliente",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        8001
+      ],
+      "motivo": "Genero 'fem' normalizado a 'femenino'."
+    },
+    {
+      "regla_id": "R12",
+      "tabla": "venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        700001
+      ],
+      "motivo": "Duplicado exacto; se conserva una fila."
+    },
+    {
+      "regla_id": "R13",
+      "tabla": "cliente",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        8002
+      ],
+      "motivo": "Duplicado lógico tras normalizar mayúsculas."
+    },
+    {
+      "regla_id": "R10",
+      "tabla": "detalle_venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        600005
+      ],
+      "motivo": "Detalle sin venta_id: no vinculable."
+    },
+    {
+      "regla_id": "R18",
+      "tabla": "detalle_venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        600006
+      ],
+      "motivo": "Cantidad 0 contradice el esquema."
+    },
+    {
+      "regla_id": "R17",
+      "tabla": "detalle_venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        600007
+      ],
+      "motivo": "venta_id 799999 no existe en venta."
+    },
+    {
+      "regla_id": "R14",
+      "tabla": "producto",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        900004
+      ],
+      "motivo": "Mismo producto_id con precios incompatibles."
+    },
+    {
+      "regla_id": "R11",
+      "tabla": "venta",
+      "accion": "ninguna",
+      "filas": 1,
+      "llaves": [
+        700002
+      ],
+      "motivo": "Venta sin cliente identificado; se conserva con nulo."
+    },
+    {
+      "regla_id": "R15",
+      "tabla": "producto",
+      "accion": "ninguna",
+      "filas": 2,
+      "llaves": [
+        900001,
+        900002
+      ],
+      "motivo": "Mismo nombre, presentaciones distintas: productos válidos."
+    }
+  ],
+  "no_evaluadas": [],
+  "note": "Datos ficticios. Las corregidas están incluidas en conservadas; filas_entrada = conservadas + descartadas + cuarentena."
+}

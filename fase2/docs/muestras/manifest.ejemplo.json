@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-11-30",
+  "es_fixture": true,
+  "generado_en": "2026-12-20T18:00:00-06:00",
+  "artefactos": {
+    "abandono": {
+      "modelo": "abandono/model.onnx",
+      "metrics": "abandono/metrics.json",
+      "modelo_version": "abandono-v1.0.0",
+      "sha256": {
+        "model.onnx": "e6954ed9cce48114b2875996c433c4ada96795c4f7b5401b3ed7578086bbe242",
+        "metrics.json": "b419a1aef07ea883eaf8b5ef2b4a67c0164b2533b66792af06e5a5047bb5df1f"
+      }
+    },
+    "reglas": {
+      "reglas": "reglas/reglas.json",
+      "metrics": "reglas/metrics.json",
+      "reglas_version": "reglas-v1.0.0",
+      "sha256": {
+        "reglas.json": "7af1e2c0e34845c9e933ad5df5791fb07422523cc299e9d6210bcc1414c9eb31",
+        "metrics.json": "fa15f475be283d1920526ef911cee17d81f1900162f5572311d68816e37f063d"
+      }
+    }
+  },
+  "note": "Manifiesto ficticio. En una corrida real es_fixture es false y los SHA-256 se calculan sobre los archivos del paquete."
+}
