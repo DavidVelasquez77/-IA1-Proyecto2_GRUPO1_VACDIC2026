@@ -1,0 +1,33 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "success",
+  "jwt_claims": {
+    "sub": "usuario-demo-15",
+    "rol": "cliente",
+    "cliente_id": 15
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "agendar_cita",
+    "arguments": {
+      "servicio": "toma_presion",
+      "sucursal": "1",
+      "inicio": "2026-12-22T09:00:00-06:00"
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "confirmada",
+      "cita_id": 70001,
+      "cliente_id": 15,
+      "servicio_id": "toma_presion",
+      "sucursal_id": 1,
+      "inicio": "2026-12-22T09:00:00-06:00",
+      "fin": "2026-12-22T09:15:00-06:00",
+      "calendar_sincronizado": true
+    }
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token. Cita base de los demás ejemplos."
+}

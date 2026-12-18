@@ -279,3 +279,70 @@ Todas las respuestas de error usan la misma forma para que Robotín muestre un m
 | `PLAZO_CANCELACION_VENCIDO` | Se superó `inicio - plazo_cancelacion_horas` | No |
 | `CALENDAR_UNAVAILABLE` | Google no respondió o rechazó la operación | No (se revierte) |
 | `DB_UNAVAILABLE` | PostgreSQL Citas no respondió o falló el `COMMIT` | No confirmado |
+
+> La restricción de exclusión requiere la extensión `btree_gist` para combinar la igualdad de `sucursal_id` con el traslape de `tstzrange`. Se habilita en `db/citas.sql` (#11).
+
+---
+
+## 10. Ejemplos verificables para Robotín
+
+Los fixtures de [`tests/fixtures/citas/`](../tests/fixtures/citas/) usan datos ficticios y la misma forma que los de Medicina y Soporte: `jwt_claims` representa un token **ya verificado** (no se incluye ningún token), `operation.arguments` es lo que envía Robotín y `sample.result` o `expected` es la respuesta del servidor. Algunos fijan `ahora` para que el plazo sea comprobable. [`tests/test_citas_contract.py`](../tests/test_citas_contract.py) valida que sean coherentes con este contrato y con `roles.yaml`.
+
+Datos ficticios usados: sucursal `1` (*Sucursal Demo Centro*) y `2` (*Sucursal Demo Norte*); servicios `toma_presion` (15 min, plazo 2 h) y `consulta_nutricion` (30 min, plazo 24 h); clientes `15` y `27`; fecha `2026-12-22` (martes, `dia_semana = 2`).
+
+| Caso | Fixture | Resultado esperado |
+| --- | --- | --- |
+| Reserva válida (cita base 09:00–09:15, sucursal 1) | `agendar.valido` | `confirmada`, `cita_id` 70001 |
+| Cita vecina 09:15–09:45 en la misma sucursal | `agendar.vecina-admitida` | `confirmada`: `[inicio, fin)` admite citas consecutivas |
+| Reserva traslapada 09:10–09:25 | `agendar.traslape` | `HORARIO_NO_DISPONIBLE` |
+| Cliente 15 envía `cliente_id = 27` | `agendar.cliente-id-ajeno` | `confirmada` a nombre de 15 con `aviso: CLIENTE_ID_IGNORADO` |
+| Farmacéutico de sucursal 2 reserva o lee la agenda en la 1 | `agendar.farmaceutico-otra-sucursal`, `agenda-sucursal.farmaceutico-otra-sucursal` | `FORBIDDEN_SCOPE` |
+| Gerente intenta escribir | `agendar.gerente-denegado`, `registrar-asistencia.gerente-denegado` | `FORBIDDEN_ROLE` |
+| Gerente lee la agenda | `agenda-sucursal.gerente` | Citas del día sin nombre ni correo |
+| Fecha inválida y hora fuera de atención | `disponibilidad.parametros-invalidos`, `agendar.fuera-de-horario` | `VALIDATION_ERROR`, `FUERA_DE_HORARIO` |
+| Cliente 27 cancela la cita del 15 | `cancelar.cita-ajena` | `CITA_NO_ENCONTRADA` |
+| Cancelación dentro y fuera del plazo | `cancelar.valido`, `cancelar.fuera-de-plazo` | `cancelada` / `PLAZO_CANCELACION_VENCIDO` |
+| Calendar falla al reservar o al cancelar | `agendar.calendar-falla`, `cancelar.calendar-falla` | `CALENDAR_UNAVAILABLE`, sin cita confirmada / cita sigue confirmada |
+| Lecturas válidas | `listar-servicios.valido`, `disponibilidad.valida`, `mis-citas.valido` | `resultado_valido` |
+| Asistencia | `registrar-asistencia.valido` | `atendida` |
+
+### Llamada simulada para Robotín
+
+Robotín envía solo los argumentos; la identidad viaja en el JWT del encabezado:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
+    "name": "agendar_cita",
+    "arguments": { "servicio": "toma_presion", "sucursal": "1", "inicio": "2026-12-22T09:00:00-06:00" }
+  }
+}
+```
+
+Respuesta del servidor (`structuredContent` del resultado MCP):
+
+```json
+{
+  "estado": "confirmada",
+  "cita_id": 70001,
+  "cliente_id": 15,
+  "servicio_id": "toma_presion",
+  "sucursal_id": 1,
+  "inicio": "2026-12-22T09:00:00-06:00",
+  "fin": "2026-12-22T09:15:00-06:00",
+  "calendar_sincronizado": true
+}
+```
+
+Un error se devuelve como resultado MCP con `isError: true` y el cuerpo de la sección 9, para que Robotín lo muestre sin reintentar como si hubiera sido autorizado.
+
+## 11. Pendientes con otros integrantes
+
+| Tema | Con quién |
+| --- | --- |
+| Verificar nombres y tipos de argumentos con el simulador de #12 (`sucursal: str`, `cita_id: int`, `cliente_id: int \| None`) | David |
+| Origen del correo del cliente para la invitación de #31, fuera de respuestas y trazas | David y Diego |
+| Confirmar el dominio de `agenda.cita.estado` y los servicios reales cuando el auxiliar publique el paquete actualizado | Bruce, al cargar `citas/` en #11 |

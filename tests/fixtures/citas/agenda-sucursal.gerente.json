@@ -1,0 +1,47 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "gerente",
+  "scenario": "success",
+  "jwt_claims": {
+    "sub": "gerente-demo",
+    "rol": "gerente"
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "agenda_sucursal",
+    "arguments": {
+      "sucursal": "1",
+      "fecha": "2026-12-22"
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "sucursal_id": 1,
+      "sucursal": "Sucursal Demo Centro",
+      "fecha": "2026-12-22",
+      "citas": [
+        {
+          "cita_id": 70001,
+          "cliente_id": 15,
+          "servicio_id": "toma_presion",
+          "inicio": "2026-12-22T09:00:00-06:00",
+          "fin": "2026-12-22T09:15:00-06:00",
+          "estado": "confirmada",
+          "asistio": null
+        },
+        {
+          "cita_id": 70002,
+          "cliente_id": 27,
+          "servicio_id": "consulta_nutricion",
+          "inicio": "2026-12-22T09:15:00-06:00",
+          "fin": "2026-12-22T09:45:00-06:00",
+          "estado": "confirmada",
+          "asistio": null
+        }
+      ]
+    }
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

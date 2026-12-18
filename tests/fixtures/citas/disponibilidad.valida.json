@@ -1,0 +1,52 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "success",
+  "jwt_claims": {
+    "sub": "usuario-demo-15",
+    "rol": "cliente",
+    "cliente_id": 15
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_disponibilidad",
+    "arguments": {
+      "servicio": "toma_presion",
+      "sucursal": "1",
+      "fecha": "2026-12-22"
+    }
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "servicio_id": "toma_presion",
+      "sucursal_id": 1,
+      "sucursal": "Sucursal Demo Centro",
+      "fecha": "2026-12-22",
+      "duracion_min": 15,
+      "zona_horaria": "America/Guatemala",
+      "espacios": [
+        {
+          "inicio": "2026-12-22T09:15:00-06:00",
+          "fin": "2026-12-22T09:30:00-06:00"
+        },
+        {
+          "inicio": "2026-12-22T09:30:00-06:00",
+          "fin": "2026-12-22T09:45:00-06:00"
+        },
+        {
+          "inicio": "2026-12-22T10:00:00-06:00",
+          "fin": "2026-12-22T10:15:00-06:00"
+        }
+      ],
+      "ocupado_por_calendar": [
+        {
+          "inicio": "2026-12-22T09:45:00-06:00",
+          "fin": "2026-12-22T10:00:00-06:00"
+        }
+      ]
+    }
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token. 09:00-09:15 está ocupado por la cita base y 09:45-10:00 por un bloque de Calendar."
+}
