@@ -6,10 +6,10 @@ Documento del issue **#16 (`RBT-M3-01`)**. Describe las entradas del pipeline, s
 
 | Fuente | Qué contiene | Para qué se usa | Cómo se registra el origen |
 | --- | --- | --- | --- |
-| **PostgreSQL Farmacia** (esquema `farmacia`, paquete `base_datos_robotin_Calificación`) | Las 14 tablas del negocio, cargadas por Diego (#7) o en una copia local | **Alimenta el análisis**: quiebres y pronóstico (#23), órdenes por proveedor (#32), reglas de asociación (#18) y abandono (#19) | `origen.tipo = postgres`, host y base **sin usuario ni contraseña**, fecha de la lectura y conteo de filas por tabla |
-| **CSV de práctica** (carpeta `practica/` del paquete) | Cinco tablas con errores intencionales | **Demuestran la limpieza**: reporte de calidad antes y después y pruebas por regla | `origen.tipo = csv`, nombre del archivo, SHA-256 y filas leídas |
+| **PostgreSQL Farmacia** (esquema `farmacia`, paquete `base_datos_robotin_Calificación`) | Las 14 tablas del negocio, cargadas por Diego (#7) o en una copia local | **Alimenta el análisis**: quiebres y pronóstico (#23), órdenes por proveedor (#32), reglas de asociación (#18) y abandono (#19) | `origen.postgres` en `run.json`: host y base **sin usuario ni contraseña**, fecha de la lectura y filas por tabla |
+| **CSV de práctica** (carpeta `practica/` del paquete) | Cinco tablas con errores intencionales | **Demuestran la limpieza**: reporte de calidad antes y después y pruebas por regla | `origen.practica` en `run.json`: archivo, SHA-256 y filas leídas |
 
-Los cinco CSV no cubren `inventario`, `abastecimiento`, `promocion`, `evento_sucursal`, `reporte_epidemiologico` ni `laboratorio`. Por eso el análisis de quiebres **siempre** conserva acceso a las tablas completas de PostgreSQL. Si el auxiliar entrega CSV limpios con datos adicionales para la evaluación, el pipeline puede leerlos con `origen.tipo = csv` sin editar código; queda por confirmar con el auxiliar si complementan PostgreSQL o se usan solo para limpieza.
+Los cinco CSV no cubren `inventario`, `abastecimiento`, `promocion`, `evento_sucursal`, `reporte_epidemiologico` ni `laboratorio`. Por eso el análisis de quiebres **siempre** conserva acceso a las tablas completas de PostgreSQL. Si el auxiliar entrega CSV limpios con datos adicionales para la evaluación, el pipeline puede leerlos cambiando `origen.practica.directorio` en la configuración, sin editar código; queda por confirmar con el auxiliar si complementan PostgreSQL o se usan solo para limpieza.
 
 Ningún módulo debe quemar conteos, fechas, nombres ni IDs del paquete de ejemplo.
 

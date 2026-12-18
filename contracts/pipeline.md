@@ -42,7 +42,7 @@ Al arrancar, el runner valida antes de ejecutar cualquier etapa:
 
 La configuración cambia la instancia, la carpeta de práctica, el directorio de salida, la fecha de corte, los modelos y los mínimos **sin editar código**. Los parámetros de cada módulo viajan en `etapas.<nombre>.parametros` y el runner los entrega sin interpretarlos; cada dueño documenta los suyos.
 
-Campos obligatorios: `version`, `origen.postgres.url_env`, `origen.practica.directorio`, `salida.directorio`, `fecha_corte`, `zona_horaria` y `etapas`. Ejemplo completo con datos ficticios: [fase2/docs/config.ejemplo.yaml](../fase2/docs/config.ejemplo.yaml).
+`fecha_corte` es el domingo de la última semana completa, como define [diseno-quiebres-y-pronostico.md](../docs/fase-2/diseno-quiebres-y-pronostico.md). Campos obligatorios: `version`, `origen.postgres.url_env`, `origen.practica.directorio`, `salida.directorio`, `fecha_corte`, `zona_horaria` y `etapas`. Ejemplo completo con datos ficticios: [fase2/docs/config.ejemplo.yaml](../fase2/docs/config.ejemplo.yaml).
 
 ## 4. Carpeta por corrida
 
@@ -80,7 +80,7 @@ Cada corrida escribe en una carpeta nueva. Nunca reutiliza ni sobrescribe la car
 | `etapa_fallida` | texto o nulo | Primera etapa que falló. |
 | `fecha_corte`, `zona_horaria` | texto | Tomados de la configuración. |
 | `inicio`, `fin`, `duracion_s` | texto / número | Tiempos de la corrida. |
-| `origen` | objeto | `postgres` (`host`, `base`, sin usuario ni contraseña) y `practica` (archivos con SHA-256 y filas). |
+| `origen` | objeto | `postgres` (`host`, `base`, `leido_en` y `tablas` con filas leídas; sin usuario ni contraseña) y `practica` (archivos con SHA-256 y filas). |
 | `etapas[]` | lista | `nombre`, `modo` (`real` o `simulada`), `estado`, `codigo_salida`, `duracion_s` y `archivos` producidos. |
 | `paquete` | texto o nulo | Ruta relativa a `paquete/models` si la corrida se publicó. |
 
@@ -104,9 +104,9 @@ Ejemplo: [fase2/docs/muestras/manifest.ejemplo.json](../fase2/docs/muestras/mani
 
 | Orden | Etapa | Dueño | Depende de | Salidas obligatorias |
 | ---: | --- | --- | --- | --- |
-| 1 | `limpieza` | Bruce (#22) | — | `datos/*.csv`, `reporte_calidad.json` |
+| 1 | `limpieza` | Bruce (#22) | — | `datos/<tabla>.csv` de las cinco tablas, `reporte_calidad.json` |
 | 2 | `pronostico` | David (#23, SARIMA en #33) | `limpieza` | CSV de compras con el contrato de [diseno-quiebres-y-pronostico.md](../docs/fase-2/diseno-quiebres-y-pronostico.md) |
-| 3 | `compras` | Gahel (#32) | `pronostico` | Un CSV por proveedor y reporte de filas sin correspondencia |
+| 3 | `compras` | Gahel (#32) | `pronostico` | Al menos un CSV por proveedor (`*.csv`) y reporte de filas sin correspondencia |
 | 4 | `reglas` | Gahel (#18) | `limpieza` | `reglas.json`, `metrics.json` |
 | 5 | `abandono` | Diego (#19) | `limpieza` | `model.onnx`, `metrics.json` |
 | 6 | `empaquetar` | Bruce (#22) | todas | `paquete/models/manifest.json` |
@@ -120,6 +120,8 @@ Cada etapa real es un comando que el runner invoca así:
 ```
 
 El runner exporta `ROBOTIN_RUN_ID`, `ROBOTIN_FECHA_CORTE` y `ROBOTIN_ZONA_HORARIA`. La etapa lee sus parámetros en `etapas.<nombre>.parametros` y las salidas de etapas anteriores dentro de `<run_dir>`. Termina con `0` si todo salió bien y con otro código si falló.
+
+`salidas_obligatorias` admite patrones (`*.csv`): el patrón exige al menos un archivo que coincida.
 
 **Etapas simuladas.** Con `modo: simulada`, el runner copia a `<run_dir>/<etapa>` los archivos de `fixture_dir`. Para cambiar el mock por el módulo real basta con cambiar `modo` y `comando` de esa etapa en la configuración, **sin editar las demás**. Así cada dueño prueba su módulo localmente con el mismo contrato.
 

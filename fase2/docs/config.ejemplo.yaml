@@ -13,7 +13,7 @@ origen:
 salida:
   directorio: salidas/fase2       # Se crea una subcarpeta por corrida
 
-fecha_corte: "2026-11-30"
+fecha_corte: "2026-11-29"   # Domingo de la última semana completa
 zona_horaria: America/Guatemala
 
 # Las carpetas tests/fixtures/pipeline/* las crea #21 con salidas simuladas.
@@ -22,7 +22,13 @@ etapas:
     modo: real
     comando: [python, -m, fase2.limpieza]
     depende_de: []
-    salidas_obligatorias: [datos/venta.csv, datos/detalle_venta.csv, reporte_calidad.json]
+    salidas_obligatorias:
+      - datos/cliente.csv
+      - datos/detalle_venta.csv
+      - datos/producto.csv
+      - datos/sucursal.csv
+      - datos/venta.csv
+      - reporte_calidad.json
     parametros:
       tabla_equivalencias: fase2/docs/muestras/equivalencias.csv
   pronostico:
@@ -37,7 +43,7 @@ etapas:
     modo: simulada
     fixture_dir: tests/fixtures/pipeline/compras
     depende_de: [pronostico]
-    salidas_obligatorias: []
+    salidas_obligatorias: ["*.csv", sin_correspondencia.csv]
   reglas:
     modo: simulada
     fixture_dir: tests/fixtures/pipeline/reglas

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "run_id": "fixture-dev-001",
-  "fecha_corte": "2026-11-30",
+  "fecha_corte": "2026-11-29",
   "es_fixture": true,
   "generado_en": "2026-12-20T18:00:00-06:00",
   "artefactos": {

@@ -1,7 +1,7 @@
 {
   "run_id": "fixture-dev-001",
   "es_fixture": true,
-  "fecha_corte": "2026-11-30",
+  "fecha_corte": "2026-11-29",
   "entradas": [
     {
       "archivo": "practica/cliente.csv",
@@ -16,7 +16,7 @@
     {
       "archivo": "practica/producto.csv",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "filas": 4
+      "filas": 5
     },
     {
       "archivo": "practica/sucursal.csv",
@@ -45,11 +45,11 @@
       "cuarentena": 1
     },
     "producto": {
-      "filas_entrada": 4,
+      "filas_entrada": 5,
       "conservadas": 3,
       "corregidas": 0,
       "descartadas": 0,
-      "cuarentena": 1
+      "cuarentena": 2
     },
     "sucursal": {
       "filas_entrada": 2,
@@ -151,11 +151,12 @@
       "regla_id": "R14",
       "tabla": "producto",
       "accion": "cuarentena",
-      "filas": 1,
+      "filas": 2,
       "llaves": [
+        900004,
         900004
       ],
-      "motivo": "Mismo producto_id con precios incompatibles."
+      "motivo": "Dos filas con producto_id 900004 y precios incompatibles: ambas a cuarentena."
     },
     {
       "regla_id": "R11",

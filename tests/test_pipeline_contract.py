@@ -4,7 +4,7 @@ import csv
 import json
 import re
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -53,7 +53,12 @@ class PipelineContractTests(unittest.TestCase):
             self.assertIn(f"`{table}`", dictionary)
 
     def test_every_rule_has_a_case(self) -> None:
-        rules = set(re.findall(r"\| `(R\d{2})` \|", REGLAS.read_text(encoding="utf-8")))
+        text = REGLAS.read_text(encoding="utf-8")
+        self.assertIn("Evidencia requerida", text)
+        rules = set(re.findall(r"\| `(R\d{2})` \|", text))
+        for line in text.splitlines():
+            if re.match(r"\| `R\d{2}` \|", line):
+                self.assertEqual(line.count("|"), 9, line[:20])
         with (MUESTRAS / "casos-limpieza.csv").open(encoding="utf-8", newline="") as handle:
             cases = {row["regla_id"] for row in csv.DictReader(handle)}
         self.assertEqual(len(rules), 25)
@@ -109,7 +114,8 @@ class PipelineContractTests(unittest.TestCase):
         self.assertEqual(set(manifest["artefactos"]), {"abandono", "reglas"})
         self.assertEqual(manifest["artefactos"]["abandono"]["modelo"], "abandono/model.onnx")
         self.assertEqual(manifest["artefactos"]["reglas"]["reglas"], "reglas/reglas.json")
-        self.assertEqual(set(run["origen"]["postgres"]), {"host", "base"})
+        self.assertEqual(set(run["origen"]["postgres"]), {"host", "base", "leido_en", "tablas"})
+        self.assertNotIn("@", run["origen"]["postgres"]["host"])
 
     def test_example_config_has_required_fields_and_no_secrets(self) -> None:
         raw = CONFIG.read_text(encoding="utf-8")
@@ -120,6 +126,10 @@ class PipelineContractTests(unittest.TestCase):
         self.assertEqual(config["origen"]["postgres"]["url_env"], "FASE2_DATABASE_URL")
         self.assertEqual(list(config["etapas"]), STAGES)
         self.assertEqual(config["etapas"]["compras"]["depende_de"], ["pronostico"])
+        self.assertEqual(date.fromisoformat(str(config["fecha_corte"])).isoweekday(), 7, "fecha_corte debe ser domingo")
+        limpieza = set(config["etapas"]["limpieza"]["salidas_obligatorias"])
+        self.assertTrue({f"datos/{t}.csv" for t in HEADERS} <= limpieza)
+        self.assertTrue(config["etapas"]["compras"]["salidas_obligatorias"])
         for name, stage in config["etapas"].items():
             self.assertIn(stage["modo"], {"real", "simulada"}, name)
             self.assertIn("salidas_obligatorias", stage, name)
