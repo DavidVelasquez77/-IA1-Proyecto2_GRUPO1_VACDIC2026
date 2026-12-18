@@ -1,0 +1,3 @@
+cliente_id,nombre,genero,fecha_nacimiento,correo,municipio,afiliado_lealtad,fecha_registro
+8001,Cliente Demo Uno,femenino,1990-04-12,,Guatemala,true,2025-07-01
+8002,Cliente Demo Dos,masculino,,,Mixco,false,2025-09-15

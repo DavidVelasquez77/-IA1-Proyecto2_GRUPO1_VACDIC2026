@@ -1,0 +1,5 @@
+venta_id,fecha,sucursal_id,cliente_id,total,fila_origen,regla_id,motivo
+700003,09/11/2026 09:05,9901,8003,70.00,4,R17,"cliente_id 8003 existe en cliente, pero esa fila fue separada en la limpieza."
+700004,2026-02-30 10:00,9901,8001,25.00,5,R05,fecha imposible ('2026-02-30 10:00'); queda para revisión.
+700005,03-04-26,9902,,38.00,6,R06,"fecha ambigua ('03-04-26'). Lecturas posibles: 2003-04-26, 2026-03-04, 2026-04-03."
+700006,2026-12-15T09:00:00-06:00,9901,8001,25.00,7,R07,fecha posterior al corte 2026-11-29.

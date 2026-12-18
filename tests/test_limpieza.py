@@ -12,6 +12,13 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+import contextlib
+import io
+import json
+import shutil
+import tempfile
+
+from fase2.limpieza.__main__ import main as limpieza_main
 from fase2.limpieza.motor import Parametros, TablaRechazada, cargar_equivalencias, limpiar
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -313,6 +320,61 @@ class PrivacidadYConteoTests(LimpiezaBase):
         self.assertEqual(r.tablas["detalle_venta"].conteos()["descartadas"], 2)
         decisiones = [e for e in r.eventos() if e.tabla == "detalle_venta" and e.accion == "descartar"]
         self.assertEqual(len(decisiones), 2)
+
+
+class ComandoYReporteTests(unittest.TestCase):
+    PRACTICA = ROOT / "tests" / "fixtures" / "limpieza" / "practica"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def correr(self, *argv: str) -> tuple[int, str]:
+        salida, errores = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
+            codigo = limpieza_main(list(argv))
+        return codigo, salida.getvalue() + errores.getvalue()
+
+    def test_practica_sucia_genera_datos_cuarentena_y_reporte(self):
+        codigo, texto = self.correr("--entrada", str(self.PRACTICA), "--salida", str(self.tmp / "s"), "--fecha-corte", "2026-11-29")
+        self.assertEqual(codigo, 0, texto)
+        reporte = json.loads((self.tmp / "s" / "reporte_calidad.json").read_text(encoding="utf-8"))
+        self.assertTrue(reporte["es_fixture"])
+        self.assertTrue(reporte["idempotencia"]["verificada"])
+        for nombre, c in reporte["tablas"].items():
+            self.assertEqual(c["filas_entrada"], c["conservadas"] + c["descartadas"] + c["cuarentena"], nombre)
+        reglas = {r["regla_id"] for r in reporte["reglas"]}
+        self.assertTrue({"R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09", "R10", "R12", "R13", "R14", "R17", "R18", "R19", "R20", "R24"} <= reglas)
+        self.assertTrue((self.tmp / "s" / "cuarentena" / "venta.csv").is_file())
+        self.assertIn("Antes y después por tabla", (self.tmp / "s" / "reporte_calidad.md").read_text(encoding="utf-8"))
+        with (self.tmp / "s" / "datos" / "venta.csv").open(encoding="utf-8") as archivo:
+            self.assertEqual(next(csv.reader(archivo)), ["venta_id", "fecha", "sucursal_id", "cliente_id", "total"])
+
+    def test_reporte_no_copia_nombres_ni_correos(self):
+        self.correr("--entrada", str(self.PRACTICA), "--salida", str(self.tmp / "s"), "--fecha-corte", "2026-11-29")
+        texto = (self.tmp / "s" / "reporte_calidad.json").read_text(encoding="utf-8")
+        texto += (self.tmp / "s" / "reporte_calidad.md").read_text(encoding="utf-8")
+        for dato in ("Cliente Demo", "cliente demo", "correo-sin-arroba", "demo3@ejemplo.test", "2099-01-01"):
+            self.assertNotIn(dato, texto)
+
+    def test_salida_limpia_es_identica_a_la_entrada_limpia(self):
+        codigo, _ = self.correr("--entrada", str(MUESTRAS / "limpia"), "--salida", str(self.tmp / "s"), "--fecha-corte", "2026-11-29")
+        self.assertEqual(codigo, 0)
+        for ruta in (MUESTRAS / "limpia").glob("*.csv"):
+            self.assertEqual((self.tmp / "s" / "datos" / ruta.name).read_bytes(), ruta.read_bytes(), ruta.name)
+
+    def test_encabezado_invalido_termina_con_codigo_3(self):
+        entrada = self.tmp / "entrada"
+        shutil.copytree(MUESTRAS / "limpia", entrada)
+        (entrada / "venta.csv").write_text("venta_id,fecha,sucursal_id,cliente_id\n700001,2026-11-02,9901,8001\n", encoding="utf-8")
+        codigo, texto = self.correr("--entrada", str(entrada), "--salida", str(self.tmp / "s"), "--fecha-corte", "2026-11-29")
+        self.assertEqual(codigo, 3)
+        self.assertIn("ESQUEMA_INVALIDO en venta.csv", texto)
+        self.assertIn("columnas esperadas", texto)
+
+    def test_entrada_inexistente_y_sin_parametros(self):
+        self.assertEqual(self.correr("--entrada", str(self.tmp / "no-existe"), "--salida", str(self.tmp / "s"))[0], 3)
+        self.assertEqual(self.correr("--salida", str(self.tmp / "s"))[0], 2)
 
 
 if __name__ == "__main__":

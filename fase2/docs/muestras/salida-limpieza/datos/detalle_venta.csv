@@ -1,0 +1,4 @@
+detalle_id,venta_id,producto_id,cantidad,precio_unitario,descuento
+600001,700001,900001,2,25.00,0.00
+600002,700001,900002,1,38.00,0.00
+600003,700002,900001,1,25.00,0.00

@@ -293,11 +293,16 @@ class Limpiador:
             if padre not in resultados:
                 no_evaluadas.append({"regla_id": "R17", "tabla": nombre, "motivo": f"Falta {padre} para verificar {columna}."})
                 continue
-            validas = {f.valores[TABLAS[padre].pk] for f in resultados[padre].destino("conservada")}
+            pk_padre = TABLAS[padre].pk
+            validas = {f.valores[pk_padre] for f in resultados[padre].destino("conservada")}
+            separadas = {_texto_llave(f.crudo.get(pk_padre, "")) for f in resultados[padre].filas if f.destino != "conservada"}
             for fila in resultado.destino("conservada"):
                 valor = fila.valores[columna]
                 if valor and valor not in validas:
-                    motivo = f"{columna} {valor} no existe en {padre}."
+                    if valor in separadas:
+                        motivo = f"{columna} {valor} existe en {padre}, pero esa fila fue separada en la limpieza."
+                    else:
+                        motivo = f"{columna} {valor} no existe en {padre}."
                     self._decidir(fila, "cuarentena", Evento("R17", nombre, "cuarentena", _llave(fila.valores[tabla.pk]), motivo))
         if nombre == "venta" and "sucursal" in resultados:
             aperturas = {f.valores["sucursal_id"]: f.valores["fecha_apertura"] for f in resultados["sucursal"].destino("conservada")}
@@ -385,6 +390,13 @@ def _decimal_o_none(texto: str) -> Decimal | None:
         return Decimal(texto.strip())
     except Exception:
         return None
+
+
+def _texto_llave(valor: str) -> str:
+    try:
+        return str(nz.entero(valor.strip()))
+    except nz.ValorInvalido:
+        return valor.strip()
 
 
 def _llave(valor: str) -> Any:

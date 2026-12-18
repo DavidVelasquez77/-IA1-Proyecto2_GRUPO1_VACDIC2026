@@ -65,6 +65,8 @@ class RunnerTestCase(unittest.TestCase):
         self.addCleanup(os.chdir, self.cwd)
         self.config = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
         self.config["salida"]["directorio"] = str(self.tmp / "salidas")
+        # La limpieza real (#22) se invoca con el mismo intérprete de las pruebas.
+        self.config["etapas"]["limpieza"]["comando"] = [sys.executable, "-m", "fase2.limpieza"]
         self.script = self.tmp / "etapa.py"
         self.script.write_text(STAGE_SCRIPT, encoding="utf-8")
 
@@ -86,7 +88,8 @@ class ConfigValidationTests(RunnerTestCase):
     def test_example_config_is_valid(self) -> None:
         code, output = run_cli("--config", self.write_config(), "--validar")
         self.assertEqual(code, EXIT_OK, output)
-        self.assertIn("limpieza(simulada)", output)
+        self.assertIn("limpieza(real)", output)
+        self.assertIn("abandono(simulada)", output)
 
     def test_missing_required_field(self) -> None:
         for field in ("fecha_corte", "zona_horaria", "etapas", "salida"):
@@ -331,7 +334,8 @@ class ExecutionTests(RunnerTestCase):
         run = json.loads((self.run_dir("run-swap") / "run.json").read_text(encoding="utf-8"))
         modos = {e["nombre"]: e["modo"] for e in run["etapas"]}
         self.assertEqual(modos["reglas"], "real")
-        self.assertEqual({modos[n] for n in ("limpieza", "pronostico", "compras", "abandono")}, {"simulada"})
+        self.assertEqual(modos["limpieza"], "real")
+        self.assertEqual({modos[n] for n in ("pronostico", "compras", "abandono")}, {"simulada"})
         self.assertEqual(code, EXIT_OUTPUT)
 
 
