@@ -1,0 +1,58 @@
+{
+  "fixture_only": true,
+  "card": "medicina",
+  "role": "farmaceutico",
+  "scenario": "inventory_all_branches_zero_stock",
+  "operation": {
+    "kind": "tool",
+    "name": "revisar_existencias",
+    "arguments": {
+      "medicamento": "ProductoSinStockGlobalDemo"
+    }
+  },
+  "upstream_base_datos": {
+    "tool": "consultar",
+    "service_sub": "svc-medicina",
+    "role": "farmaceutico",
+    "vista": "farmacia.vw_inventario_vigente",
+    "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE (LOWER(producto) = LOWER('productosinstockglobaldemo') OR LOWER(principio_activo) = LOWER('productosinstockglobaldemo')) ORDER BY producto_id, sucursal_id",
+    "total_filas": 2,
+    "truncado": false
+  },
+  "sample": {
+    "result": {
+      "estado": "sin_resultados",
+      "motivo": "existencias_cero_todas_sucursales",
+      "vista": "farmacia.vw_inventario_vigente",
+      "requiere_precision": false,
+      "resultado_parcial": false,
+      "truncado": false,
+      "total_filas_consultadas": 2,
+      "items": [],
+      "sucursales_sin_existencias": [
+        {
+          "producto_id": 901,
+          "producto": "ProductoSinStockGlobalDemo",
+          "principio_activo": "principio_demo_sin_stock",
+          "presentacion": "tabletas 100 mg x 10",
+          "sucursal_id": 1,
+          "sucursal": "Zona 1",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 0
+        },
+        {
+          "producto_id": 901,
+          "producto": "ProductoSinStockGlobalDemo",
+          "principio_activo": "principio_demo_sin_stock",
+          "presentacion": "tabletas 100 mg x 10",
+          "sucursal_id": 2,
+          "sucursal": "Zona 10",
+          "fecha_vigencia": "2026-11-30",
+          "existencias": 0
+        }
+      ],
+      "total_filas": 0
+    }
+  },
+  "note": "Caso (a) sin sucursal: total_filas_consultadas = 2 con existencias = 0 en todas las sucursales; se distingue explícitamente de (b) no_encontrado (total_filas = 0) y (c) INVENTORY_UNAVAILABLE."
+}

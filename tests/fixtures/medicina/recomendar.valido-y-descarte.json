@@ -21,29 +21,32 @@
       "diagnostico": "faringitis_demo",
       "requiere_referencia": false,
       "destino_referencia": null,
+      "es_simulado": true,
       "recomendaciones": [
         {
-          "principio_activo": "principio_seguro_demo",
-          "nombre_referencia": "Medicamento Seguro Demo",
+          "principio_activo": "compuesto_analgesico_demo",
+          "nombre_referencia": "Analgésico Simulado Demo",
+          "es_simulado": true,
           "dosis_referencia": {
-            "disponible": true,
-            "valor": "500 mg cada 8 h (dato sintético de prueba)",
-            "fuente_oficial": "Fixture sintético de referencia"
+            "disponible": false,
+            "valor": null,
+            "fuente_oficial": null,
+            "motivo": "Dosis de referencia sin documentar: pendiente de ficha verificable del auxiliar."
           },
-          "regla_id": "r_rec_seguro_demo",
-          "justificacion": "Sin alergia ni contraindicación activa para el perfil evaluado."
+          "regla_id": "r_rec_compuesto_demo",
+          "justificacion": "Opción ficticia compatible en Prolog sin alergia ni interacción activa."
         }
       ],
       "descartados": [
         {
-          "principio_activo": "amoxicilina",
+          "principio_activo": "betalactamico_demo",
           "categoria_descarte": "alergia",
-          "motivo": "Alergia a penicilina registrada en el paciente (reactividad cruzada).",
-          "regla_id": "r_desc_alergia_penicilina_demo"
+          "motivo": "Alergia a penicilina registrada en el paciente ficticio (reactividad cruzada simulada).",
+          "regla_id": "r_desc_alergia_betalactamico_demo"
         }
       ],
-      "aviso_academico": "Simulación académica con datos ficticios; no sustituye criterio médico."
+      "aviso_academico": "Simulación académica con medicamento ficticio; no sustituye criterio médico."
     }
   },
-  "note": "Incluye al menos una opción segura y un descarte explícito con regla y motivo."
+  "note": "Medicamento completamente ficticio, dosis oficial sin documentar (fuente_oficial: null) y descarte explícito por alergia; si existe alarma prevalece referencia prioritaria."
 }

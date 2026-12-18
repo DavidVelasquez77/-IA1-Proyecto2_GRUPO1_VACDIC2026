@@ -74,6 +74,17 @@ class MedicinaAndSoporteContractsTests(unittest.TestCase):
         ):
             self.assertIn(token, sop_text, f"contracts/soporte.md debe documentar '{token}'")
 
+        for token in (
+            "existencias_cero_todas_sucursales",
+            "sucursales_sin_existencias",
+            "truncado: true",
+            "resultado_parcial",
+            "compuesto_analgesico_demo",
+        ):
+            self.assertIn(token, med_text, f"contracts/medicina.md debe documentar '{token}'")
+
+        self.assertNotIn('"fuente_oficial": "DailyMed', med_text)
+
     def test_contracts_align_with_roles_yaml_capabilities(self) -> None:
         roles_data = yaml.safe_load(ROLES_PATH.read_text(encoding="utf-8"))
         med_text = MEDICINA_MD.read_text(encoding="utf-8")
@@ -102,9 +113,11 @@ class MedicinaAndSoporteContractsTests(unittest.TestCase):
             "parametros-invalidos.json",
             "inventario.una-sucursal.json",
             "inventario.todas-sucursales.json",
+            "inventario.todas-sucursales-cero.json",
             "inventario.cero-unidades.json",
             "inventario.no-encontrado.json",
             "inventario.indisponible.json",
+            "inventario.paginacion-truncada.json",
             "cliente-denegado.json",
         }
         expected_sop = {
@@ -165,14 +178,49 @@ class MedicinaAndSoporteContractsTests(unittest.TestCase):
         self.assertTrue(inv_down["expected"]["do_not_claim_zero_stock"])
         self.assertEqual(inv_down["sample"]["result"]["error_code"], "INVENTORY_UNAVAILABLE")
 
-        inv_all = json.loads((MED_FIXTURES_DIR / "inventario.todas-sucursales.json").read_text(encoding="utf-8"))["sample"]["result"]
-        self.assertTrue(all(item["existencias"] > 0 for item in inv_all["items"]))
-        self.assertEqual(len({item["producto_id"] for item in inv_all["items"]}), 2)
+        inv_all = json.loads((MED_FIXTURES_DIR / "inventario.todas-sucursales.json").read_text(encoding="utf-8"))
+        self.assertNotIn("existencias > 0", inv_all["upstream_base_datos"]["sql"].lower())
+        inv_all_res = inv_all["sample"]["result"]
+        self.assertTrue(all(item["existencias"] > 0 for item in inv_all_res["items"]))
+        self.assertEqual(len({item["producto_id"] for item in inv_all_res["items"]}), 2)
+        self.assertTrue(inv_all_res["sucursales_sin_existencias"])
+        self.assertEqual(inv_all_res["sucursales_sin_existencias"][0]["existencias"], 0)
 
         denied = json.loads((MED_FIXTURES_DIR / "cliente-denegado.json").read_text(encoding="utf-8"))
         self.assertEqual(denied["role"], "cliente")
         self.assertIs(denied["expected"]["data_returned"], False)
         self.assertEqual(denied["expected"]["error_code"], "FORBIDDEN_ROLE")
+
+    def test_medicina_truncation_and_all_branches_zero_distinction(self) -> None:
+        all_zero = json.loads((MED_FIXTURES_DIR / "inventario.todas-sucursales-cero.json").read_text(encoding="utf-8"))
+        self.assertNotIn("existencias > 0", all_zero["upstream_base_datos"]["sql"].lower())
+        all_zero_res = all_zero["sample"]["result"]
+        self.assertEqual(all_zero_res["estado"], "sin_resultados")
+        self.assertEqual(all_zero_res["motivo"], "existencias_cero_todas_sucursales")
+        self.assertGreaterEqual(all_zero_res["total_filas_consultadas"], 1)
+        self.assertEqual(all_zero_res["items"], [])
+        self.assertTrue(all_zero_res["sucursales_sin_existencias"])
+        self.assertTrue(all(r["existencias"] == 0 for r in all_zero_res["sucursales_sin_existencias"]))
+
+        paged = json.loads((MED_FIXTURES_DIR / "inventario.paginacion-truncada.json").read_text(encoding="utf-8"))
+        pages = paged["upstream_base_datos"]["pages"]
+        self.assertTrue(pages[0]["truncado"])
+        self.assertFalse(pages[1]["truncado"])
+        self.assertIn("(producto_id, sucursal_id) >", pages[1]["sql"])
+        self.assertEqual(paged["sample"]["result"]["paginas_consultadas"], 2)
+        self.assertFalse(paged["sample"]["result"]["resultado_parcial"])
+        self.assertTrue(paged["sample"]["fallback_partial_result"]["resultado_parcial"])
+        self.assertTrue(paged["sample"]["fallback_partial_result"]["truncado"])
+
+    def test_medicina_recommendation_uses_fictitious_drug_and_undocumented_dosage(self) -> None:
+        rec = json.loads((MED_FIXTURES_DIR / "recomendar.valido-y-descarte.json").read_text(encoding="utf-8"))["sample"]["result"]
+        self.assertTrue(rec["es_simulado"])
+        item = rec["recomendaciones"][0]
+        self.assertIn("demo", item["principio_activo"])
+        self.assertIs(item["dosis_referencia"]["disponible"], False)
+        self.assertIsNone(item["dosis_referencia"]["valor"])
+        self.assertIsNone(item["dosis_referencia"]["fuente_oficial"])
+        self.assertEqual(rec["descartados"][0]["categoria_descarte"], "alergia")
 
     def test_soporte_citations_precision_and_no_invented_prices(self) -> None:
         valid_price = json.loads((SOP_FIXTURES_DIR / "consultar-precio.valido.json").read_text(encoding="utf-8"))["sample"]["result"]
