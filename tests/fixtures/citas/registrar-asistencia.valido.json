@@ -1,0 +1,29 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "farmaceutico",
+  "scenario": "success",
+  "jwt_claims": {
+    "sub": "farmaceutico-demo-1",
+    "rol": "farmaceutico",
+    "sucursal_id": 1
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "registrar_asistencia",
+    "arguments": {
+      "cita_id": 70002,
+      "asistio": true
+    }
+  },
+  "ahora": "2026-12-22T09:20:00-06:00",
+  "sample": {
+    "result": {
+      "estado": "atendida",
+      "cita_id": 70002,
+      "asistio": true,
+      "calendar_sincronizado": true
+    }
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

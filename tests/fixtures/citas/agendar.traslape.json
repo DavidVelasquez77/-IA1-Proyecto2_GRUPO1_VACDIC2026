@@ -1,0 +1,30 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "conflict",
+  "jwt_claims": {
+    "sub": "usuario-demo-27",
+    "rol": "cliente",
+    "cliente_id": 27
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "agendar_cita",
+    "arguments": {
+      "servicio": "toma_presion",
+      "sucursal": "1",
+      "inicio": "2026-12-22T09:10:00-06:00"
+    }
+  },
+  "depends_on": "agendar.valido",
+  "expected": {
+    "estado": "error",
+    "error_code": "HORARIO_NO_DISPONIBLE",
+    "mensaje": "El horario solicitado ya no está disponible en esa sucursal.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "campo": "inicio"
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token. 09:10-09:25 se cruza con la cita base 09:00-09:15 de la misma sucursal."
+}

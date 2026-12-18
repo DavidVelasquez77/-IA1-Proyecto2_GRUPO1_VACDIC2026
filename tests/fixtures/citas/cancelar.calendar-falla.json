@@ -1,0 +1,30 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "farmaceutico",
+  "scenario": "calendar_failure",
+  "jwt_claims": {
+    "sub": "farmaceutico-demo-1",
+    "rol": "farmaceutico",
+    "sucursal_id": 1
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "cancelar_cita",
+    "arguments": {
+      "cita_id": 70002
+    }
+  },
+  "ahora": "2026-12-21T08:00:00-06:00",
+  "expected": {
+    "estado": "error",
+    "error_code": "CALENDAR_UNAVAILABLE",
+    "mensaje": "No se pudo actualizar el calendario. La cita sigue confirmada; intente de nuevo.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "estado_cita": "confirmada",
+    "reconciliacion_registrada": true,
+    "reconciliacion_pendiente": true
+  },
+  "note": "Datos ficticios. Calendar no responde a tiempo al eliminar: se revierte y queda un caso para comprobar el evento."
+}
