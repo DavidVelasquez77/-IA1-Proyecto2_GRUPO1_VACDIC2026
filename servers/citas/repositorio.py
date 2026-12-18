@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Any
 
 import psycopg
@@ -136,4 +136,55 @@ class Transaccion:
             "SELECT cita_id, cliente_id, servicio_id, inicio, fin, estado, asistio FROM agenda.cita"
             " WHERE sucursal_id = %s AND inicio >= %s AND inicio < %s ORDER BY inicio, cita_id",
             (sucursal_id, desde, hasta),
+        )
+
+    # Escrituras
+    def bloquear_dia(self, sucursal_id: int, dia: date) -> None:
+        """Serializa reservas de la misma sucursal y día; se libera al terminar la transacción."""
+        self.conn.execute("SELECT pg_advisory_xact_lock(%s, %s)", (sucursal_id, dia.toordinal()))
+
+    def siguiente_cita_id(self) -> int:
+        fila = self._uno("SELECT nextval(pg_get_serial_sequence('agenda.cita', 'cita_id')) AS id")
+        return int(fila["id"])
+
+    def calendario_de(self, servicio_id: str, sucursal_id: int) -> str:
+        fila = self._uno(
+            "SELECT min(calendario_google) AS calendario FROM agenda.horario_atencion"
+            " WHERE servicio_id = %s AND sucursal_id = %s",
+            (servicio_id, sucursal_id),
+        )
+        return fila["calendario"]
+
+    def insertar_cita(self, cita: dict[str, Any]) -> None:
+        """La exclusión gist es la garantía final; un choque concurrente se informa como horario ocupado."""
+        try:
+            with self.conn.transaction():
+                self.conn.execute(
+                    "INSERT INTO agenda.cita (cita_id, cliente_id, sucursal_id, servicio_id, inicio, fin, estado,"
+                    " google_event_id, creada_por) VALUES (%(cita_id)s, %(cliente_id)s, %(sucursal_id)s,"
+                    " %(servicio_id)s, %(inicio)s, %(fin)s, 'confirmada', %(google_event_id)s, %(creada_por)s)",
+                    cita,
+                )
+        except (psycopg.errors.ExclusionViolation, psycopg.errors.DeadlockDetected):
+            raise CitasError("HORARIO_NO_DISPONIBLE", campo="inicio") from None
+
+    def cita_para_cambio(self, cita_id: int) -> dict[str, Any] | None:
+        """Bloquea la fila; RLS oculta citas ajenas o de otra sucursal."""
+        return self._uno(
+            "SELECT c.cita_id, c.cliente_id, c.sucursal_id, c.servicio_id, c.inicio, c.fin, c.estado, c.asistio,"
+            " c.google_event_id, s.plazo_cancelacion_horas FROM agenda.cita c"
+            " JOIN agenda.servicio s USING (servicio_id) WHERE c.cita_id = %s FOR UPDATE OF c",
+            (cita_id,),
+        )
+
+    def actualizar_cita(self, cita_id: int, estado: str, asistio: bool | None) -> None:
+        self.conn.execute(
+            "UPDATE agenda.cita SET estado = %s, asistio = %s WHERE cita_id = %s", (estado, asistio, cita_id)
+        )
+
+    def registrar_reconciliacion(self, cita_id: int | None, evento: str | None, operacion: str, detalle: str) -> None:
+        self.conn.execute(
+            "INSERT INTO agenda.reconciliacion_calendar (cita_id, google_event_id, operacion, detalle)"
+            " VALUES (%s, %s, %s, %s)",
+            (cita_id, evento, operacion, detalle),
         )

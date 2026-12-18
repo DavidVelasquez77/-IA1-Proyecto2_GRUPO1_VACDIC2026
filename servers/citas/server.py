@@ -20,6 +20,7 @@ from .repositorio import Repositorio
 from .servicio import CitasService
 
 LECTURA = {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}
+ESCRITURA = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}
 
 
 def identidad_actual() -> Identidad:
@@ -64,6 +65,21 @@ def crear_servidor(citas: CitasService) -> FastMCP:
     def agenda_sucursal(sucursal: str, fecha: str) -> ToolResult:
         """Agenda del día de una sucursal, sin nombre ni correo de clientes."""
         return _resultado(lambda i: citas.agenda_sucursal(i, sucursal, fecha))
+
+    @mcp.tool(annotations=ESCRITURA, output_schema=None)
+    def agendar_cita(servicio: str, sucursal: str, inicio: str, cliente_id: int | None = None) -> ToolResult:
+        """Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla."""
+        return _resultado(lambda i: citas.agendar_cita(i, servicio, sucursal, inicio, cliente_id))
+
+    @mcp.tool(annotations=ESCRITURA, output_schema=None)
+    def cancelar_cita(cita_id: int) -> ToolResult:
+        """Cancela una cita confirmada dentro del plazo del servicio. Requiere confirmación."""
+        return _resultado(lambda i: citas.cancelar_cita(i, cita_id))
+
+    @mcp.tool(annotations=ESCRITURA, output_schema=None)
+    def registrar_asistencia(cita_id: int, asistio: bool) -> ToolResult:
+        """Registra si el cliente asistió a una cita ya iniciada de su sucursal. Requiere confirmación."""
+        return _resultado(lambda i: citas.registrar_asistencia(i, cita_id, asistio))
 
     @mcp.resource("citas://servicios", mime_type="application/json")
     def recurso_servicios() -> str:
