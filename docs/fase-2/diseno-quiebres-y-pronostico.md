@@ -74,3 +74,95 @@ En cada unión registrar: filas antes/después, claves duplicadas del lado agreg
 ### Responsabilidad de limpieza
 
 Bruce entrega tipos y fechas normalizados, reporte de nulos/duplicados/imposibles, y conserva llaves y filas fuente para auditar cambios. Este módulo aún valida la semana de corte y su completitud, unicidad de (producto,sucursal,semana), integridad de joins, ventas cero frente a datos ausentes, cierres/stockout, conciliación de importes, fugas temporales y cobertura común de evaluación. Un registro “corregido” por limpieza no sustituye evidencia de negocio.
+
+## 5. Detector reproducible de quiebres
+
+Primera versión propuesta, configurable por serie. Parámetros iniciales para calibrar con los datos limpios (no son umbrales ya evaluados): ventana W=8 semanas anteriores, mínimo 6 semanas completas válidas dentro de la ventana, cambio relativo τ=0.30 y magnitud mínima A=3 unidades.
+
+Para serie (producto_id,sucursal_id) y semana completa t:
+
+    R_t = mediana(y[t-W], ..., y[t-1]) sobre semanas completas válidas
+    Δ_t = y[t] - R_t
+    pct_t = Δ_t / R_t, si R_t > 0; en otro caso NULL
+
+    si hay menos de 6 observaciones válidas en W: sin alerta (historia insuficiente)
+    si R_t > 0 y abs(Δ_t) >= A y abs(Δ_t) / R_t >= τ: alertar
+    si R_t = 0 y y[t] >= A: alertar como aparición de ventas; pct_t queda NULL
+    si R_t = 0 y y[t] < A: no alertar por cambio relativo
+
+La dirección es subida si Δ_t > 0, caída si Δ_t < 0. Semana parcial y cierre completo no entran a la referencia. Una semana con posible stockout todavía puede producir una alerta de ventas observadas, pero lleva la marca de censura y se evalúa separadamente; no prueba caída de demanda. Un umbral que marque cambios sirve para revisión, no para borrar observaciones.
+
+La fila de alerta debe contener producto_id, sucursal_id, semana_inicio, unidades_observadas, referencia_unidades, delta_unidades, delta_pct (nulo si referencia cero), direccion, estado_observacion, importe_neto_observado, referencia_importe_neto, delta_importe_neto, evidencias (tabla/llave/fecha) y explicacion_tentativa. Una alerta se documenta con evidencia de al menos dos tablas según PR2; si no se encuentra, indicar “causa no confirmada”, no inventarla.
+
+### Ejemplo ficticio y revisión de atípicos
+
+Ejemplo sintético: producto_id=900001 (marca; principio activo ACTIVO-DEMO) en sucursal_id=9901. La mediana de las ocho semanas anteriores es 22 unidades; en la semana 2025-12-08 se observan 10. Δ=-12, delta_pct=-54.5%, supera A y τ. El importe neto de referencia es Q242 y el observado Q112, cambio ilustrativo de -Q130. Estas filas sintéticas muestran las señales a cruzar:
+
+| Fuente y llave | Campos ficticios | Lectura permitida |
+| --- | --- | --- |
+| inventario, producto 900001/sucursal 9901 | fecha 2025-12-08, existencias 0 | Foto con cero unidades; posible stockout, no prueba de agotamiento durante toda la semana. |
+| abastecimiento, registro 77001 | pedido 2025-12-05, entrega NULL, pedido 20, entregado 0, estado no_surtido | Pedido no surtido coincidente; el estado puede ser retrospectivo porque la tabla no tiene bitácora de cambios. |
+| promocion, campaña 88001, producto 900002/sucursal 9901 | 2025-12-08 a 2025-12-14, descuento_pct 10 | Campaña ficticia para el genérico del mismo activo; sus ventas pasan de referencia 8 a 15 unidades. |
+
+En este ejemplo las señales se consultan retrospectivamente para explicar la alerta; su fecha de vigencia/registro no implica que estuvieran disponibles como predictores en un corte histórico. La alerta de la marca se describe como caída compatible con posible falta de stock y cambio de mezcla durante una promoción, no como causa demostrada. Producto, laboratorio y ventas ficticias vinculan la marca/genérico por principio activo. Los importes Q242/Q112 también son inventados. Los IDs 900001, 900002 y 9901 no se afirman como filas existentes en la base.
+
+La foto semanal no confirma por sí sola que no hubo stock todo el intervalo. La explicación correcta sería “caída de ventas compatible con posible falta de stock y cambio de mezcla coincidente con promoción”; la confirmación necesitaría movimientos/stock diario o una fuente equivalente. Para revisar cualquier atípico, primero graficar unidades y neto observados, mediana móvil y bandas de umbral; marcar cortes, cierres, promoción, inventario y abastecimiento. Luego comprobar filas fuente, duplicados, semana completa y conciliación de detalle/ticket. No descartar un valor hasta entender su contexto y dejar registrada la evidencia.
+
+## 6. Pronóstico y evaluación temporal
+
+### Horizontes, modelos y variables
+
+Para corte domingo c, los horizontes h=1,2,3,4 predicen las semanas que empiezan c+1, c+8, c+15 y c+22 días. La meta sigue siendo unidades observadas por producto-sucursal; las semanas potencialmente censuradas se marcan y no se presentan como demanda verdadera.
+
+Comparar sobre las mismas series elegibles, orígenes y semanas objetivo:
+
+1. **Referencia ingenua de media móvil:** ŷ[c+h] = promedio(y de las últimas 4 semanas completas válidas hasta c), constante para los cuatro horizontes. Requiere cuatro semanas consecutivas utilizables; sin ellas, no reporta pronóstico baseline.
+2. **Ridge** y **Random Forest Regressor:** propuesta de modelos globales agrupados por producto-sucursal, con un ajuste directo por horizonte h. Cada fila de entrenamiento representa una serie, un corte histórico y su objetivo y[c+h]. Esto evita usar ventas reales intermedias del horizonte al generar semanas 2–4. Congelar la lista de hiperparámetros antes de evaluar.
+3. **SARIMA:** #33 reserva los mismos cortes, series y métricas. No se implementa ni se reporta en este issue.
+
+Características candidatas: lag_1, lag_2, lag_4, medias móviles de 4/8 semanas completas, producto_id, sucursal_id, categoría, principio activo, tipo de laboratorio, región, número de horizonte y calendario de semana objetivo (incluida codificación cíclica de semana del año). Inventario: última foto fechada no después del corte, antigüedad y marca de posible censura, siempre que la fecha/procedencia confirme que la foto estaba disponible entonces. Ajustar imputación, codificación de categorías y escalado de Ridge **solo con el fold de entrenamiento**; Random Forest usa el mismo conjunto de filas/variables, sin escalado si no lo requiere. Agregar indicadores de faltante; nunca imputar etiquetas ausentes como cero. Recortar predicciones negativas a cero antes de métricas y compras; mantener decimales para evaluación.
+
+No hay columna creada_en/publicada_en ni bitácora de cambios en promocion, evento_sucursal o reporte_epidemiologico. La fecha del hecho, su intervalo de vigencia o semana reportada no demuestra cuándo se pudo conocer el dato. Regla conservadora para cada origen de backtest: excluir estas tres fuentes de los predictores por defecto, incluso sus rezagos. Solo incorporarlas si una fuente verificable demuestra que el valor concreto y su versión ya estaban disponibles al corte (por ejemplo, marca de publicación/registro o copia fechada). Una agenda externa incorporada en #23 debe reconstruirse “a la fecha” para cada corte/fold y usar únicamente la información disponible entonces. Si no hay evidencia, tratar la señal futura como desconocida, no como ausencia confirmada. Se pueden conservar promociones, eventos y reportes para explicar quiebres de forma retrospectiva, claramente separados de las variables predictoras. Tampoco usar inventario, ventas, estado final de pedidos ni cierres observados después del corte como predictores.
+
+### Cortes, cobertura y métricas
+
+Validación de origen rodante: elegir cortes dominicales que dispongan de cuatro semanas futuras completas y espaciar los orígenes cuatro semanas para no duplicar semanas objetivo entre folds. En cada corte, entrenar solo con ejemplos cuya etiqueta objetivo termina no después del corte; el test es exactamente las siguientes cuatro semanas. Nada de particiones aleatorias. Si el historial no permite tres o más cortes, reportar el número disponible y reducir la conclusión.
+
+Para Ridge/Random Forest, el mínimo inicial de elegibilidad por serie es 12 semanas completas no censuradas anteriores al corte; es un parámetro pendiente de validar. Series con 4–11 semanas pueden mostrar solo la referencia ingenua y una bandera historia_insuficiente_modelo; con menos de 4 semanas, no producir pronóstico de comparación. Reportar cobertura como series×semanas pronosticadas / series×semanas elegibles por modelo y horizonte. Calcular la tabla comparativa en la intersección donde todos los modelos tienen predicción; informar también el resultado y cobertura del conjunto completo.
+
+    MAE_h  = promedio(|y[c+h] - ŷ[c+h]|)
+    RMSE_h = raíz(promedio((y[c+h] - ŷ[c+h])²))
+
+Las métricas se expresan en unidades por producto-sucursal-semana, globales y separadas para h=1..4; reportar cantidad de observaciones/cobertura de cada promedio. Elegir el modelo final en #23 examinando primero gráficas de series y quiebres, luego MAE/RMSE contra la baseline, errores por horizonte/serie y cobertura. Defender por qué generaliza mejor y dónde falla. PR2 exige no editar código para elegir el modelo y reportar al menos dos regresiones más la línea base. Este diseño no presenta valores de evaluación inventados.
+
+Ejemplo de folds: con datos hasta el domingo 2026-01-04, el test es 2026-01-05 a 2026-02-01 (cuatro semanas); el siguiente origen no solapado sería 2026-02-01, con test 2026-02-02 a 2026-03-01. Para el despliegue, el corte actual se configura; fechas de ejemplo no son fechas de entrenamiento aprobadas.
+
+## 8. Entrada, salida y comando previstos para #23
+
+![Arquitectura técnica propuesta con PostgreSQL, Python, pandas y scikit-learn](diagramas/02-arquitectura-tecnica-pronostico.png)
+
+Propuesta de interfaz para coordinar con Bruce en #16, #21 y #22; aún no existe el módulo ni el comando:
+
+    python -m fase2.pronostico --config config/fase2.yaml
+
+La configuración (no secretos en el repo) contendrá referencia DATABASE_URL, fecha_corte, zona horaria, horizonte 4, ventana/umbral de quiebre, historia mínima, folds temporales, modelos a comparar/seleccionar, parámetros de stock de seguridad y directorios de salida. Entrada: las tablas de Farmacia o la salida limpia acordada con Bruce, preservando llaves fuente y fecha. El corte se parametriza para repetir con la base del tutor sin editar código.
+
+Rutas candidatas de #23, sujetas a acuerdo con Bruce: output/fase2/panel_semanal.parquet, output/fase2/quiebres.csv, output/fase2/pronostico_compras.csv, output/fase2/metricas_pronostico.csv y reports/fase2/pronostico.html. El CSV de compras conserva el contrato de esta sección; el reporte muestra gráficas, alertas, join evidence, métricas por horizonte/cobertura y al menos tres decisiones de precio/promoción sustentadas, sin convertir coincidencias en causalidad. Gahel puede empezar con el fixture mientras el pipeline real llega.
+
+### Secuencia de una corrida prevista
+
+![Secuencia de lectura, preparación, pronóstico y publicación de archivos](diagramas/03-secuencia-pronostico.png)
+
+## 9. Decisiones pendientes con responsables
+
+| Pendiente que puede cambiar el resultado | Responsable de resolver |
+| --- | --- |
+| Interpretar venta.fecha timestamp como hora local Guatemala y validar corte de domingo | Diego y David |
+| Evidencia de carga completa, calendario histórico, combinaciones activas y ceros reales | Bruce (limpieza/pipeline) con Diego (Farmacia) |
+| Historias de stock intraperiodo para distinguir ventas cero de demanda censurada | Diego; reportar disponibilidad limitada mientras no exista |
+| Fecha en que una promoción/evento/reporte fue conocido y qué descuentos se acumulan | Diego; acordar entrada point-in-time con Bruce |
+| Moneda SQL y si hay fuente de costo/precio histórico | Diego |
+| Nivel de servicio z, lead time L, pedidos entrantes a descontar y si inventario al corte es actual suficiente | Gahel (#32) con Diego |
+| Fuente real de proveedor y resolución de diferencias entre producto.laboratorio_id y abastecimiento.laboratorio_id | Gahel (#32) con Diego |
+| Forma exacta de la salida de limpieza de Bruce, nombre del módulo/config y rutas definitivas del pipeline | Bruce con David |
+| Calibrar W, mínimo histórico, umbral y folds con datos limpios sin borrar atípicos sin evidencia | David, revisión con Bruce |
