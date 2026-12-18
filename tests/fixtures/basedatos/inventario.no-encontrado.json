@@ -1,0 +1,37 @@
+{
+  "fixture_only": true,
+  "scenario": "inventory_not_found",
+  "card": "base_datos",
+  "role": "farmaceutico",
+  "service_sub": "svc-medicina",
+  "operation": {
+    "kind": "tool",
+    "name": "consultar",
+    "arguments": {
+      "sql": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('MedicamentoInexistente') AND LOWER(sucursal) = LOWER('Zona 10') ORDER BY producto_id, sucursal_id",
+      "limite": 100
+    }
+  },
+  "sample": {
+    "result": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "principio_activo",
+        "presentacion",
+        "requiere_receta",
+        "sucursal_id",
+        "sucursal",
+        "estado_sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [],
+      "total_filas": 0,
+      "limite_aplicado": 100,
+      "truncado": false,
+      "sql_ejecutado": "SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('MedicamentoInexistente') AND LOWER(sucursal) = LOWER('Zona 10') ORDER BY producto_id, sucursal_id LIMIT 100"
+    }
+  },
+  "note": "total_filas = 0 indica que no existe registro en vw_inventario_vigente para ese filtro; no debe interpretarse como stock 0 confirmado de un producto válido."
+}

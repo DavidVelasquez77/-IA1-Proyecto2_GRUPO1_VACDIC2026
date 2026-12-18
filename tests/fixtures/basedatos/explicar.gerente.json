@@ -1,0 +1,24 @@
+{
+  "fixture_only": true,
+  "scenario": "explain_manager_only",
+  "card": "base_datos",
+  "role": "gerente",
+  "operation": {
+    "kind": "tool",
+    "name": "explicar_consulta",
+    "arguments": {
+      "sql": "SELECT sucursal_id, COUNT(*) AS ventas FROM farmacia.vw_ventas_resumen GROUP BY sucursal_id"
+    }
+  },
+  "sample": {
+    "result": {
+      "sql_analizado": "SELECT sucursal_id, COUNT(*) AS ventas FROM farmacia.vw_ventas_resumen GROUP BY sucursal_id",
+      "plan": [
+        "HashAggregate  (cost=145.50..145.55 rows=4 width=12)",
+        "  Group Key: v.sucursal_id",
+        "  ->  Seq Scan on venta v  (cost=0.00..115.00 rows=6100 width=4)"
+      ]
+    }
+  },
+  "note": "Solo gerente puede invocar explicar_consulta; ejecuta EXPLAIN sin ANALYZE."
+}

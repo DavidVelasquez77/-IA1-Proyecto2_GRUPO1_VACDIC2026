@@ -1,0 +1,71 @@
+{
+  "fixture_only": true,
+  "scenario": "role_based_filtering_before_limit",
+  "card": "marketing",
+  "operation": {
+    "kind": "tool",
+    "name": "productos_relacionados",
+    "arguments": { "producto": "Antigripal", "n": 2 }
+  },
+  "samples_by_role": {
+    "cliente": {
+      "recomendaciones": [
+        {
+          "producto_id": 7,
+          "producto": "Pañuelos desechables",
+          "presentacion": "caja x 100",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.045,
+          "confianza": 0.42,
+          "lift": 2.35
+        },
+        {
+          "producto_id": 8,
+          "producto": "Vitamina C",
+          "presentacion": "tabletas efervescentes x 10",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.028,
+          "confianza": 0.31,
+          "lift": 1.64
+        }
+      ],
+      "filtrados_omitidos": 2,
+      "reglas_version": "reglas-v1.0.0-fixture",
+      "run_id": "fixture-dev-001",
+      "fecha_corte": "2026-10-31",
+      "es_fixture": true,
+      "nota_negocio": "Amoxicilina (con receta) y Aspirina (sin stock en este fixture) fueron excluidos antes de recortar a n=2."
+    },
+    "gerente": {
+      "recomendaciones": [
+        {
+          "producto_id": 7,
+          "producto": "Pañuelos desechables",
+          "presentacion": "caja x 100",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.045,
+          "confianza": 0.42,
+          "lift": 2.35
+        },
+        {
+          "producto_id": 11,
+          "producto": "Amoxicilina",
+          "presentacion": "cápsulas 500 mg x 21",
+          "requiere_receta": true,
+          "disponible": true,
+          "soporte": 0.031,
+          "confianza": 0.34,
+          "lift": 1.88
+        }
+      ],
+      "reglas_version": "reglas-v1.0.0-fixture",
+      "run_id": "fixture-dev-001",
+      "fecha_corte": "2026-10-31",
+      "es_fixture": true,
+      "nota_negocio": "Recomendación comercial basada en historial; no sustituye a la tarjeta de Medicina."
+    }
+  }
+}

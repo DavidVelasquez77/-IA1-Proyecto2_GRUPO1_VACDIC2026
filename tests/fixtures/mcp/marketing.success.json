@@ -5,8 +5,25 @@
   "role": "cliente",
   "operation": { "kind": "tool", "name": "productos_relacionados" },
   "sample": {
-    "arguments": { "producto": "PRODUCTO-DEMO", "n": 1 },
-    "result": [{ "producto": "PRODUCTO-RELACIONADO-DEMO", "soporte": 0.1, "confianza": 0.5, "lift": 1.2 }]
+    "arguments": { "producto": "Antigripal", "n": 1 },
+    "result": {
+      "recomendaciones": [
+        {
+          "producto_id": 7,
+          "producto": "Pañuelos desechables",
+          "presentacion": "caja x 100",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.045,
+          "confianza": 0.42,
+          "lift": 2.35
+        }
+      ],
+      "reglas_version": "reglas-v1.0.0-fixture",
+      "run_id": "fixture-dev-001",
+      "fecha_corte": "2026-10-31",
+      "es_fixture": true
+    }
   },
-  "note": "Producto y métricas sintéticos; no constituyen una recomendación real."
+  "note": "Actualizado en #2 con la estructura acordada para productos_relacionados y sus metadatos de versión/corte."
 }
