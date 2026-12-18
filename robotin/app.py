@@ -325,6 +325,61 @@ def _render_resources(gateway: MCPGateway, session: AuthenticatedSession, snapsh
                 st.error("No fue posible cargar ese prompt.")
 
 
+def _render_pending_actions(gateway: MCPGateway, session: AuthenticatedSession) -> None:
+    actions = gateway.pending_actions.list_for_session(session.identity, session.session_id)
+    if not actions:
+        return
+    st.subheader("Confirmación requerida")
+    st.warning("Robotín no ejecutará estas acciones hasta que confirmes cada una. La confirmación vence en dos minutos.")
+    for action in actions:
+        with st.container(border=True):
+            st.markdown(f"**{action.tool}** en la tarjeta **{action.card}**")
+            st.json(sanitize(action.arguments))
+            with st.form(f"write_confirmation_{action.action_id}"):
+                confirm = st.form_submit_button("Confirmar acción", type="primary")
+                cancel = st.form_submit_button("Cancelar")
+            if confirm:
+                try:
+                    result = asyncio.run(gateway.confirm_write(session, action.action_id))
+                    st.session_state.robotin_action_notice = "El servidor respondió a la acción confirmada."
+                    st.session_state.robotin_action_result = sanitize(result)
+                except ConfirmationError as exc:
+                    st.session_state.robotin_action_notice = str(exc)
+                    st.session_state.robotin_action_result = None
+                except Exception:
+                    st.session_state.robotin_action_notice = "La acción falló o su resultado quedó incierto. Robotín no la reintentó."
+                    st.session_state.robotin_action_result = None
+                st.rerun()
+            if cancel:
+                try:
+                    gateway.cancel_write(session, action.action_id)
+                    st.session_state.robotin_action_notice = "Acción cancelada. No se invocó la herramienta MCP."
+                    st.session_state.robotin_action_result = None
+                except ConfirmationError as exc:
+                    st.session_state.robotin_action_notice = str(exc)
+                    st.session_state.robotin_action_result = None
+                st.rerun()
+
+
+def _render_action_notice() -> None:
+    notice = st.session_state.pop("robotin_action_notice", None)
+    result = st.session_state.pop("robotin_action_result", None)
+    if not notice:
+        return
+    st.info(notice)
+    if result is not None:
+        st.json(result)
+
+
+def _render_traces() -> None:
+    with st.expander("Trazas de herramientas"):
+        events = st.session_state.get("robotin_trace_events", [])
+        if not events:
+            st.caption("Todavía no hay llamadas de herramientas en esta sesión.")
+        for event in events[-50:]:
+            st.json(event)
+
+
 def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: dict[str, CardSnapshot]) -> None:
     st.subheader("Chat")
     transcript = st.session_state.setdefault("robotin_transcript", [])
@@ -399,8 +454,11 @@ def main() -> None:
     if st.session_state.get("robotin_snapshot_error"):
         st.warning(st.session_state.robotin_snapshot_error)
     _render_server_status(snapshot, gateway, session)
+    _render_action_notice()
+    _render_pending_actions(gateway, session)
     _render_resources(gateway, session, snapshot)
     _render_chat(gateway, session, snapshot)
+    _render_traces()
 
 
 if __name__ == "__main__":

@@ -301,6 +301,40 @@ class MCPGateway:
                 raise RuntimeError(f"La tarjeta {card} no respondió a tiempo") from None
             raise RuntimeError(f"No se pudo completar {card}.{tool} ({code})") from None
 
+    async def confirm_write(self, session: AuthenticatedSession, action_id: str) -> Any:
+        pending = self.pending_actions.get(action_id, session.identity, session.session_id)
+        require_allowed(self.settings.roles, session.identity.role, pending.card, "tool", pending.tool)
+        if (pending.card, pending.tool) not in write_actions(self.settings.roles):
+            raise ConfirmationError("La acción ya no está marcada como escritura")
+        action = self.pending_actions.consume(
+            action_id,
+            session.identity,
+            session.session_id,
+            pending.card,
+            pending.tool,
+            pending.arguments,
+        )
+        self.audit.write({
+            "event": "write_confirmation",
+            "subject": session.identity.sub,
+            "role": session.identity.role,
+            "card": action.card,
+            "capability": action.tool,
+            "outcome": "confirmed_once",
+        })
+        return await self._execute_tool(session, action.card, action.tool, action.arguments)
+
+    def cancel_write(self, session: AuthenticatedSession, action_id: str) -> None:
+        action = self.pending_actions.get(action_id, session.identity, session.session_id)
+        self.pending_actions.cancel(action_id, session.identity, session.session_id)
+        self.audit.write({
+            "event": "write_confirmation",
+            "subject": session.identity.sub,
+            "role": session.identity.role,
+            "card": action.card,
+            "capability": action.tool,
+            "outcome": "cancelled",
+        })
 
     async def read_resource(
         self,
