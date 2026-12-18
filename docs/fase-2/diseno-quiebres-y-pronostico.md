@@ -137,6 +137,32 @@ Las métricas se expresan en unidades por producto-sucursal-semana, globales y s
 
 Ejemplo de folds: con datos hasta el domingo 2026-01-04, el test es 2026-01-05 a 2026-02-01 (cuatro semanas); el siguiente origen no solapado sería 2026-02-01, con test 2026-02-02 a 2026-03-01. Para el despliegue, el corte actual se configura; fechas de ejemplo no son fechas de entrenamiento aprobadas.
 
+## 7. Contrato de compras y fixture
+
+El archivo fixtures/pronostico-compras-ejemplo.csv es un fixture ficticio de dos productos-sucursal, cuatro lunes consecutivos y un corte. Sus IDs 900001, 900002 y 9901 son marcadores sintéticos que pueden no existir en la base cargada. Separador coma, UTF-8, fechas YYYY-MM-DD, punto decimal y sin separador de miles.
+
+| Campo CSV | Tipo / regla |
+| --- | --- |
+| producto_id | entero; FK lógica a producto.producto_id. |
+| sucursal_id | entero; FK lógica a sucursal.sucursal_id. |
+| semana_inicio | fecha ISO; lunes de cada semana prevista. Un registro por producto, sucursal, semana y corte. |
+| unidades_pronosticadas | decimal no negativo; predicción sin redondear, NULL si no se pudo predecir. |
+| fecha_corte | fecha ISO; domingo de la última semana completa usada. Igual en las cuatro filas de una misma combinación. |
+| existencias_al_corte | entero no negativo o NULL; una foto, la última fila de inventario con fecha <= fecha_corte. Se repite por semana como referencia; no son cuatro inventarios. |
+| stock_seguridad_unidades | entero no negativo o NULL. Propuesta: ceil(z * sigma_semanal * sqrt(L)), con z según nivel de servicio configurable, sigma_semanal como desviación muestral de errores de pronóstico a un paso calculados en orígenes históricos sin fuga, y L como plazo de reposición en semanas. Ni nivel de servicio ni plazo existen en el SQL; si faltan parámetros o historial suficiente para estimar sigma, la cantidad de compra queda NULL, no se supone buffer 0. Los valores del fixture son entradas sintéticas, no política aprobada. |
+| cantidad_sugerida_total_4_semanas | entero no negativo o NULL: ceil(max(0, suma de las cuatro unidades_pronosticadas + stock_seguridad_unidades - existencias_al_corte)). Es una cantidad total para las cuatro semanas, no una cantidad semanal. El mismo total se repite en sus cuatro filas para conservar una fila por semana. #23 recorta a cero pronósticos negativos antes de este cálculo. |
+
+La fórmula aplicada en **#23** es `ceil(max(0, suma del pronóstico de cuatro semanas + stock_seguridad_unidades - existencias_al_corte))`: se suma el stock de seguridad y se restan las existencias al corte, una sola vez. En #32, Gahel verifica que el total repetido coincida en las cuatro filas de cada (producto_id, sucursal_id, fecha_corte); si difiere, reporta inválida esa combinación. Toma el valor coincidente una sola vez para preparar la orden por proveedor: no suma el campo repetido ni vuelve a calcular el pronóstico, sumar el stock o restar inventario. Si falta cualquier pronóstico de las cuatro semanas, el snapshot, el stock de seguridad o un parámetro necesario, dejar la cantidad total vacía y reportar el caso; no convertir desconocido en cero. El SQL no trae fecha prometida de entrada ni plazo de entrega, así que si se decide descontar pedidos abiertos de abastecimiento hace falta que Diego/Compras acuerde qué pedidos llegan dentro del horizonte y cómo se conocen al corte.
+
+Para probar la agrupación del issue #32 junto con el CSV, usar esta tabla auxiliar ficticia (no representa la fuente real de proveedor):
+
+| producto_id | proveedor_demo |
+| --- | --- |
+| 900001 | Proveedor-Demo-A |
+| 900002 | Proveedor-Demo-B |
+
+Gahel puede asociar cada fila por producto_id, validar primero el total repetido por combinación/corte y luego agrupar una sola cantidad por proveedor. Con los datos actuales, la única fila de orden positiva sería Proveedor-Demo-A con 38 unidades (producto 900001). Si el exportador omite cantidades cero, 900002 no genera fila de orden para Proveedor-Demo-B; debe quedar registrado como caso omitido/cero en el reporte o registro de supresión, para distinguirlo de una combinación ausente o inválida. Esta asignación solo prueba la agrupación del fixture. En #32 debe acordarse la fuente real del proveedor y resolver cómo usar `producto.laboratorio_id` y `abastecimiento.laboratorio_id` cuando difieran.
+
 ## 8. Entrada, salida y comando previstos para #23
 
 ![Arquitectura técnica propuesta con PostgreSQL, Python, pandas y scikit-learn](diagramas/02-arquitectura-tecnica-pronostico.png)
