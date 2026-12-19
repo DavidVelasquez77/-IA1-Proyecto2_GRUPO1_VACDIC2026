@@ -19,26 +19,54 @@
       "consecuente_id ASC"
     ]
   },
+  "respaldo_transaccional_sintetico": {
+    "total_canastas_entrenamiento": 200,
+    "conteos_conjuntos": {
+      "1": 40,
+      "5": 20,
+      "7": 25,
+      "8": 40,
+      "11": 25,
+      "1+5": 6,
+      "5+7": 10,
+      "5+8": 10,
+      "5+11": 7,
+      "7+8": 4,
+      "5+7+8": 4
+    },
+    "nota": "Conteos enteros realizables en N=200 canastas ficticias (P([5])=0.10 constante en todas las reglas con antecedente [5])."
+  },
   "reglas": [
     {
       "antecedentes": [5],
       "antecedentes_nombres": ["Antigripal"],
       "consecuentes": [7],
       "consecuentes_nombres": ["Pañuelos desechables"],
-      "soporte": 0.045,
-      "confianza": 0.42,
-      "lift": 2.35,
+      "soporte": 0.05,
+      "confianza": 0.5,
+      "lift": 4.0,
       "tipo_regla": "simple",
       "perfil_ejemplo": "candidato_permitido"
+    },
+    {
+      "antecedentes": [7],
+      "antecedentes_nombres": ["Pañuelos desechables"],
+      "consecuentes": [5],
+      "consecuentes_nombres": ["Antigripal"],
+      "soporte": 0.05,
+      "confianza": 0.4,
+      "lift": 4.0,
+      "tipo_regla": "simple",
+      "perfil_ejemplo": "regla_inversa_simetrica"
     },
     {
       "antecedentes": [5, 8],
       "antecedentes_nombres": ["Antigripal", "Vitamina C"],
       "consecuentes": [7],
       "consecuentes_nombres": ["Pañuelos desechables"],
-      "soporte": 0.022,
-      "confianza": 0.55,
-      "lift": 2.15,
+      "soporte": 0.02,
+      "confianza": 0.4,
+      "lift": 3.2,
       "tipo_regla": "multi_antecedente",
       "perfil_ejemplo": "combo_no_aplicable_a_consulta_simple"
     },
@@ -47,9 +75,9 @@
       "antecedentes_nombres": ["Antigripal"],
       "consecuentes": [11],
       "consecuentes_nombres": ["Amoxicilina"],
-      "soporte": 0.031,
-      "confianza": 0.34,
-      "lift": 1.88,
+      "soporte": 0.035,
+      "confianza": 0.35,
+      "lift": 2.8,
       "tipo_regla": "simple",
       "perfil_ejemplo": "candidato_con_receta"
     },
@@ -58,9 +86,9 @@
       "antecedentes_nombres": ["Antigripal"],
       "consecuentes": [8],
       "consecuentes_nombres": ["Vitamina C"],
-      "soporte": 0.028,
-      "confianza": 0.31,
-      "lift": 1.64,
+      "soporte": 0.05,
+      "confianza": 0.5,
+      "lift": 2.5,
       "tipo_regla": "simple",
       "perfil_ejemplo": "candidato_permitido"
     },
@@ -69,12 +97,12 @@
       "antecedentes_nombres": ["Antigripal"],
       "consecuentes": [1],
       "consecuentes_nombres": ["Aspirina"],
-      "soporte": 0.024,
-      "confianza": 0.27,
-      "lift": 1.4,
+      "soporte": 0.03,
+      "confianza": 0.3,
+      "lift": 1.5,
       "tipo_regla": "simple",
       "perfil_ejemplo": "candidato_sin_stock"
     }
   ],
-  "note": "Paquete canónico sintético alineado con contracts/marketing.md y contracts/reglas-asociacion.md; cubre candidato permitido (7, 8), con receta (11), sin stock (1) y regla multi_antecedente ([5, 8] -> [7])."
+  "note": "Paquete canónico sintético recalculado desde N=200 canastas: cubre permitido (7, 8), regla inversa (7->5), receta (11), sin stock (1) y multi_antecedente ([5, 8]->[7])."
 }

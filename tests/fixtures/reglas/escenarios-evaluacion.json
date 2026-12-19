@@ -4,6 +4,26 @@
   "fecha_corte": "2026-10-31",
   "zona_horaria": "America/Guatemala",
   "top_k": 5,
+  "respaldo_transaccional_sintetico": {
+    "total_canastas_entrenamiento": 100,
+    "min_support": 0.02,
+    "min_confidence": 0.25,
+    "min_lift": 1.0,
+    "conteos_conjuntos": {
+      "101": 45,
+      "102": 45,
+      "107": 10,
+      "108": 12,
+      "109": 8,
+      "110": 8,
+      "111": 10,
+      "102+111": 9,
+      "107+108": 6,
+      "107+109": 3,
+      "107+108+110": 3
+    },
+    "nota": "En N=100 canastas ficticias, 102->111 tiene conf=9/45=0.20 < min_confidence (0.25), por eso 102 queda sin candidatos."
+  },
   "baseline_entrenamiento": [
     { "producto_id": 101, "ventas_distintas": 45, "unidades_vendidas": 60 },
     { "producto_id": 102, "ventas_distintas": 45, "unidades_vendidas": 50 },
@@ -11,15 +31,16 @@
     { "producto_id": 104, "ventas_distintas": 30, "unidades_vendidas": 40 },
     { "producto_id": 105, "ventas_distintas": 20, "unidades_vendidas": 25 },
     { "producto_id": 106, "ventas_distintas": 15, "unidades_vendidas": 18 },
+    { "producto_id": 108, "ventas_distintas": 12, "unidades_vendidas": 14 },
     { "producto_id": 107, "ventas_distintas": 10, "unidades_vendidas": 12 }
   ],
   "reglas_disponibles": [
-    { "antecedentes": [107, 108], "consecuentes": [110], "soporte": 0.03, "confianza": 0.6, "lift": 3.1, "tipo_regla": "multi_antecedente" },
-    { "antecedentes": [107], "consecuentes": [108], "soporte": 0.05, "confianza": 0.5, "lift": 2.8, "tipo_regla": "simple" },
-    { "antecedentes": [108], "consecuentes": [107], "soporte": 0.05, "confianza": 0.45, "lift": 2.8, "tipo_regla": "simple" },
-    { "antecedentes": [107], "consecuentes": [109], "soporte": 0.04, "confianza": 0.4, "lift": 2.1, "tipo_regla": "simple" },
-    { "antecedentes": [109], "consecuentes": [107], "soporte": 0.04, "confianza": 0.38, "lift": 2.1, "tipo_regla": "simple" },
-    { "antecedentes": [111], "consecuentes": [102], "soporte": 0.03, "confianza": 0.35, "lift": 1.65, "tipo_regla": "simple" }
+    { "antecedentes": [107, 108], "consecuentes": [110], "soporte": 0.03, "confianza": 0.5, "lift": 6.25, "tipo_regla": "multi_antecedente" },
+    { "antecedentes": [107], "consecuentes": [108], "soporte": 0.06, "confianza": 0.6, "lift": 5.0, "tipo_regla": "simple" },
+    { "antecedentes": [108], "consecuentes": [107], "soporte": 0.06, "confianza": 0.5, "lift": 5.0, "tipo_regla": "simple" },
+    { "antecedentes": [109], "consecuentes": [107], "soporte": 0.03, "confianza": 0.375, "lift": 3.75, "tipo_regla": "simple" },
+    { "antecedentes": [107], "consecuentes": [109], "soporte": 0.03, "confianza": 0.3, "lift": 3.75, "tipo_regla": "simple" },
+    { "antecedentes": [111], "consecuentes": [102], "soporte": 0.09, "confianza": 0.9, "lift": 2.0, "tipo_regla": "simple" }
   ],
   "canastas_prueba": [
     {
@@ -138,5 +159,5 @@
     "acierto_baseline_mas_vendidos": 0.2,
     "mejora_relativa_pct": 300.0
   },
-  "note": "Escenario aritmético sintético verificable que cubre recomendacion_valida, consulta_sin_recomendacion, canasta_insuficiente y regla_multi_antecedente_no_aplicable."
+  "note": "Escenario aritmético recalculado exactamente desde N=100 canastas ficticias con simetría exacta en pares inversos (107<->108 y 107<->109)."
 }

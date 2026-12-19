@@ -112,7 +112,7 @@ Para cualquier consulta $q$, la línea base recomienda los primeros `5` producto
 
 ### 3.5 Ejemplo aritmético paso a paso reproducible (`tests/fixtures/reglas/escenarios-evaluacion.json`)
 
-**1. Ranking baseline calculado solo en entrenamiento (`fecha <= 2026-10-31`):**
+**1. Ranking baseline calculado solo en entrenamiento ($N_{\text{train}} = 100$ canastas, `fecha <= 2026-10-31`):**
 
 | Posición | `producto_id` | Ventas (`COUNT(DISTINCT venta_id)`) | Unidades (`SUM(cantidad)`) | Regla de desempate aplicada |
 | ---: | ---: | ---: | ---: | --- |
@@ -122,11 +122,16 @@ Para cualquier consulta $q$, la línea base recomienda los primeros `5` producto
 | 4 | `104` | `30` | `40` | Cuarto por `producto_id ASC` |
 | 5 | `105` | `20` | `25` | Quinto más vendido |
 | 6 | `106` | `15` | `18` | Entra como 5.º lugar del baseline solo cuando $q \in \{101, 102, 103, 104, 105\}$ |
-| 7 | `107` | `10` | `12` | Fuera del top-5 baseline |
+| 7 | `108` | `12` | `14` | Co-ocurre con `107` en entrenamiento |
+| 8 | `107` | `10` | `12` | Fuera del top-5 baseline |
 
-**2. Reglas minadas simples activas (más una multi-antecedente que NO aplica a consulta simple):**
-* Simples (`tipo_regla = "simple"`): `[107] -> [108]` (`lift = 2.80`), `[107] -> [109]` (`lift = 2.10`), `[108] -> [107]` (`lift = 2.80`), `[109] -> [107]` (`lift = 2.10`), `[111] -> [102]` (`lift = 1.65`). Para `102` ninguna regla supera los mínimos.
-* Multi-antecedente (`tipo_regla = "multi_antecedente"`): `[107, 108] -> [110]` (`lift = 3.10`), ignorada al consultar `107` de forma individual.
+**2. Reglas minadas desde conteos reales sobre $N_{\text{train}} = 100$ (`min_support = 0.02`, `min_confidence = 0.25`, `min_lift = 1.0`):**
+* Conteos base: $c(102)=45$, $c(107)=10$, $c(108)=12$, $c(109)=8$, $c(110)=8$, $c(111)=10$; co-ocurrencias: $c(107,108)=6$, $c(107,109)=3$, $c(107,108,110)=3$, $c(102,111)=9$.
+* Simples (`tipo_regla = "simple"`):
+  * `[107] -> [108]` (`soporte = 0.06`, `confianza = 0.60`, `lift = 5.00`) e inversa `[108] -> [107]` (`soporte = 0.06`, `confianza = 0.50`, `lift = 5.00`, simetría exacta: $\frac{0.60 \times 0.50}{0.06} = 5.00$).
+  * `[109] -> [107]` (`soporte = 0.03`, `confianza = 0.375`, `lift = 3.75`) e inversa `[107] -> [109]` (`soporte = 0.03`, `confianza = 0.30`, `lift = 3.75`, simetría exacta: $\frac{0.375 \times 0.30}{0.03} = 3.75$).
+  * `[111] -> [102]` (`soporte = 0.09`, `confianza = 0.90`, `lift = 2.00`). Para `102 -> 111`, $\text{conf} = 9/45 = 0.20 < \text{min\_confidence} (0.25)$, por lo que `102` queda sin candidatos.
+* Multi-antecedente (`tipo_regla = "multi_antecedente"`): `[107, 108] -> [110]` (`soporte = 0.03`, `confianza = 3/6 = 0.50`, `lift = 6.25`), ignorada al consultar `107` de forma individual.
 
 **3. Evaluación sobre 3 canastas de prueba (`fecha > 2026-10-31`):**
 

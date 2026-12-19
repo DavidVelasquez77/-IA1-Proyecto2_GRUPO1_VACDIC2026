@@ -20,17 +20,17 @@
     ]
   },
   "datos": {
-    "ventas_totales_leidas": 150,
-    "registros_invalidos_excluidos": 2,
-    "lineas_invalidas_excluidas": 3,
-    "canastas_vacias_excluidas": 1,
-    "canastas_anonimas": 42,
-    "canastas_train": 115,
-    "canastas_un_item_train": 35,
-    "canastas_prueba_totales": 32,
-    "canastas_evaluables_prueba": 24,
-    "canastas_insuficientes_un_item_prueba": 8,
-    "total_consultas_evaluadas": 60
+    "ventas_totales_leidas": 250,
+    "registros_invalidos_excluidos": 3,
+    "lineas_invalidas_excluidas": 4,
+    "canastas_vacias_excluidas": 2,
+    "canastas_anonimas": 72,
+    "canastas_train": 200,
+    "canastas_un_item_train": 65,
+    "canastas_prueba_totales": 45,
+    "canastas_evaluables_prueba": 36,
+    "canastas_insuficientes_un_item_prueba": 9,
+    "total_consultas_evaluadas": 80
   },
   "evaluacion_top_5": {
     "top_k": 5,
@@ -39,15 +39,15 @@
     "acierto_baseline_mas_vendidos": 0.3,
     "mejora_relativa_pct": 50.0,
     "cobertura_reglas": 0.8,
-    "consultas_con_candidatos_reglas": 48,
-    "consultas_sin_candidatos_reglas": 12
+    "consultas_con_candidatos_reglas": 64,
+    "consultas_sin_candidatos_reglas": 16
   },
   "resumen_reglas": {
-    "total_reglas_exportadas": 5,
-    "reglas_simples": 4,
+    "total_reglas_exportadas": 6,
+    "reglas_simples": 5,
     "reglas_multi_antecedente": 1,
-    "lift_max": 2.35,
-    "lift_mediana": 1.88
+    "lift_max": 4.0,
+    "lift_mediana": 3.0
   },
-  "note": "Métricas ficticias consistentes 100 % con tests/fixtures/reglas/reglas-paquete-ejemplo.json."
+  "note": "Métricas ficticias consistentes 100 % con N=200 y las 6 reglas de tests/fixtures/reglas/reglas-paquete-ejemplo.json."
 }

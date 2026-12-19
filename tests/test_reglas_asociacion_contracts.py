@@ -1,7 +1,9 @@
 import json
+import math
 import re
 import statistics
 import unittest
+from itertools import combinations
 from pathlib import Path
 
 
@@ -247,6 +249,140 @@ class ReglasAsociacionContractsTests(unittest.TestCase):
         self.assertAlmostEqual(res["acierto_baseline_mas_vendidos"], baseline_hits / total_q, places=6)
         expected_mejora = ((rule_hits / total_q) - (baseline_hits / total_q)) / (baseline_hits / total_q) * 100.0
         self.assertAlmostEqual(res["mejora_relativa_pct"], expected_mejora, places=4)
+
+        # Consistencia entre baseline_entrenamiento y respaldo_transaccional_sintetico
+        conteos = data["respaldo_transaccional_sintetico"]["conteos_conjuntos"]
+        for row in data["baseline_entrenamiento"]:
+            key = str(row["producto_id"])
+            if key in conteos:
+                self.assertEqual(row["ventas_distintas"], conteos[key])
+
+    def _assert_rule_dataset_mathematically_consistent(
+        self,
+        rules: list[dict],
+        respaldo: dict,
+        min_support: float,
+        min_confidence: float,
+        min_lift: float,
+        dataset_name: str,
+        abs_tol: float = 1e-4,
+    ) -> None:
+        """Verifica fórmulas desde conteos, realizabilidad, consistencia P(A)/P(B) y simetría inversa."""
+        n_total = respaldo["total_canastas_entrenamiento"]
+        counts = respaldo["conteos_conjuntos"]
+        self.assertGreater(n_total, 0)
+
+        def key_for(items: list[int] | tuple[int, ...]) -> str:
+            return "+".join(str(x) for x in sorted(items))
+
+        # 1. Orden determinista
+        sort_keys = [
+            (-r["lift"], -r["confianza"], -r["soporte"], r["consecuentes"][0], len(r["antecedentes"]), tuple(r["antecedentes"]))
+            for r in rules
+        ]
+        self.assertEqual(sort_keys, sorted(sort_keys), f"{dataset_name}: orden determinista inválido")
+
+        by_antecedent: dict[tuple[int, ...], list[tuple[float, float]]] = {}
+        by_consequent: dict[tuple[int, ...], list[tuple[float, float, float]]] = {}
+        pair_map: dict[tuple[tuple[int, ...], tuple[int, ...]], dict] = {}
+
+        for r in rules:
+            ant = tuple(sorted(r["antecedentes"]))
+            cons = tuple(sorted(r["consecuentes"]))
+            union_items = sorted(set(ant) | set(cons))
+            self.assertTrue(set(ant).isdisjoint(set(cons)), f"{dataset_name}: antecedente y consecuente traslapados")
+
+            k_ant, k_cons, k_union = key_for(ant), key_for(cons), key_for(union_items)
+            self.assertIn(k_ant, counts, f"{dataset_name}: falta conteo de {k_ant}")
+            self.assertIn(k_cons, counts, f"{dataset_name}: falta conteo de {k_cons}")
+            self.assertIn(k_union, counts, f"{dataset_name}: falta conteo de {k_union}")
+
+            c_ant = counts[k_ant]
+            c_cons = counts[k_cons]
+            c_union = counts[k_union]
+
+            # Realizabilidad por inclusión-exclusión en N canastas
+            self.assertGreater(c_union, 0)
+            self.assertLessEqual(c_union, min(c_ant, c_cons))
+            self.assertLessEqual(c_ant + c_cons - c_union, n_total)
+            if len(union_items) >= 3:
+                for pair in combinations(union_items, 2):
+                    pk = key_for(pair)
+                    if pk in counts:
+                        self.assertLessEqual(c_union, counts[pk], f"{dataset_name}: c({k_union}) > c({pk})")
+
+            # Recálculo exacto desde N y conteos enteros
+            expected_sop = c_union / n_total
+            expected_conf = c_union / c_ant
+            expected_lift = (c_union * n_total) / (c_ant * c_cons)
+
+            self.assertTrue(math.isclose(r["soporte"], expected_sop, abs_tol=abs_tol), f"{dataset_name} {ant}->{cons} soporte")
+            self.assertTrue(math.isclose(r["confianza"], expected_conf, abs_tol=abs_tol), f"{dataset_name} {ant}->{cons} confianza")
+            self.assertTrue(math.isclose(r["lift"], expected_lift, abs_tol=abs_tol), f"{dataset_name} {ant}->{cons} lift")
+
+            self.assertGreaterEqual(r["soporte"], min_support)
+            self.assertGreaterEqual(r["confianza"], min_confidence)
+            self.assertGreater(r["lift"], min_lift)
+
+            p_a_inferred = r["soporte"] / r["confianza"]
+            p_b_inferred = r["confianza"] / r["lift"]
+            self.assertTrue(0.0 < p_a_inferred <= 1.0 + abs_tol)
+            self.assertTrue(0.0 < p_b_inferred <= 1.0 + abs_tol)
+            self.assertLessEqual(r["soporte"], min(p_a_inferred, p_b_inferred) + abs_tol)
+
+            by_antecedent.setdefault(ant, []).append((p_a_inferred, c_ant / n_total))
+            by_consequent.setdefault(cons, []).append((p_b_inferred, c_cons / n_total, r["soporte"]))
+            pair_map[(ant, cons)] = r
+
+        # 2. Consistencia de P(A) y P(B) al compartir antecedente o consecuente
+        for ant, entries in by_antecedent.items():
+            ref_pa, expected_pa = entries[0]
+            for pa, exp in entries:
+                self.assertTrue(math.isclose(pa, ref_pa, abs_tol=abs_tol), f"{dataset_name}: P({ant}) inconsistente")
+                self.assertTrue(math.isclose(pa, expected_pa, abs_tol=abs_tol))
+
+        for cons, entries in by_consequent.items():
+            ref_pb, expected_pb, _ = entries[0]
+            for pb, exp, sop in entries:
+                self.assertTrue(math.isclose(pb, ref_pb, abs_tol=abs_tol), f"{dataset_name}: P({cons}) inconsistente")
+                self.assertTrue(math.isclose(pb, expected_pb, abs_tol=abs_tol))
+                self.assertLessEqual(sop, pb + abs_tol)
+
+        # 3. Simetría exacta de soporte y lift en todos los pares inversos
+        inverse_pairs_checked = 0
+        for (ant, cons), r_ab in pair_map.items():
+            if (cons, ant) in pair_map and ant < cons:
+                r_ba = pair_map[(cons, ant)]
+                inverse_pairs_checked += 1
+                self.assertTrue(math.isclose(r_ab["soporte"], r_ba["soporte"], abs_tol=abs_tol))
+                self.assertTrue(math.isclose(r_ab["lift"], r_ba["lift"], abs_tol=abs_tol))
+                expected_sym_lift = (r_ab["confianza"] * r_ba["confianza"]) / r_ab["soporte"]
+                self.assertTrue(math.isclose(r_ab["lift"], expected_sym_lift, abs_tol=abs_tol))
+
+        self.assertGreaterEqual(inverse_pairs_checked, 1, f"{dataset_name}: debe incluir al menos un par inverso verificable")
+
+    def test_paquete_and_escenarios_satisfy_exact_formulas_and_inverse_symmetry(self) -> None:
+        paquete = json.loads(PAQUETE_JSON.read_text(encoding="utf-8"))
+        p_params = paquete["parametros"]
+        self._assert_rule_dataset_mathematically_consistent(
+            rules=paquete["reglas"],
+            respaldo=paquete["respaldo_transaccional_sintetico"],
+            min_support=p_params["min_support"],
+            min_confidence=p_params["min_confidence"],
+            min_lift=p_params["min_lift"],
+            dataset_name="reglas-paquete-ejemplo.json",
+        )
+
+        esc = json.loads(ESCENARIOS_JSON.read_text(encoding="utf-8"))
+        e_respaldo = esc["respaldo_transaccional_sintetico"]
+        self._assert_rule_dataset_mathematically_consistent(
+            rules=esc["reglas_disponibles"],
+            respaldo=e_respaldo,
+            min_support=e_respaldo["min_support"],
+            min_confidence=e_respaldo["min_confidence"],
+            min_lift=e_respaldo["min_lift"],
+            dataset_name="escenarios-evaluacion.json",
+        )
 
 
 if __name__ == "__main__":
