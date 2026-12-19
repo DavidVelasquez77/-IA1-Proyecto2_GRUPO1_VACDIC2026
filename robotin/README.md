@@ -1,6 +1,14 @@
-# Robotín local para issue #12
+# Robotín local para issues #12 y #34
 
 Esta carpeta contiene el primer cliente ejecutable de Robotín y cinco servidores MCP de demostración. Todo resultado de esos servidores es ficticio. Los simuladores no hacen consultas SQL, no llaman servicios externos y no representan recomendaciones médicas.
+
+## Memoria local de conversación (#34)
+
+Robotín conserva como máximo 50 turnos por cuenta durante 30 días. Ambos límites se pueden cambiar con `ROBOTIN_MEMORY_MAX_TURNS` y `ROBOTIN_MEMORY_RETENTION_DAYS`, con mínimo de un turno y un día. `ROBOTIN_MEMORY_DB_PATH` define la ruta base y `ROBOTIN_MEMORY_DATASET_ID` añade un sufijo estable al nombre del archivo SQLite. La interfaz obtiene el propietario desde la sesión autenticada (`sub` del JWT validado) y el servidor comprueba la propiedad de cada conversación al leer y escribir. El identificador de conversación por sí solo no concede acceso. El `sub` se conserva como dueño de la conversación y cada turno registra el rol y el alcance autenticado (`cliente_id` o `sucursal_id`) para impedir restaurar contenido bajo otro alcance.
+
+Se guardan solamente turnos de texto completados sin llamadas a herramientas ni contexto de recursos o prompts MCP. Si el contexto de una tarjeta llega al agente, los turnos posteriores que conservan ese historial en el contexto del agente también se omiten hasta iniciar otra sesión. El historial excluye mensajes internos, resultados y argumentos de herramientas, solicitudes de escritura pendientes y contenido que parezca incluir credenciales, identificadores directos o datos clínicos. Se redactan patrones comunes de correo, teléfono y JWT. La restauración reconstruye pares de mensajes de usuario y asistente de turnos guardados bajo el mismo rol de la sesión vigente. Al cerrar sesión se limpia el estado de la interfaz, mientras el historial queda disponible para el siguiente inicio de sesión hasta vencer la retención. Una falla de SQLite muestra un aviso y deja continuar el chat en memoria de sesión.
+
+El archivo SQLite contiene texto de conversación y debe protegerse como dato local del usuario. En Windows, el ejemplo local usa como ruta base `C:\Users\TU_USUARIO\AppData\Local\Robotin\memory.sqlite3` y `ROBOTIN_MEMORY_DATASET_ID=farmacia-demostracion-pc4`, que produce `memory.farmacia-demostracion-pc4.sqlite3`. En Compose, la ruta base es `/var/lib/robotin/memory.sqlite3` y el volumen nombrado `robotin_memory` conserva el archivo con el sufijo del conjunto. El volumen de memoria está separado del volumen existente de auditoría. No elimine volúmenes para detener el demo.
 
 ## Arquitectura del demo
 
