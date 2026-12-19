@@ -112,32 +112,31 @@ Para cualquier consulta $q$, la línea base recomienda los primeros `5` producto
 
 ### 3.5 Ejemplo aritmético paso a paso reproducible (`tests/fixtures/reglas/escenarios-evaluacion.json`)
 
-**1. Ranking baseline calculado solo en entrenamiento ($N_{\text{train}} = 100$ canastas, `fecha <= 2026-10-31`):**
+**1. Ranking baseline derivado de las $N_{\text{train}} = 40$ canastas explícitas de entrenamiento (`T01`–`T40`, `fecha <= 2026-10-31`):**
 
 | Posición | `producto_id` | Ventas (`COUNT(DISTINCT venta_id)`) | Unidades (`SUM(cantidad)`) | Regla de desempate aplicada |
 | ---: | ---: | ---: | ---: | --- |
-| 1 | `101` | `45` | `60` | Empate en `45` ventas con `102`; gana por `unidades_vendidas DESC` (`60 > 50`) |
-| 2 | `102` | `45` | `50` | Segundo por `unidades_vendidas DESC` |
-| 3 | `103` | `30` | `40` | Empate en `30` ventas y `40` unidades con `104`; gana por `producto_id ASC` (`103 < 104`) |
-| 4 | `104` | `30` | `40` | Cuarto por `producto_id ASC` |
-| 5 | `105` | `20` | `25` | Quinto más vendido |
-| 6 | `106` | `15` | `18` | Entra como 5.º lugar del baseline solo cuando $q \in \{101, 102, 103, 104, 105\}$ |
-| 7 | `108` | `12` | `14` | Co-ocurre con `107` en entrenamiento |
-| 8 | `107` | `10` | `12` | Fuera del top-5 baseline |
+| 1 | `101` | `10` | `13` | Empate en `10` ventas con `102`; gana por `unidades_vendidas DESC` (`13 > 11`) |
+| 2 | `102` | `10` | `11` | Segundo por `unidades_vendidas DESC` |
+| 3 | `103` | `7` | `9` | Empate en `7` ventas y `9` unidades con `104`; gana por `producto_id ASC` (`103 < 104`) |
+| 4 | `104` | `7` | `9` | Cuarto por `producto_id ASC` |
+| 5 | `105` | `6` | `7` | Empate en `6` ventas con `106`; gana por `unidades_vendidas DESC` (`7 > 6`) |
+| 6 | `106` | `6` | `6` | Entra como 5.º lugar del baseline solo cuando $q \in \{101, 102, 103, 104, 105\}$ |
+| 7 | `107` | `5` | `5` | Fuera del top-5 baseline *(empatado en `5` ventas con `108`, `107 < 108`)* |
 
-**2. Reglas minadas desde conteos reales sobre $N_{\text{train}} = 100$ (`min_support = 0.02`, `min_confidence = 0.25`, `min_lift = 1.0`):**
-* Conteos base: $c(102)=45$, $c(107)=10$, $c(108)=12$, $c(109)=8$, $c(110)=8$, $c(111)=10$; co-ocurrencias: $c(107,108)=6$, $c(107,109)=3$, $c(107,108,110)=3$, $c(102,111)=9$.
-* Simples (`tipo_regla = "simple"`):
-  * `[107] -> [108]` (`soporte = 0.06`, `confianza = 0.60`, `lift = 5.00`) e inversa `[108] -> [107]` (`soporte = 0.06`, `confianza = 0.50`, `lift = 5.00`, simetría exacta: $\frac{0.60 \times 0.50}{0.06} = 5.00$).
-  * `[109] -> [107]` (`soporte = 0.03`, `confianza = 0.375`, `lift = 3.75`) e inversa `[107] -> [109]` (`soporte = 0.03`, `confianza = 0.30`, `lift = 3.75`, simetría exacta: $\frac{0.375 \times 0.30}{0.03} = 3.75$).
-  * `[111] -> [102]` (`soporte = 0.09`, `confianza = 0.90`, `lift = 2.00`). Para `102 -> 111`, $\text{conf} = 9/45 = 0.20 < \text{min\_confidence} (0.25)$, por lo que `102` queda sin candidatos.
-* Multi-antecedente (`tipo_regla = "multi_antecedente"`): `[107, 108] -> [110]` (`soporte = 0.03`, `confianza = 3/6 = 0.50`, `lift = 6.25`), ignorada al consultar `107` de forma individual.
+**2. Reglas derivadas exhaustivamente de `canastas_entrenamiento` ($N_{\text{train}} = 40$, `min_support = 0.05`, `min_confidence = 0.60`, `min_lift = 1.0`):**
+* Conteos base derivados de `T01`–`T40`: $c(102)=10$, $c(107)=5$, $c(108)=5$, $c(109)=4$, $c(110)=4$, $c(111)=3$; co-ocurrencias: $c(107,108)=3$, $c(107,109)=3$, $c(107,108,110)=2$, $c(102,111)=2$.
+* **Todas las reglas simples elegibles (`tipo_regla = "simple"`):**
+  * `[109] -> [107]` (`soporte = 0.075`, `confianza = 0.75`, `lift = 6.00`) e inversa `[107] -> [109]` (`soporte = 0.075`, `confianza = 0.60`, `lift = 6.00`, simetría exacta: $\frac{0.75 \times 0.60}{0.075} = 6.00$).
+  * `[107] -> [108]` (`soporte = 0.075`, `confianza = 0.60`, `lift = 4.80`) e inversa `[108] -> [107]` (`soporte = 0.075`, `confianza = 0.60`, `lift = 4.80`, simetría exacta: $\frac{0.60 \times 0.60}{0.075} = 4.80$).
+  * `[111] -> [102]` (`soporte = 0.05`, `confianza = 0.6667`, `lift = 2.6667`). Para `102 -> 111`, $\text{conf} = 2/10 = 0.20 < 0.60$, por lo que `102` queda sin candidatos.
+* **Trío `107+108+110` ($c = 2$):** en reglas simples produce $c(107,110)=2$ ($\text{conf}(107\to 110)=2/5=0.40 < 0.60$; $\text{conf}(110\to 107)=2/4=0.50 < 0.60$) y $c(108,110)=2$ ($\text{conf}<0.60$), por lo que ninguna regla simple con `110` supera el umbral; en cambio sí activa la regla multi-antecedente `[107, 108] -> [110]` (`soporte = 0.05`, `confianza = 2/3 = 0.6667`, `lift = 6.6667`), ignorada al consultar `107` de forma individual.
 
 **3. Evaluación sobre 3 canastas de prueba (`fecha > 2026-10-31`):**
 
 | Canasta | Ítems | Consulta `q` | Esperado `B \ {q}` | Top-5 Reglas `R_5(q)` | Hit Reglas | Top-5 Baseline | Hit Baseline |
 | --- | --- | ---: | --- | --- | ---: | --- | ---: |
-| `V-9001` (`|B|=3`) | `{107, 108, 109}` | `107` | `{108, 109}` | `[108, 109]` *(ignora `[107,108]->[110]`)* | `1` | `[101, 102, 103, 104, 105]` | `0` |
+| `V-9001` (`|B|=3`) | `{107, 108, 109}` | `107` | `{108, 109}` | `[109, 108]` *(por `lift`: `6.0 > 4.8`; ignora `[107,108]->[110]`)* | `1` | `[101, 102, 103, 104, 105]` | `0` |
 | `V-9001` (`|B|=3`) | `{107, 108, 109}` | `108` | `{107, 109}` | `[107]` | `1` | `[101, 102, 103, 104, 105]` | `0` |
 | `V-9001` (`|B|=3`) | `{107, 108, 109}` | `109` | `{107, 108}` | `[107]` | `1` | `[101, 102, 103, 104, 105]` | `0` |
 | `V-9002` (`|B|=2`) | `{102, 111}` | `102` | `{111}` | `[]` *(sin candidatos)* | `0` | `[101, 103, 104, 105, 106]` | `0` |

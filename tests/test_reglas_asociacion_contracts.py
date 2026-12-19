@@ -3,7 +3,9 @@ import math
 import re
 import statistics
 import unittest
-from itertools import combinations
+from collections import Counter
+from copy import deepcopy
+from itertools import combinations, permutations
 from pathlib import Path
 
 
@@ -157,6 +159,10 @@ class ReglasAsociacionContractsTests(unittest.TestCase):
 
     def test_escenarios_evaluacion_arithmetic_and_edge_cases(self) -> None:
         data = json.loads(ESCENARIOS_JSON.read_text(encoding="utf-8"))
+        self._validate_escenarios_from_explicit_baskets(data)
+
+    def _validate_escenarios_from_explicit_baskets(self, data: dict) -> None:
+        """Valida escenarios derivando conteos, baseline y reglas simples desde canastas_entrenamiento."""
         top_k = data["top_k"]
         self.assertEqual(top_k, 5)
 
@@ -171,13 +177,93 @@ class ReglasAsociacionContractsTests(unittest.TestCase):
         self.assertEqual(esc["consulta_sin_recomendacion"]["hit_reglas"], 0)
         self.assertFalse(esc["regla_multi_antecedente_no_aplicable"]["aplicada_a_consulta_simple"])
 
-        # Recalcular ranking baseline: COUNT(DISTINCT venta_id) DESC, unidades DESC, producto_id ASC
-        baseline_sorted = sorted(
-            data["baseline_entrenamiento"],
-            key=lambda row: (-row["ventas_distintas"], -row["unidades_vendidas"], row["producto_id"]),
+        # 1. Derivar conteos y unidades directamente desde las canastas explícitas
+        baskets = data["canastas_entrenamiento"]
+        n_total = len(baskets)
+        respaldo = data["respaldo_transaccional_sintetico"]
+        self.assertEqual(respaldo["total_canastas_entrenamiento"], n_total)
+        venta_ids = [b["venta_id"] for b in baskets]
+        self.assertEqual(len(venta_ids), len(set(venta_ids)), "venta_id repetido en canastas_entrenamiento")
+
+        basket_sets: list[set[int]] = []
+        item_sales: Counter[int] = Counter()
+        item_units: Counter[int] = Counter()
+        for b in baskets:
+            cant = b["cantidades"]
+            self.assertGreater(len(cant), 0)
+            items_in_basket: set[int] = set()
+            for k, qty in cant.items():
+                pid = int(k)
+                self.assertGreater(qty, 0)
+                items_in_basket.add(pid)
+                item_sales[pid] += 1
+                item_units[pid] += qty
+            basket_sets.append(items_in_basket)
+
+        # Verificar conteos declarados contra las canastas explícitas
+        conteos = respaldo["conteos_conjuntos"]
+        for key_str, declared_count in conteos.items():
+            req_items = {int(x) for x in key_str.split("+")}
+            actual_count = sum(1 for s in basket_sets if req_items.issubset(s))
+            self.assertEqual(declared_count, actual_count, f"Conteo {key_str} no coincide con canastas_entrenamiento")
+
+        # Recalcular ranking baseline desde cero: COUNT(DISTINCT venta_id) DESC, unidades DESC, producto_id ASC
+        derived_baseline = [
+            {"producto_id": pid, "ventas_distintas": item_sales[pid], "unidades_vendidas": item_units[pid]}
+            for pid in sorted(item_sales.keys(), key=lambda p: (-item_sales[p], -item_units[p], p))
+        ]
+        declared_baseline = data["baseline_entrenamiento"]
+        self.assertGreater(len(declared_baseline), 0)
+        for idx, row in enumerate(declared_baseline):
+            self.assertEqual(row["producto_id"], derived_baseline[idx]["producto_id"])
+            self.assertEqual(row["ventas_distintas"], derived_baseline[idx]["ventas_distintas"])
+            self.assertEqual(row["unidades_vendidas"], derived_baseline[idx]["unidades_vendidas"])
+        baseline_ids = [r["producto_id"] for r in derived_baseline]
+
+        # 2. Derivar exhaustivamente TODAS las reglas simples elegibles (incluidas inversas)
+        min_sup = respaldo["min_support"]
+        min_conf = respaldo["min_confidence"]
+        min_lift = respaldo["min_lift"]
+        expected_simple_rules: dict[tuple[int, int], tuple[float, float, float]] = {}
+        for a, b in permutations(sorted(item_sales.keys()), 2):
+            c_a = item_sales[a]
+            c_b = item_sales[b]
+            c_ab = sum(1 for s in basket_sets if a in s and b in s)
+            if c_ab == 0:
+                continue
+            sop = c_ab / n_total
+            conf = c_ab / c_a
+            lift = (c_ab * n_total) / (c_a * c_b)
+            if sop >= min_sup and conf >= min_conf and lift > min_lift:
+                expected_simple_rules[(a, b)] = (sop, conf, lift)
+
+        actual_simple_rules = {
+            (r["antecedentes"][0], r["consecuentes"][0]): r
+            for r in data["reglas_disponibles"]
+            if r["tipo_regla"] == "simple"
+        }
+        self.assertEqual(
+            set(actual_simple_rules.keys()),
+            set(expected_simple_rules.keys()),
+            "reglas_disponibles debe contener exactamente todas las reglas simples elegibles derivadas de canastas_entrenamiento",
         )
-        self.assertEqual([r["producto_id"] for r in baseline_sorted], [r["producto_id"] for r in data["baseline_entrenamiento"]])
-        baseline_ids = [r["producto_id"] for r in baseline_sorted]
+        for pair, (sop, conf, lift) in expected_simple_rules.items():
+            r = actual_simple_rules[pair]
+            self.assertTrue(math.isclose(r["soporte"], sop, abs_tol=1e-4))
+            self.assertTrue(math.isclose(r["confianza"], conf, abs_tol=1e-4))
+            self.assertTrue(math.isclose(r["lift"], lift, abs_tol=1e-4))
+
+        # Verificar también las reglas multi_antecedente declaradas contra canastas_entrenamiento
+        for r in data["reglas_disponibles"]:
+            if r["tipo_regla"] == "multi_antecedente":
+                ant_set = set(r["antecedentes"])
+                cons_set = set(r["consecuentes"])
+                c_ant = sum(1 for s in basket_sets if ant_set.issubset(s))
+                c_cons = sum(1 for s in basket_sets if cons_set.issubset(s))
+                c_all = sum(1 for s in basket_sets if (ant_set | cons_set).issubset(s))
+                self.assertTrue(math.isclose(r["soporte"], c_all / n_total, abs_tol=1e-4))
+                self.assertTrue(math.isclose(r["confianza"], c_all / c_ant, abs_tol=1e-4))
+                self.assertTrue(math.isclose(r["lift"], (c_all * n_total) / (c_ant * c_cons), abs_tol=1e-4))
 
         # Recalcular consultas generadas a partir de canastas evaluables (|B| >= 2)
         baskets_by_id = {b["venta_id"]: b for b in data["canastas_prueba"]}
@@ -360,6 +446,48 @@ class ReglasAsociacionContractsTests(unittest.TestCase):
                 self.assertTrue(math.isclose(r_ab["lift"], expected_sym_lift, abs_tol=abs_tol))
 
         self.assertGreaterEqual(inverse_pairs_checked, 1, f"{dataset_name}: debe incluir al menos un par inverso verificable")
+
+        # 4. Ninguna regla simple realizable desde conteos_conjuntos puede omitirse si supera umbrales
+        single_items = sorted(int(k) for k in counts if "+" not in k)
+        for a, b in permutations(single_items, 2):
+            pair_key = key_for([a, b])
+            if pair_key not in counts:
+                continue
+            c_a = counts[str(a)]
+            c_b = counts[str(b)]
+            c_ab = counts[pair_key]
+            sop = c_ab / n_total
+            conf = c_ab / c_a
+            lift = (c_ab * n_total) / (c_a * c_b)
+            if sop >= min_support and conf >= min_confidence and lift > min_lift:
+                self.assertIn(
+                    ((a,), (b,)),
+                    pair_map,
+                    f"{dataset_name}: falta regla simple elegible {a} -> {b} (sop={sop:.4f}, conf={conf:.4f}, lift={lift:.4f})",
+                )
+
+    def test_omitting_eligible_simple_rule_changing_top5_fails(self) -> None:
+        original = json.loads(ESCENARIOS_JSON.read_text(encoding="utf-8"))
+
+        # Caso A: se omite 107 -> 109 (cambia top-5 de [109, 108] a [108]) sin ajustar consultas
+        mutated_without_query_update = deepcopy(original)
+        mutated_without_query_update["reglas_disponibles"] = [
+            r
+            for r in mutated_without_query_update["reglas_disponibles"]
+            if not (r["antecedentes"] == [107] and r["consecuentes"] == [109])
+        ]
+        with self.assertRaises(AssertionError):
+            self._validate_escenarios_from_explicit_baskets(mutated_without_query_update)
+
+        # Caso B: incluso si se recalcularan las recomendaciones al top-5 reducido [108],
+        # la derivación exhaustiva desde canastas_entrenamiento detecta la omisión de 107 -> 109.
+        mutated_with_query_update = deepcopy(mutated_without_query_update)
+        for q in mutated_with_query_update["consultas_evaluadas"]:
+            if q["consulta_producto_id"] == 107:
+                q["recomendaciones_reglas"] = [108]
+                q["hit_reglas"] = 0
+        with self.assertRaises(AssertionError):
+            self._validate_escenarios_from_explicit_baskets(mutated_with_query_update)
 
     def test_paquete_and_escenarios_satisfy_exact_formulas_and_inverse_symmetry(self) -> None:
         paquete = json.loads(PAQUETE_JSON.read_text(encoding="utf-8"))

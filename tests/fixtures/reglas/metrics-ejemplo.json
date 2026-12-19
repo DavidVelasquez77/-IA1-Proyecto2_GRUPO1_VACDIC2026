@@ -43,11 +43,11 @@
     "consultas_sin_candidatos_reglas": 16
   },
   "resumen_reglas": {
-    "total_reglas_exportadas": 6,
-    "reglas_simples": 5,
+    "total_reglas_exportadas": 8,
+    "reglas_simples": 7,
     "reglas_multi_antecedente": 1,
     "lift_max": 4.0,
-    "lift_mediana": 3.0
+    "lift_mediana": 2.8
   },
-  "note": "Métricas ficticias consistentes 100 % con N=200 y las 6 reglas de tests/fixtures/reglas/reglas-paquete-ejemplo.json."
+  "note": "Métricas ficticias consistentes 100 % con N=200 y las 8 reglas de tests/fixtures/reglas/reglas-paquete-ejemplo.json."
 }

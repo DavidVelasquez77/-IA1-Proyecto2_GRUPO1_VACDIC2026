@@ -34,7 +34,7 @@
       "7+8": 4,
       "5+7+8": 4
     },
-    "nota": "Conteos enteros realizables en N=200 canastas ficticias (P([5])=0.10 constante en todas las reglas con antecedente [5])."
+    "nota": "Conteos enteros realizables en N=200 canastas ficticias (P([5])=0.10 constante en todas las reglas con antecedente [5]) e incluyen todas las reglas simples elegibles y sus inversas."
   },
   "reglas": [
     {
@@ -82,6 +82,17 @@
       "perfil_ejemplo": "candidato_con_receta"
     },
     {
+      "antecedentes": [11],
+      "antecedentes_nombres": ["Amoxicilina"],
+      "consecuentes": [5],
+      "consecuentes_nombres": ["Antigripal"],
+      "soporte": 0.035,
+      "confianza": 0.28,
+      "lift": 2.8,
+      "tipo_regla": "simple",
+      "perfil_ejemplo": "regla_inversa_simetrica"
+    },
+    {
       "antecedentes": [5],
       "antecedentes_nombres": ["Antigripal"],
       "consecuentes": [8],
@@ -91,6 +102,17 @@
       "lift": 2.5,
       "tipo_regla": "simple",
       "perfil_ejemplo": "candidato_permitido"
+    },
+    {
+      "antecedentes": [8],
+      "antecedentes_nombres": ["Vitamina C"],
+      "consecuentes": [5],
+      "consecuentes_nombres": ["Antigripal"],
+      "soporte": 0.05,
+      "confianza": 0.25,
+      "lift": 2.5,
+      "tipo_regla": "simple",
+      "perfil_ejemplo": "regla_inversa_simetrica"
     },
     {
       "antecedentes": [5],
@@ -104,5 +126,5 @@
       "perfil_ejemplo": "candidato_sin_stock"
     }
   ],
-  "note": "Paquete canónico sintético recalculado desde N=200 canastas: cubre permitido (7, 8), regla inversa (7->5), receta (11), sin stock (1) y multi_antecedente ([5, 8]->[7])."
+  "note": "Paquete canónico sintético recalculado desde N=200 canastas con todas las reglas simples elegibles (incluidas inversas 7->5, 11->5 y 8->5) más la regla multi_antecedente [5, 8]->[7]."
 }
