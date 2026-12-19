@@ -3,6 +3,7 @@ package sqlguard
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -44,6 +45,8 @@ var forbiddenKeywords = map[string]bool{
 	"INTO":       true,
 }
 
+var validIdent = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+
 type ValidatedQuery struct {
 	OriginalSQL  string
 	WrappedSQL   string
@@ -51,13 +54,13 @@ type ValidatedQuery struct {
 	LimitApplied int
 }
 
+type ValidatedExplain struct {
+	OriginalSQL string
+	ExplainSQL  string
+}
+
 // ValidateReadOnlySelect ensures a single read-only SELECT/WITH statement and valid row limit.
 func ValidateReadOnlySelect(rawSQL string, limit *int, defaultLimit, maxRows int) (ValidatedQuery, error) {
-	sqlText := strings.TrimSpace(rawSQL)
-	if sqlText == "" {
-		return ValidatedQuery{}, errors.New("la consulta sql no puede estar vacía")
-	}
-
 	effectiveLimit := defaultLimit
 	if limit != nil {
 		effectiveLimit = *limit
@@ -66,30 +69,9 @@ func ValidateReadOnlySelect(rawSQL string, limit *int, defaultLimit, maxRows int
 		return ValidatedQuery{}, fmt.Errorf("limite fuera de rango: debe estar entre 1 y %d", maxRows)
 	}
 
-	// Allow at most one trailing semicolon.
-	sqlText = strings.TrimSpace(strings.TrimSuffix(sqlText, ";"))
-	if sqlText == "" {
-		return ValidatedQuery{}, errors.New("la consulta sql no puede estar vacía")
-	}
-
-	tokens, err := scanOutsideQuotes(sqlText)
+	sqlText, err := validateSingleSelect(rawSQL)
 	if err != nil {
 		return ValidatedQuery{}, err
-	}
-	if len(tokens) == 0 {
-		return ValidatedQuery{}, errors.New("la consulta sql no contiene una sentencia válida")
-	}
-
-	first := strings.ToUpper(tokens[0])
-	if first != "SELECT" && first != "WITH" {
-		return ValidatedQuery{}, errors.New("solo se permiten sentencias SELECT de solo lectura")
-	}
-
-	for _, tok := range tokens {
-		upper := strings.ToUpper(tok)
-		if forbiddenKeywords[upper] {
-			return ValidatedQuery{}, fmt.Errorf("palabra clave no permitida en consulta de solo lectura: %s", upper)
-		}
 	}
 
 	// Fetch limit+1 rows so truncation can be detected accurately.
@@ -102,6 +84,71 @@ func ValidateReadOnlySelect(rawSQL string, limit *int, defaultLimit, maxRows int
 		DisplaySQL:   display,
 		LimitApplied: effectiveLimit,
 	}, nil
+}
+
+// ValidateExplainSelect ensures EXPLAIN runs strictly without ANALYZE on a single read-only SELECT/WITH.
+func ValidateExplainSelect(rawSQL string) (ValidatedExplain, error) {
+	sqlText, err := validateSingleSelect(rawSQL)
+	if err != nil {
+		return ValidatedExplain{}, err
+	}
+	return ValidatedExplain{
+		OriginalSQL: sqlText,
+		ExplainSQL:  "EXPLAIN (FORMAT TEXT) " + sqlText,
+	}, nil
+}
+
+// NormalizeViewName normalizes "vw_x" or "farmacia.vw_x" into schema "farmacia" and bare view name.
+func NormalizeViewName(raw string) (string, error) {
+	name := strings.ToLower(strings.TrimSpace(raw))
+	if name == "" {
+		return "", errors.New("el nombre de la vista no puede estar vacío")
+	}
+	if strings.Contains(name, ".") {
+		parts := strings.Split(name, ".")
+		if len(parts) != 2 || parts[0] != "farmacia" {
+			return "", errors.New("solo se permiten vistas dentro del esquema farmacia")
+		}
+		name = parts[1]
+	}
+	if !validIdent.MatchString(name) {
+		return "", errors.New("nombre de vista inválido")
+	}
+	return name, nil
+}
+
+func validateSingleSelect(rawSQL string) (string, error) {
+	sqlText := strings.TrimSpace(rawSQL)
+	if sqlText == "" {
+		return "", errors.New("la consulta sql no puede estar vacía")
+	}
+
+	// Allow at most one trailing semicolon.
+	sqlText = strings.TrimSpace(strings.TrimSuffix(sqlText, ";"))
+	if sqlText == "" {
+		return "", errors.New("la consulta sql no puede estar vacía")
+	}
+
+	tokens, err := scanOutsideQuotes(sqlText)
+	if err != nil {
+		return "", err
+	}
+	if len(tokens) == 0 {
+		return "", errors.New("la consulta sql no contiene una sentencia válida")
+	}
+
+	first := strings.ToUpper(tokens[0])
+	if first != "SELECT" && first != "WITH" {
+		return "", errors.New("solo se permiten sentencias SELECT de solo lectura")
+	}
+
+	for _, tok := range tokens {
+		upper := strings.ToUpper(tok)
+		if forbiddenKeywords[upper] {
+			return "", fmt.Errorf("palabra clave no permitida en consulta de solo lectura: %s", upper)
+		}
+	}
+	return sqlText, nil
 }
 
 // scanOutsideQuotes extracts identifier/keyword tokens outside single-quoted literals
@@ -122,7 +169,6 @@ func scanOutsideQuotes(s string) ([]string, error) {
 		ch := s[i]
 		if inQuote {
 			if ch == '\'' {
-				// Escaped single quote ('') inside a SQL string literal.
 				if i+1 < len(s) && s[i+1] == '\'' {
 					i++
 					continue
