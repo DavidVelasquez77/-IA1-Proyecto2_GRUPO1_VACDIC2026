@@ -1,0 +1,22 @@
+name: Medicina MCP
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-medicina:
+    name: Probar Prolog (plunit), janus_swi y Medicina MCP (Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Construir imagen Docker de Medicina (incluye SWI-Prolog 9+ y janus_swi)
+        run: docker build -f servers/medicina/Dockerfile -t robotin-medicina:ci .
+      - name: Ejecutar pruebas plunit de SWI-Prolog
+        run: docker run --rm robotin-medicina:ci swipl -g "run_tests, halt(0)" -t "halt(1)" servers/medicina/prolog/tests/medicina_tests.plt
+      - name: Ejecutar pytest dentro del contenedor (unitarias + cliente MCP Streamable HTTP)
+        run: docker run --rm -e PYTHONPATH=/app robotin-medicina:ci pytest -v servers/medicina/tests
