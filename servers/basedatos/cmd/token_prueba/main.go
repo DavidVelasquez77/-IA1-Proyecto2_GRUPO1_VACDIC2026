@@ -40,9 +40,13 @@ func main() {
 	}
 	if *sucursalID > 0 {
 		claims["sucursal_id"] = *sucursalID
+	} else if *rol == "farmaceutico" && !strings.HasPrefix(*sub, "svc-") {
+		claims["sucursal_id"] = 1
 	}
 	if *clienteID > 0 {
 		claims["cliente_id"] = *clienteID
+	} else if *rol == "cliente" {
+		claims["cliente_id"] = 15
 	}
 
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

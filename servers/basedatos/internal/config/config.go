@@ -9,24 +9,34 @@ import (
 )
 
 type Config struct {
-	ListenAddr       string
-	FarmaceuticoDSN  string
-	JWTSecret        string
-	JWTIssuer        string
-	AllowedOrigins   []string
-	RequireOrigin    bool
-	QueryTimeoutMS   int
-	MaxRows          int
-	DefaultLimit     int
+	ListenAddr      string
+	ClienteDSN      string
+	FarmaceuticoDSN string
+	GerenteDSN      string
+	JWTSecret       string
+	JWTIssuer       string
+	AllowedOrigins  []string
+	RequireOrigin   bool
+	QueryTimeoutMS  int
+	MaxRows         int
+	DefaultLimit    int
 }
 
 func Load() (Config, error) {
 	port := envOrDefault("PORT", "8004")
 	listenAddr := envOrDefault("LISTEN_ADDR", ":"+port)
 
-	dsn := strings.TrimSpace(os.Getenv("FARMACIA_FARMACEUTICO_DATABASE_URL"))
-	if dsn == "" {
+	clienteDSN := strings.TrimSpace(os.Getenv("FARMACIA_CLIENTE_DATABASE_URL"))
+	if clienteDSN == "" {
+		return Config{}, errors.New("falta variable de entorno requerida: FARMACIA_CLIENTE_DATABASE_URL")
+	}
+	farmaceuticoDSN := strings.TrimSpace(os.Getenv("FARMACIA_FARMACEUTICO_DATABASE_URL"))
+	if farmaceuticoDSN == "" {
 		return Config{}, errors.New("falta variable de entorno requerida: FARMACIA_FARMACEUTICO_DATABASE_URL")
+	}
+	gerenteDSN := strings.TrimSpace(os.Getenv("FARMACIA_GERENTE_DATABASE_URL"))
+	if gerenteDSN == "" {
+		return Config{}, errors.New("falta variable de entorno requerida: FARMACIA_GERENTE_DATABASE_URL")
 	}
 
 	jwtSecret := strings.TrimSpace(os.Getenv("ROBOTIN_JWT_SECRET"))
@@ -56,7 +66,9 @@ func Load() (Config, error) {
 
 	return Config{
 		ListenAddr:      listenAddr,
-		FarmaceuticoDSN: dsn,
+		ClienteDSN:      clienteDSN,
+		FarmaceuticoDSN: farmaceuticoDSN,
+		GerenteDSN:      gerenteDSN,
 		JWTSecret:       jwtSecret,
 		JWTIssuer:       jwtIssuer,
 		AllowedOrigins:  allowedOrigins,

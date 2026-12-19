@@ -1,0 +1,258 @@
+{
+  "endpoint": "http://127.0.0.1:8004/mcp",
+  "http_mal_origin": 403,
+  "http_sin_token": 401,
+  "paquete": "base_datos_p2 (farmacia/) + db/roles.sql",
+  "roles": {
+    "cliente": {
+      "llamada_invalida": {
+        "is_error": true,
+        "message": "permiso denegado por PostgreSQL para la relación solicitada bajo el rol cliente"
+      },
+      "llamada_valida": {
+        "columnas": [
+          "producto_id",
+          "nombre",
+          "presentacion",
+          "precio_venta",
+          "disponible"
+        ],
+        "filas": [
+          [
+            1,
+            "Aspirina",
+            "tabletas 500 mg x 20",
+            28,
+            true
+          ],
+          [
+            2,
+            "Ácido acetilsalicílico",
+            "tabletas 500 mg x 20",
+            12,
+            true
+          ]
+        ],
+        "limite_aplicado": 100,
+        "sql_ejecutado": "SELECT * FROM (SELECT producto_id, nombre, presentacion, precio_venta, disponible FROM farmacia.vw_catalogo_publico ORDER BY producto_id LIMIT 2) AS _robotin_q LIMIT 100",
+        "total_filas": 2,
+        "truncado": false
+      },
+      "prompt_obtenido": {
+        "description": "Plantilla guiada para consultar vistas autorizadas con SQL de solo lectura.",
+        "name": "pregunta_a_sql"
+      },
+      "prompts": [
+        "pregunta_a_sql"
+      ],
+      "recurso_leido": {
+        "contenido": {
+          "rol": "cliente",
+          "vistas": [
+            {
+              "descripcion": "Catálogo público con disponibilidad booleana (sin costo ni existencias exactas).",
+              "nombre": "farmacia.vw_catalogo_publico"
+            },
+            {
+              "descripcion": "Sucursales registradas con región y estado actual.",
+              "nombre": "farmacia.vw_sucursales_publicas"
+            }
+          ]
+        },
+        "uri": "bd://vistas"
+      },
+      "resource_templates": [
+        "bd://vistas/{nombre}"
+      ],
+      "resources": [
+        "bd://vistas"
+      ],
+      "rol": "cliente",
+      "tools": [
+        "consultar",
+        "describir_vista",
+        "listar_vistas"
+      ]
+    },
+    "farmaceutico": {
+      "llamada_invalida": {
+        "is_error": true,
+        "message": "permiso denegado por PostgreSQL para la relación solicitada bajo el rol farmaceutico"
+      },
+      "llamada_valida": {
+        "columnas": [
+          "producto_id",
+          "producto",
+          "sucursal",
+          "fecha_vigencia",
+          "existencias"
+        ],
+        "filas": [
+          [
+            3,
+            "Acetaminofén",
+            "Zona 10",
+            "2026-11-30",
+            78
+          ]
+        ],
+        "limite_aplicado": 100,
+        "sql_ejecutado": "SELECT * FROM (SELECT producto_id, producto, sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('Acetaminofén') AND LOWER(sucursal) = LOWER('Zona 10')) AS _robotin_q LIMIT 100",
+        "total_filas": 1,
+        "truncado": false
+      },
+      "prompt_obtenido": {
+        "description": "Plantilla guiada para consultar vistas autorizadas con SQL de solo lectura.",
+        "name": "pregunta_a_sql"
+      },
+      "prompts": [
+        "pregunta_a_sql"
+      ],
+      "recurso_leido": {
+        "contenido": {
+          "rol": "farmaceutico",
+          "vistas": [
+            {
+              "descripcion": "Catálogo farmacéutico completo sin costo, ventas ni datos de clientes.",
+              "nombre": "farmacia.vw_catalogo_farmaceutico"
+            },
+            {
+              "descripcion": "Catálogo público con disponibilidad booleana (sin costo ni existencias exactas).",
+              "nombre": "farmacia.vw_catalogo_publico"
+            },
+            {
+              "descripcion": "Último registro vigente de existencias por (producto_id, sucursal_id), sin sumar histórico.",
+              "nombre": "farmacia.vw_inventario_vigente"
+            },
+            {
+              "descripcion": "Relación de enfermedades y medicamentos indicados según el esquema base de Farmacia.",
+              "nombre": "farmacia.vw_medicamentos_indicaciones"
+            },
+            {
+              "descripcion": "Sucursales registradas con región y estado actual.",
+              "nombre": "farmacia.vw_sucursales_publicas"
+            }
+          ]
+        },
+        "uri": "bd://vistas"
+      },
+      "resource_templates": [
+        "bd://vistas/{nombre}"
+      ],
+      "resources": [
+        "bd://vistas"
+      ],
+      "rol": "farmaceutico",
+      "tools": [
+        "consultar",
+        "describir_vista",
+        "listar_vistas"
+      ]
+    },
+    "gerente": {
+      "llamada_invalida": {
+        "is_error": true,
+        "message": "consulta inválida para EXPLAIN: solo se permiten sentencias SELECT de solo lectura"
+      },
+      "llamada_valida": {
+        "plan": [
+          "HashAggregate  (cost=176.35..176.39 rows=4 width=12)",
+          "  Group Key: v.sucursal_id",
+          "  -\u003e  Hash Join  (cost=23.73..145.85 rows=6100 width=4)",
+          "        Hash Cond: (v.sucursal_id = s.sucursal_id)",
+          "        -\u003e  Seq Scan on venta v  (cost=0.00..106.00 rows=6100 width=4)",
+          "        -\u003e  Hash  (cost=16.10..16.10 rows=610 width=4)",
+          "              -\u003e  Seq Scan on sucursal s  (cost=0.00..16.10 rows=610 width=4)"
+        ],
+        "sql_analizado": "SELECT sucursal_id, COUNT(*) FROM farmacia.vw_ventas_resumen GROUP BY sucursal_id"
+      },
+      "prompt_obtenido": {
+        "description": "Plantilla guiada para consultar vistas autorizadas con SQL de solo lectura.",
+        "name": "pregunta_a_sql"
+      },
+      "prompts": [
+        "pregunta_a_sql"
+      ],
+      "recurso_leido": {
+        "contenido": {
+          "rol": "gerente",
+          "vistas": [
+            {
+              "descripcion": "Pedidos y entregas de abastecimiento por laboratorio y sucursal (solo gerente).",
+              "nombre": "farmacia.vw_abastecimiento"
+            },
+            {
+              "descripcion": "Catálogo farmacéutico completo sin costo, ventas ni datos de clientes.",
+              "nombre": "farmacia.vw_catalogo_farmaceutico"
+            },
+            {
+              "descripcion": "Catálogo público con disponibilidad booleana (sin costo ni existencias exactas).",
+              "nombre": "farmacia.vw_catalogo_publico"
+            },
+            {
+              "descripcion": "Atributos analíticos de clientes sin nombre ni correo (solo gerente).",
+              "nombre": "farmacia.vw_clientes_analisis"
+            },
+            {
+              "descripcion": "Líneas de detalle de venta con subtotal neto por línea (solo gerente).",
+              "nombre": "farmacia.vw_detalle_ventas"
+            },
+            {
+              "descripcion": "Eventos operativos de sucursales (solo gerente).",
+              "nombre": "farmacia.vw_eventos_sucursal"
+            },
+            {
+              "descripcion": "Serie temporal completa de fotos de inventario (solo gerente).",
+              "nombre": "farmacia.vw_inventario_historico"
+            },
+            {
+              "descripcion": "Último registro vigente de existencias por (producto_id, sucursal_id), sin sumar histórico.",
+              "nombre": "farmacia.vw_inventario_vigente"
+            },
+            {
+              "descripcion": "Agregados RFM por cliente identificado sin PII ni duplicación de venta.total (solo gerente/Marketing).",
+              "nombre": "farmacia.vw_marketing_clientes_rfm"
+            },
+            {
+              "descripcion": "Relación de enfermedades y medicamentos indicados según el esquema base de Farmacia.",
+              "nombre": "farmacia.vw_medicamentos_indicaciones"
+            },
+            {
+              "descripcion": "Promociones configuradas por producto, categoría y sucursal (solo gerente).",
+              "nombre": "farmacia.vw_promociones"
+            },
+            {
+              "descripcion": "Casos semanales de infecciones respiratorias agudas por región (solo gerente).",
+              "nombre": "farmacia.vw_reporte_epidemiologico"
+            },
+            {
+              "descripcion": "Sucursales registradas con región y estado actual.",
+              "nombre": "farmacia.vw_sucursales_publicas"
+            },
+            {
+              "descripcion": "Encabezados de venta con sucursal y región, sin PII directa de clientes (solo gerente).",
+              "nombre": "farmacia.vw_ventas_resumen"
+            }
+          ]
+        },
+        "uri": "bd://vistas"
+      },
+      "resource_templates": [
+        "bd://vistas/{nombre}"
+      ],
+      "resources": [
+        "bd://vistas"
+      ],
+      "rol": "gerente",
+      "tools": [
+        "consultar",
+        "describir_vista",
+        "explicar_consulta",
+        "listar_vistas"
+      ]
+    }
+  },
+  "servidor": "base-datos-mcp (Streamable HTTP)",
+  "tokens_omitidos": true,
+  "verificado_en": "2026-12-19T20:53:34Z"
+}
