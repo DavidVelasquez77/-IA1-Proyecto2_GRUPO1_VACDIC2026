@@ -11,8 +11,8 @@ import (
 
 	"github.com/DavidVelasquez77/robotin-basedatos/internal/auth"
 	"github.com/DavidVelasquez77/robotin-basedatos/internal/config"
+	"github.com/DavidVelasquez77/robotin-basedatos/internal/dbpool"
 	"github.com/DavidVelasquez77/robotin-basedatos/internal/mcpserver"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -24,37 +24,22 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	poolCfg, err := pgxpool.ParseConfig(cfg.FarmaceuticoDSN)
+	pools, err := dbpool.Open(ctx, cfg.ClienteDSN, cfg.FarmaceuticoDSN, cfg.GerenteDSN)
 	if err != nil {
-		log.Fatal("error de configuración: DSN de farmaceutico inválido")
+		log.Fatalf("error de conexión a PostgreSQL: %v", err)
 	}
-	poolCfg.MaxConns = 10
-	poolCfg.MinConns = 1
+	defer pools.Close()
 
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	if err != nil {
-		log.Fatal("no se pudo inicializar el pool de PostgreSQL para farmaceutico")
-	}
-	defer pool.Close()
-
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		log.Fatal("no se pudo conectar con PostgreSQL de Farmacia (verifique que el servicio esté activo)")
-	}
-
-	// En #7 este endpoint mínimo solo habilita el pool y rol farmaceutico (para Gahel #9).
-	// En #8 se ampliará a los tres pools (cliente, farmaceutico, gerente).
 	validator := auth.NewValidator(
 		cfg.JWTSecret,
 		cfg.JWTIssuer,
 		cfg.AllowedOrigins,
 		cfg.RequireOrigin,
-		[]string{"farmaceutico"},
+		[]string{"cliente", "farmaceutico", "gerente"},
 	)
 
 	srv := mcpserver.New(
-		pool,
+		pools,
 		time.Duration(cfg.QueryTimeoutMS)*time.Millisecond,
 		cfg.DefaultLimit,
 		cfg.MaxRows,
@@ -68,7 +53,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("Base de datos MCP (issue #7 mínimo) escuchando en %s/mcp", cfg.ListenAddr)
+		log.Printf("Base de datos MCP (3 pools: cliente, farmaceutico, gerente) escuchando en %s/mcp", cfg.ListenAddr)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("error del servidor HTTP: %v", err)
 		}
