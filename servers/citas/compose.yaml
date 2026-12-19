@@ -9,6 +9,7 @@ services:
       POSTGRES_USER: ${CITAS_DB_ADMIN_USER:-postgres}
       POSTGRES_PASSWORD: ${CITAS_DB_ADMIN_PASSWORD:?Defina CITAS_DB_ADMIN_PASSWORD}
       CITAS_APP_PASSWORD: ${CITAS_APP_PASSWORD:?Defina CITAS_APP_PASSWORD}
+      CITAS_RECONCILIADOR_PASSWORD: ${CITAS_RECONCILIADOR_PASSWORD:?Defina CITAS_RECONCILIADOR_PASSWORD}
     ports:
       - "${CITAS_DB_BIND:-127.0.0.1}:5434:5432"
     volumes:
@@ -31,6 +32,7 @@ services:
         condition: service_healthy
     environment:
       CITAS_DATABASE_URL: postgresql://robotin_citas:${CITAS_APP_PASSWORD}@citas-db:5432/citas
+      CITAS_RECONCILIACION_DATABASE_URL: postgresql://robotin_citas_reconciliador:${CITAS_RECONCILIADOR_PASSWORD}@citas-db:5432/citas
       ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Defina ROBOTIN_JWT_SECRET}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Defina ALLOWED_ORIGINS}
       CITAS_CALENDAR_MODE: ${CITAS_CALENDAR_MODE:-simulado}
