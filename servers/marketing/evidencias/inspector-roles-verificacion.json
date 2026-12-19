@@ -1,0 +1,354 @@
+{
+  "servidor": "marketing-mcp (Streamable HTTP)",
+  "endpoint": "http://127.0.0.1:8003/mcp",
+  "verificado_en": "2026-12-19T22:09:31.254Z",
+  "tokens_omitidos": true,
+  "http_sin_token": 401,
+  "http_token_alterado": 401,
+  "http_mal_origin": 403,
+  "roles": {
+    "cliente": {
+      "tools": [
+        "productos_relacionados"
+      ],
+      "productos_relacionados": {
+        "producto_consultado": "Antigripal",
+        "producto_resuelto_id": 5,
+        "recomendaciones": [
+          {
+            "producto_id": 7,
+            "producto": "Pañuelos desechables",
+            "presentacion": "caja x 100",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.05,
+            "confianza": 0.5,
+            "lift": 4
+          },
+          {
+            "producto_id": 8,
+            "producto": "Vitamina C",
+            "presentacion": "tabletas efervescentes x 10",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.05,
+            "confianza": 0.5,
+            "lift": 2.5
+          },
+          {
+            "producto_id": 1,
+            "producto": "Aspirina",
+            "presentacion": "tabletas 500 mg x 20",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.03,
+            "confianza": 0.3,
+            "lift": 1.5
+          }
+        ],
+        "filtrados_omitidos": 1,
+        "reglas_version": "reglas-v1.0.0-fixture",
+        "run_id": "fixture-dev-001",
+        "fecha_corte": "2026-10-31",
+        "es_fixture": true,
+        "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+      },
+      "llamada_denegada": {
+        "is_error": true,
+        "message": "MCP error -32602: Tool evaluar_k not found"
+      }
+    },
+    "farmaceutico": {
+      "tools": [
+        "productos_relacionados"
+      ],
+      "llamada_denegada": {
+        "is_error": true,
+        "message": "MCP error -32602: Tool riesgo_abandono not found"
+      }
+    },
+    "gerente": {
+      "tools": [
+        "clientes_en_riesgo",
+        "describir_segmento",
+        "evaluar_k",
+        "productos_relacionados",
+        "proponer_campana",
+        "riesgo_abandono",
+        "segmentar_clientes",
+        "segmento_de_cliente"
+      ],
+      "resources": [
+        "marketing://variables",
+        "marketing://segmentacion/actual",
+        "marketing://modelos/abandono",
+        "marketing://reglas-asociacion"
+      ],
+      "resource_templates": [
+        "marketing://segmentos/{id}"
+      ],
+      "prompts": [
+        "explicar_segmentacion",
+        "plan_de_campanas",
+        "plan_de_retencion"
+      ],
+      "riesgo_abandono_cliente_15": {
+        "cliente_id": 15,
+        "probabilidad_abandono": 0,
+        "umbral": 0.45,
+        "en_riesgo": false,
+        "factores_principales": [
+          {
+            "variable": "tendencia_monto_90d",
+            "valor": 39.0769,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Su gasto reciente aumentó respecto al tramo previo de 45 días (tendencia 39.08)."
+          },
+          {
+            "variable": "recencia_dias",
+            "valor": 1,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Lleva 1 días sin comprar (referencia promedio: 44.9 días)."
+          },
+          {
+            "variable": "monto_90d",
+            "valor": 532,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Gasto neto de Q532.00 en los últimos 90 días (referencia: Q242.99)."
+          }
+        ],
+        "version_modelo": "abandono-v1.0.0-fixture",
+        "run_id": "fixture-dev-001",
+        "fecha_corte": "2026-09-30",
+        "es_fixture": true
+      },
+      "top_5_en_riesgo": {
+        "version_modelo": "abandono-v1.0.0-fixture",
+        "run_id": "fixture-dev-001",
+        "fecha_corte": "2026-09-30",
+        "es_fixture": true,
+        "umbral": 0.45,
+        "segmento_id_filtro": null,
+        "total_devueltos": 5,
+        "clientes": [
+          {
+            "cliente_id": 8,
+            "probabilidad_abandono": 1,
+            "umbral": 0.45,
+            "en_riesgo": true,
+            "factores_principales": [
+              {
+                "variable": "recencia_dias",
+                "valor": 249,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Lleva 249 días sin comprar (referencia promedio: 44.9 días)."
+              },
+              {
+                "variable": "ticket_promedio_90d",
+                "valor": 0,
+                "efecto": "reduce_riesgo",
+                "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 81.36)."
+              },
+              {
+                "variable": "monto_90d",
+                "valor": 0,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Gasto neto de Q0.00 en los últimos 90 días (referencia: Q242.99)."
+              }
+            ],
+            "version_modelo": "abandono-v1.0.0-fixture",
+            "run_id": "fixture-dev-001",
+            "fecha_corte": "2026-09-30",
+            "es_fixture": true,
+            "segmento_id": 8,
+            "nombre_segmento": "En riesgo de inactividad"
+          },
+          {
+            "cliente_id": 14,
+            "probabilidad_abandono": 1,
+            "umbral": 0.45,
+            "en_riesgo": true,
+            "factores_principales": [
+              {
+                "variable": "recencia_dias",
+                "valor": 319,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Lleva 319 días sin comprar (referencia promedio: 44.9 días)."
+              },
+              {
+                "variable": "ticket_promedio_90d",
+                "valor": 0,
+                "efecto": "reduce_riesgo",
+                "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 81.36)."
+              },
+              {
+                "variable": "monto_90d",
+                "valor": 0,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Gasto neto de Q0.00 en los últimos 90 días (referencia: Q242.99)."
+              }
+            ],
+            "version_modelo": "abandono-v1.0.0-fixture",
+            "run_id": "fixture-dev-001",
+            "fecha_corte": "2026-09-30",
+            "es_fixture": true,
+            "segmento_id": 8,
+            "nombre_segmento": "En riesgo de inactividad"
+          },
+          {
+            "cliente_id": 16,
+            "probabilidad_abandono": 1,
+            "umbral": 0.45,
+            "en_riesgo": true,
+            "factores_principales": [
+              {
+                "variable": "recencia_dias",
+                "valor": 319,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Lleva 319 días sin comprar (referencia promedio: 44.9 días)."
+              },
+              {
+                "variable": "ticket_promedio_90d",
+                "valor": 0,
+                "efecto": "reduce_riesgo",
+                "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 81.36)."
+              },
+              {
+                "variable": "monto_90d",
+                "valor": 0,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Gasto neto de Q0.00 en los últimos 90 días (referencia: Q242.99)."
+              }
+            ],
+            "version_modelo": "abandono-v1.0.0-fixture",
+            "run_id": "fixture-dev-001",
+            "fecha_corte": "2026-09-30",
+            "es_fixture": true,
+            "segmento_id": 8,
+            "nombre_segmento": "En riesgo de inactividad"
+          },
+          {
+            "cliente_id": 40,
+            "probabilidad_abandono": 1,
+            "umbral": 0.45,
+            "en_riesgo": true,
+            "factores_principales": [
+              {
+                "variable": "recencia_dias",
+                "valor": 284,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Lleva 284 días sin comprar (referencia promedio: 44.9 días)."
+              },
+              {
+                "variable": "ticket_promedio_90d",
+                "valor": 0,
+                "efecto": "reduce_riesgo",
+                "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 81.36)."
+              },
+              {
+                "variable": "monto_90d",
+                "valor": 0,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Gasto neto de Q0.00 en los últimos 90 días (referencia: Q242.99)."
+              }
+            ],
+            "version_modelo": "abandono-v1.0.0-fixture",
+            "run_id": "fixture-dev-001",
+            "fecha_corte": "2026-09-30",
+            "es_fixture": true,
+            "segmento_id": 8,
+            "nombre_segmento": "En riesgo de inactividad"
+          },
+          {
+            "cliente_id": 57,
+            "probabilidad_abandono": 1,
+            "umbral": 0.45,
+            "en_riesgo": true,
+            "factores_principales": [
+              {
+                "variable": "recencia_dias",
+                "valor": 310,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Lleva 310 días sin comprar (referencia promedio: 44.9 días)."
+              },
+              {
+                "variable": "ticket_promedio_90d",
+                "valor": 0,
+                "efecto": "reduce_riesgo",
+                "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 81.36)."
+              },
+              {
+                "variable": "monto_90d",
+                "valor": 0,
+                "efecto": "aumenta_riesgo",
+                "explicacion": "Gasto neto de Q0.00 en los últimos 90 días (referencia: Q242.99)."
+              }
+            ],
+            "version_modelo": "abandono-v1.0.0-fixture",
+            "run_id": "fixture-dev-001",
+            "fecha_corte": "2026-09-30",
+            "es_fixture": true,
+            "segmento_id": 7,
+            "nombre_segmento": "En riesgo de inactividad"
+          }
+        ]
+      },
+      "productos_relacionados": {
+        "producto_consultado": "Antigripal",
+        "producto_resuelto_id": 5,
+        "recomendaciones": [
+          {
+            "producto_id": 7,
+            "producto": "Pañuelos desechables",
+            "presentacion": "caja x 100",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.05,
+            "confianza": 0.5,
+            "lift": 4
+          },
+          {
+            "producto_id": 11,
+            "producto": "Amoxicilina",
+            "presentacion": "cápsulas 500 mg x 21",
+            "requiere_receta": true,
+            "disponible": true,
+            "soporte": 0.035,
+            "confianza": 0.35,
+            "lift": 2.8
+          },
+          {
+            "producto_id": 8,
+            "producto": "Vitamina C",
+            "presentacion": "tabletas efervescentes x 10",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.05,
+            "confianza": 0.5,
+            "lift": 2.5
+          },
+          {
+            "producto_id": 1,
+            "producto": "Aspirina",
+            "presentacion": "tabletas 500 mg x 20",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.03,
+            "confianza": 0.3,
+            "lift": 1.5
+          }
+        ],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0-fixture",
+        "run_id": "fixture-dev-001",
+        "fecha_corte": "2026-10-31",
+        "es_fixture": true,
+        "nota_negocio": "Recomendación comercial basada en historial de co-compra; no sustituye a la tarjeta de Medicina."
+      },
+      "recurso_modelo_version": "abandono-v1.0.0-fixture",
+      "recurso_modelo_corte": "2026-09-30",
+      "recurso_reglas_version": "reglas-v1.0.0-fixture",
+      "recurso_reglas_corte": "2026-10-31"
+    }
+  }
+}

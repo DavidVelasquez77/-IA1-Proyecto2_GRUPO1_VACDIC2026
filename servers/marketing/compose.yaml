@@ -1,0 +1,34 @@
+# Despliegue de MCP Marketing en PC2 (issue #10).
+# Uso, desde la raíz del repositorio (con servers/basedatos ya arriba en :8004/mcp):
+#   cp servers/marketing/.env.example servers/marketing/.env   # completar valores locales
+#   docker compose -f servers/marketing/compose.yaml --env-file servers/marketing/.env up -d --build --wait
+#   docker compose -f servers/marketing/compose.yaml --env-file servers/marketing/.env down
+services:
+  marketing-mcp:
+    build:
+      context: ../..
+      dockerfile: servers/marketing/Dockerfile
+    environment:
+      PORT: "8003"
+      BIND_HOST: "0.0.0.0"
+      BASE_DATOS_MCP_URL: ${BASE_DATOS_MCP_URL:?Defina BASE_DATOS_MCP_URL}
+      ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Defina ROBOTIN_JWT_SECRET}
+      ROBOTIN_JWT_ISSUER: ${ROBOTIN_JWT_ISSUER:-robotin}
+      MARKETING_SERVICE_SUB: ${MARKETING_SERVICE_SUB:-svc-marketing}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Defina ALLOWED_ORIGINS}
+      REQUIRE_ORIGIN: ${REQUIRE_ORIGIN:-false}
+      MARKETING_MODELS_DIR: /models
+      MARKETING_DB_PAGE_SIZE: ${MARKETING_DB_PAGE_SIZE:-200}
+      MARKETING_REQUIRE_RUN_MATCH: ${MARKETING_REQUIRE_RUN_MATCH:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # En #10 monta los fixtures; en #20 se cambia MARKETING_MODELS_DIR_HOST al paquete real de Bruce.
+      - ${MARKETING_MODELS_DIR_HOST:-./fixtures/models}:/models:ro
+    ports:
+      - "${MARKETING_MCP_BIND:-0.0.0.0}:8003:8003"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8003/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 5s
+      retries: 15
+    restart: unless-stopped

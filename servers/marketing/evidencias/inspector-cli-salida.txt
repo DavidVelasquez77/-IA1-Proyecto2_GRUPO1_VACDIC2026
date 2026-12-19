@@ -1,0 +1,328 @@
+=== MCP Inspector CLI · http://127.0.0.1:8003/mcp (tokens omitidos) ===
+--- cliente: tools/list ---
+{
+  "tools": [
+    {
+      "name": "productos_relacionados",
+      "title": "Productos relacionados",
+      "description": "Devuelve productos que se compran junto con el indicado según reglas de asociación (soporte, confianza y lift). Para cliente excluye receta y sin disponibilidad vigente.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nombre o principio activo del producto"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Máximo de recomendaciones (por defecto 5)"
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}
+--- gerente: tools/list ---
+{
+  "tools": [
+    {
+      "name": "productos_relacionados",
+      "title": "Productos relacionados",
+      "description": "Devuelve productos que se compran junto con el indicado según reglas de asociación (soporte, confianza y lift). Para cliente excluye receta y sin disponibilidad vigente.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nombre o principio activo del producto"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Máximo de recomendaciones (por defecto 5)"
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "evaluar_k",
+      "title": "Evaluar k para K-means",
+      "description": "Calcula inercia (método del codo) y coeficiente de silueta para cada k aplicable y sugiere un valor justificado sin fijar k en código.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "k_min": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Mínimo k a evaluar (por defecto 2)"
+          },
+          "k_max": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Máximo k a evaluar (por defecto 10)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "segmentar_clientes",
+      "title": "Segmentar clientes (K-means)",
+      "description": "Ejecuta K-means en TypeScript sobre variables RFM escaladas con el k elegido por el usuario o evaluar_k.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Número de segmentos (nunca fijo en código)"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Variables opcionales; por defecto: recencia_dias, frecuencia_ventas, monto_total, ticket_promedio, pct_uso_promocion, afiliado_lealtad"
+          }
+        },
+        "required": [
+          "k"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "describir_segmento",
+      "title": "Describir segmento",
+      "description": "Devuelve el perfil promedio, variables representativas y nombre propuesto para un segmento.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Identificador del segmento"
+          }
+        },
+        "required": [
+          "segmento_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "segmento_de_cliente",
+      "title": "Segmento de un cliente",
+      "description": "Devuelve el segmento asignado a un cliente y su distancia euclidiana al centroide escalado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID del cliente"
+          }
+        },
+        "required": [
+          "cliente_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "riesgo_abandono",
+      "title": "Riesgo de abandono por cliente",
+      "description": "Ejecuta el modelo ONNX de Fase 2 (sin reentrenar) para estimar probabilidad de abandono, umbral y factores observables.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID del cliente identificado"
+          }
+        },
+        "required": [
+          "cliente_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "clientes_en_riesgo",
+      "title": "Clientes en riesgo de abandono",
+      "description": "Lista los n clientes con mayor probabilidad de abandono por encima del umbral (opcionalmente filtrados por segmento).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Cantidad máxima (por defecto 20)"
+          },
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Filtrar por ID de segmento actual"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "proponer_campana",
+      "title": "Proponer campaña por segmento",
+      "description": "Genera una campaña concreta (objetivo, productos, canal, descuento, mensaje y métrica de éxito) justificada con el perfil del segmento.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID del segmento"
+          },
+          "objetivo": {
+            "type": "string",
+            "description": "Objetivo comercial opcional"
+          }
+        },
+        "required": [
+          "segmento_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}
+--- gerente: resources/list ---
+{
+  "resources": [
+    {
+      "name": "variables_clustering",
+      "title": "Variables de segmentación",
+      "uri": "marketing://variables",
+      "description": "Definición, cálculo y escalado de cada variable usada en K-means.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "segmentacion_actual",
+      "title": "Segmentación actual",
+      "uri": "marketing://segmentacion/actual",
+      "description": "Última segmentación ejecutada (k, silueta, fecha, tamaños y nombres).",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "modelo_abandono",
+      "title": "Ficha del modelo de abandono",
+      "uri": "marketing://modelos/abandono",
+      "description": "Clasificador, fecha de corte, horizonte, umbral, métricas y matriz de confusión.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "reglas_asociacion",
+      "title": "Reglas de asociación activas",
+      "uri": "marketing://reglas-asociacion",
+      "description": "Reglas principales con soporte, confianza, lift y mínimos utilizados.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+--- gerente: resources/templates/list ---
+{
+  "resourceTemplates": [
+    {
+      "name": "detalle_segmento",
+      "title": "Perfil y campaña de un segmento",
+      "uriTemplate": "marketing://segmentos/{id}",
+      "description": "Perfil completo y campaña propuesta para un segmento específico.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+--- gerente: prompts/list ---
+{
+  "prompts": [
+    {
+      "name": "plan_de_campanas",
+      "title": "Plan de campañas del mes",
+      "description": "Encadena evaluar_k, segmentar_clientes, describir_segmento y proponer_campana.",
+      "arguments": [
+        {
+          "name": "mes",
+          "description": "Mes objetivo del plan (ej. Enero 2027)",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "explicar_segmentacion",
+      "title": "Explicar segmentación vigente",
+      "description": "Explica a un gerente, sin jerga técnica, por qué se eligió k y qué distingue a cada segmento."
+    },
+    {
+      "name": "plan_de_retencion",
+      "title": "Plan de retención de clientes",
+      "description": "Encadena clientes_en_riesgo, describir_segmento y proponer_campana.",
+      "arguments": [
+        {
+          "name": "segmento_id",
+          "description": "ID de segmento opcional para enfocar la retención",
+          "required": false
+        }
+      ]
+    }
+  ]
+}
