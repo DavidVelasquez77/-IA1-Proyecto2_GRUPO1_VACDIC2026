@@ -62,3 +62,53 @@ func TestValidateReadOnlySelect_RejectsUnsafeQueries(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateExplainSelect(t *testing.T) {
+	ex, err := ValidateExplainSelect("SELECT sucursal_id, COUNT(*) FROM farmacia.vw_ventas_resumen GROUP BY sucursal_id;")
+	if err != nil {
+		t.Fatalf("esperaba EXPLAIN válido, obtuvo error: %v", err)
+	}
+	if !strings.HasPrefix(ex.ExplainSQL, "EXPLAIN (FORMAT TEXT) ") {
+		t.Fatalf("prefijo inesperado: %s", ex.ExplainSQL)
+	}
+	if strings.Contains(strings.ToUpper(ex.ExplainSQL), "ANALYZE") {
+		t.Fatalf("EXPLAIN no debe incluir ANALYZE: %s", ex.ExplainSQL)
+	}
+
+	for _, bad := range []string{
+		"EXPLAIN ANALYZE SELECT 1",
+		"EXPLAIN SELECT 1",
+		"ANALYZE farmacia.venta",
+		"DELETE FROM farmacia.venta",
+		"SELECT 1; SELECT 2",
+	} {
+		if _, err := ValidateExplainSelect(bad); err == nil {
+			t.Fatalf("esperaba rechazo de EXPLAIN para %q", bad)
+		}
+	}
+}
+
+func TestNormalizeViewName(t *testing.T) {
+	for input, want := range map[string]string{
+		"vw_catalogo_publico":          "vw_catalogo_publico",
+		"farmacia.vw_catalogo_publico": "vw_catalogo_publico",
+		"  FARMACIA.VW_VENTAS_RESUMEN ": "vw_ventas_resumen",
+	} {
+		got, err := NormalizeViewName(input)
+		if err != nil || got != want {
+			t.Fatalf("NormalizeViewName(%q) = (%q, %v), esperaba (%q, nil)", input, got, err, want)
+		}
+	}
+
+	for _, bad := range []string{
+		"",
+		"pg_catalog.pg_roles",
+		"public.users",
+		"a.b.c",
+		"vw_x; DROP TABLE venta",
+	} {
+		if _, err := NormalizeViewName(bad); err == nil {
+			t.Fatalf("esperaba error para NormalizeViewName(%q)", bad)
+		}
+	}
+}
