@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+import uuid
 from typing import Any
 
 import jwt
 import streamlit as st
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from robotin.agent import create_chat_model, final_text, run_turn
 from robotin.audit import AuditLogger, sanitize
@@ -25,6 +26,7 @@ from robotin.mcp_gateway import (
     render_resource_uri,
     template_arguments,
 )
+from robotin.memory import ConversationStore
 
 
 _PENDING_ACTIONS_KEY = "robotin_pending_actions"
@@ -45,6 +47,11 @@ def _reset_user_state() -> None:
         "robotin_pending_context",
         "robotin_action_notice",
         "robotin_action_result",
+        "robotin_conversation_id",
+        "robotin_memory_identity",
+        "robotin_memory_notice",
+        "robotin_memory_pending_turn",
+        "robotin_memory_context_tainted",
         _PENDING_ACTIONS_KEY,
         "robotin_test_model",
     )
@@ -72,6 +79,65 @@ def _pending_actions_for_session() -> PendingActionStore:
         pending = PendingActionStore(ttl_seconds=120)
         st.session_state[_PENDING_ACTIONS_KEY] = pending
     return pending
+
+
+def _memory_store(settings: Any) -> ConversationStore:
+    store = st.session_state.get("robotin_memory_store")
+    if not isinstance(store, ConversationStore):
+        store = ConversationStore(
+            settings.memory_db_path,
+            retention_days=settings.memory_retention_days,
+            max_turns=settings.memory_max_turns,
+            dataset_id=settings.memory_dataset_id,
+        )
+        st.session_state.robotin_memory_store = store
+    return store
+
+
+def _restore_memory(settings: Any, session: AuthenticatedSession) -> None:
+    identity_key = (session.identity.sub, session.identity.role, session.session_id)
+    previous_identity = st.session_state.get("robotin_memory_identity")
+    if previous_identity == identity_key:
+        return
+
+    # A changed authenticated identity or role starts with only that scope's history.
+    if previous_identity is not None:
+        pending = st.session_state.get(_PENDING_ACTIONS_KEY)
+        if isinstance(pending, PendingActionStore):
+            pending.discard_session(previous_identity[2])
+        st.session_state.robotin_trace_events = []
+        st.session_state.robotin_pending_context = ""
+        st.session_state.pop("robotin_action_notice", None)
+        st.session_state.pop("robotin_action_result", None)
+        st.session_state.pop("robotin_memory_pending_turn", None)
+        st.session_state.pop("robotin_snapshot", None)
+        st.session_state.pop("robotin_snapshot_error", None)
+    st.session_state.robotin_transcript = []
+    st.session_state.robotin_langchain_messages = []
+    st.session_state.robotin_conversation_id = None
+    st.session_state.robotin_memory_identity = identity_key
+    st.session_state.robotin_memory_notice = ""
+    st.session_state.robotin_memory_context_tainted = False
+    try:
+        store = _memory_store(settings)
+        conversation_id = store.open_for_session(session)
+        turns = store.load_turns(session, conversation_id)
+        st.session_state.robotin_conversation_id = conversation_id
+        for turn in turns:
+            st.session_state.robotin_transcript.extend((
+                {"role": "user", "content": turn.user_text},
+                {"role": "assistant", "content": turn.assistant_text},
+            ))
+            st.session_state.robotin_langchain_messages.extend((
+                HumanMessage(content=turn.user_text),
+                AIMessage(content=turn.assistant_text),
+            ))
+    except Exception:
+        # Chat remains usable for this session when persistent storage is unavailable.
+        st.session_state.robotin_memory_notice = (
+            "El historial guardado no está disponible. Este chat seguirá funcionando "
+            "solo durante la sesión actual."
+        )
 
 
 def _login_callback(settings: Any) -> None:
@@ -137,6 +203,7 @@ def _check_session(settings: Any) -> AuthenticatedSession | None:
 def _append_context(text: str) -> None:
     previous = st.session_state.get("robotin_pending_context", "")
     st.session_state.robotin_pending_context = (previous + "\n\n" + text).strip()
+    st.session_state.robotin_memory_context_tainted = True
 
 
 def _snapshot_for(gateway: MCPGateway, session: AuthenticatedSession) -> dict[str, CardSnapshot]:
@@ -396,6 +463,18 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
     transcript.append({"role": "user", "content": question})
     context = st.session_state.get("robotin_pending_context", "")
     st.session_state.robotin_pending_context = ""
+    prior_messages = st.session_state.get("robotin_langchain_messages", [])
+    prior_trace_activity = bool(st.session_state.get("robotin_trace_events", []))
+    prior_context_tainted = (
+        bool(st.session_state.get("robotin_memory_context_tainted", False))
+        or any(
+            isinstance(message, HumanMessage)
+            and str(message.content).startswith("Contexto solicitado por el usuario desde MCP.")
+            for message in prior_messages
+        )
+    )
+    successful = False
+    new_messages: list[Any] = []
     try:
         model = _chat_model(gateway.settings)
         tools = gateway.build_agent_tools(session, snapshot)
@@ -403,7 +482,7 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
             run_turn(
                 model,
                 tools,
-                st.session_state.get("robotin_langchain_messages", []),
+                prior_messages,
                 question,
                 context or None,
             )
@@ -412,6 +491,7 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
             message for message in new_messages if not isinstance(message, SystemMessage)
         ]
         answer = final_text(new_messages)
+        successful = True
     except Exception:
         audit.write({
             "event": "model_or_agent_error",
@@ -422,6 +502,42 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
         answer = "No fue posible completar la respuesta. Revisa el estado de las tarjetas y del modelo configurado."
     st.session_state.robotin_trace_events.extend(gateway.trace_events)
     transcript.append({"role": "assistant", "content": answer})
+    turn_messages = new_messages[len(prior_messages) + 1:]
+    has_tool_activity = (
+        prior_trace_activity
+        or bool(gateway.trace_events)
+        or any(
+            isinstance(message, ToolMessage) or bool(getattr(message, "tool_calls", None))
+            for message in [*prior_messages, *turn_messages]
+        )
+    )
+    has_mcp_context = bool(context) or prior_context_tainted
+    if has_tool_activity or has_mcp_context:
+        st.session_state.robotin_memory_context_tainted = True
+    if successful:
+        try:
+            store = _memory_store(gateway.settings)
+            conversation_id = st.session_state.get("robotin_conversation_id")
+            if conversation_id:
+                pending_turn = st.session_state.get("robotin_memory_pending_turn")
+                if not isinstance(pending_turn, dict) or pending_turn.get("question") != question:
+                    pending_turn = {"turn_id": uuid.uuid4().hex, "question": question}
+                    st.session_state.robotin_memory_pending_turn = pending_turn
+                store.save_turn(
+                    session,
+                    conversation_id,
+                    pending_turn["turn_id"],
+                    question,
+                    answer,
+                    has_tool_activity=has_tool_activity,
+                    has_mcp_context=has_mcp_context,
+                )
+            st.session_state.pop("robotin_memory_pending_turn", None)
+        except Exception:
+            st.session_state.robotin_memory_notice = (
+                "No se pudo guardar el historial. El chat seguirá funcionando "
+                "solo durante la sesión actual."
+            )
     st.rerun()
 
 
@@ -444,6 +560,7 @@ def main() -> None:
         _render_login(settings)
         return
 
+    _restore_memory(settings, session)
     st.session_state.setdefault("robotin_transcript", [])
     st.session_state.setdefault("robotin_langchain_messages", [])
     st.session_state.setdefault("robotin_trace_events", [])
@@ -453,6 +570,8 @@ def main() -> None:
     st.caption(f"Sesión autenticada como **{session.identity.username}** · rol **{session.identity.role}**")
     if st.session_state.get("robotin_snapshot_error"):
         st.warning(st.session_state.robotin_snapshot_error)
+    if st.session_state.get("robotin_memory_notice"):
+        st.warning(st.session_state.robotin_memory_notice)
     _render_server_status(snapshot, gateway, session)
     _render_action_notice()
     _render_pending_actions(gateway, session)
