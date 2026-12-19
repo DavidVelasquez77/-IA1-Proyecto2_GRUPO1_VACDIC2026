@@ -1,0 +1,53 @@
+{
+  "fixture_only": true,
+  "schema_version": "1.0.0",
+  "reglas_version": "reglas-v1.0.0-fixture",
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-10-31",
+  "es_fixture": true,
+  "parametros": {
+    "algoritmo": "fpgrowth",
+    "granularidad": "producto_id",
+    "min_support": 0.02,
+    "min_confidence": 0.25,
+    "min_lift": 1.0,
+    "solo_un_antecedente_en_consulta_simple": true,
+    "orden": [
+      "lift DESC",
+      "confianza DESC",
+      "soporte DESC",
+      "consecuente_id ASC"
+    ]
+  },
+  "datos": {
+    "ventas_totales_leidas": 150,
+    "registros_invalidos_excluidos": 2,
+    "lineas_invalidas_excluidas": 3,
+    "canastas_vacias_excluidas": 1,
+    "canastas_anonimas": 42,
+    "canastas_train": 115,
+    "canastas_un_item_train": 35,
+    "canastas_prueba_totales": 32,
+    "canastas_evaluables_prueba": 24,
+    "canastas_insuficientes_un_item_prueba": 8,
+    "total_consultas_evaluadas": 60
+  },
+  "evaluacion_top_5": {
+    "top_k": 5,
+    "acierto_reglas": 0.45,
+    "acierto_top_5_sobre_cubiertas": 0.5625,
+    "acierto_baseline_mas_vendidos": 0.3,
+    "mejora_relativa_pct": 50.0,
+    "cobertura_reglas": 0.8,
+    "consultas_con_candidatos_reglas": 48,
+    "consultas_sin_candidatos_reglas": 12
+  },
+  "resumen_reglas": {
+    "total_reglas_exportadas": 5,
+    "reglas_simples": 4,
+    "reglas_multi_antecedente": 1,
+    "lift_max": 2.35,
+    "lift_mediana": 1.88
+  },
+  "note": "Métricas ficticias consistentes 100 % con tests/fixtures/reglas/reglas-paquete-ejemplo.json."
+}

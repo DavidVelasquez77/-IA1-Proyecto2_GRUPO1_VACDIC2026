@@ -1,0 +1,142 @@
+{
+  "fixture_only": true,
+  "schema_version": "1.0.0",
+  "fecha_corte": "2026-10-31",
+  "zona_horaria": "America/Guatemala",
+  "top_k": 5,
+  "baseline_entrenamiento": [
+    { "producto_id": 101, "ventas_distintas": 45, "unidades_vendidas": 60 },
+    { "producto_id": 102, "ventas_distintas": 45, "unidades_vendidas": 50 },
+    { "producto_id": 103, "ventas_distintas": 30, "unidades_vendidas": 40 },
+    { "producto_id": 104, "ventas_distintas": 30, "unidades_vendidas": 40 },
+    { "producto_id": 105, "ventas_distintas": 20, "unidades_vendidas": 25 },
+    { "producto_id": 106, "ventas_distintas": 15, "unidades_vendidas": 18 },
+    { "producto_id": 107, "ventas_distintas": 10, "unidades_vendidas": 12 }
+  ],
+  "reglas_disponibles": [
+    { "antecedentes": [107, 108], "consecuentes": [110], "soporte": 0.03, "confianza": 0.6, "lift": 3.1, "tipo_regla": "multi_antecedente" },
+    { "antecedentes": [107], "consecuentes": [108], "soporte": 0.05, "confianza": 0.5, "lift": 2.8, "tipo_regla": "simple" },
+    { "antecedentes": [108], "consecuentes": [107], "soporte": 0.05, "confianza": 0.45, "lift": 2.8, "tipo_regla": "simple" },
+    { "antecedentes": [107], "consecuentes": [109], "soporte": 0.04, "confianza": 0.4, "lift": 2.1, "tipo_regla": "simple" },
+    { "antecedentes": [109], "consecuentes": [107], "soporte": 0.04, "confianza": 0.38, "lift": 2.1, "tipo_regla": "simple" },
+    { "antecedentes": [111], "consecuentes": [102], "soporte": 0.03, "confianza": 0.35, "lift": 1.65, "tipo_regla": "simple" }
+  ],
+  "canastas_prueba": [
+    {
+      "venta_id": "V-9001",
+      "fecha_gt": "2026-11-05",
+      "items": [107, 108, 109],
+      "evaluable": true,
+      "escenario": "recomendacion_valida"
+    },
+    {
+      "venta_id": "V-9002",
+      "fecha_gt": "2026-11-12",
+      "items": [102, 111],
+      "evaluable": true,
+      "escenario": "incluye_consulta_sin_recomendacion"
+    },
+    {
+      "venta_id": "V-9003",
+      "fecha_gt": "2026-11-19",
+      "items": [101],
+      "evaluable": false,
+      "escenario": "canasta_insuficiente",
+      "motivo": "Canasta de un solo producto sin segundo ítem co-comprado; excluida del denominador de acierto@5."
+    }
+  ],
+  "consultas_evaluadas": [
+    {
+      "venta_id": "V-9001",
+      "consulta_producto_id": 107,
+      "objetivos_esperados": [108, 109],
+      "recomendaciones_reglas": [108, 109],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [101, 102, 103, 104, 105],
+      "hit_baseline": 0,
+      "escenarios_cubiertos": ["recomendacion_valida", "regla_multi_antecedente_no_aplicable"]
+    },
+    {
+      "venta_id": "V-9001",
+      "consulta_producto_id": 108,
+      "objetivos_esperados": [107, 109],
+      "recomendaciones_reglas": [107],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [101, 102, 103, 104, 105],
+      "hit_baseline": 0
+    },
+    {
+      "venta_id": "V-9001",
+      "consulta_producto_id": 109,
+      "objetivos_esperados": [107, 108],
+      "recomendaciones_reglas": [107],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [101, 102, 103, 104, 105],
+      "hit_baseline": 0
+    },
+    {
+      "venta_id": "V-9002",
+      "consulta_producto_id": 102,
+      "objetivos_esperados": [111],
+      "recomendaciones_reglas": [],
+      "tiene_candidatos_reglas": false,
+      "hit_reglas": 0,
+      "recomendaciones_baseline": [101, 103, 104, 105, 106],
+      "hit_baseline": 0,
+      "escenarios_cubiertos": ["consulta_sin_recomendacion"]
+    },
+    {
+      "venta_id": "V-9002",
+      "consulta_producto_id": 111,
+      "objetivos_esperados": [102],
+      "recomendaciones_reglas": [102],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [101, 102, 103, 104, 105],
+      "hit_baseline": 1
+    }
+  ],
+  "escenarios_nombrados": {
+    "recomendacion_valida": {
+      "consulta_producto_id": 107,
+      "espera_interseccion": true,
+      "recomendaciones_reglas": [108, 109],
+      "hit_reglas": 1
+    },
+    "consulta_sin_recomendacion": {
+      "consulta_producto_id": 102,
+      "tiene_candidatos_reglas": false,
+      "recomendaciones_reglas": [],
+      "hit_reglas": 0
+    },
+    "canasta_insuficiente": {
+      "venta_id": "V-9003",
+      "items": [101],
+      "evaluable": false,
+      "consultas_generadas": 0
+    },
+    "regla_multi_antecedente_no_aplicable": {
+      "consulta_producto_id": 107,
+      "regla_multi_antecedente": { "antecedentes": [107, 108], "consecuentes": [110], "tipo_regla": "multi_antecedente" },
+      "aplicada_a_consulta_simple": false,
+      "producto_excluido": 110
+    }
+  },
+  "resumen_aritmetico": {
+    "total_canastas_prueba": 3,
+    "canastas_evaluables": 2,
+    "canastas_insuficientes_un_item": 1,
+    "total_consultas": 5,
+    "consultas_con_candidatos_reglas": 4,
+    "consultas_sin_candidatos_reglas": 1,
+    "cobertura_reglas": 0.8,
+    "acierto_reglas": 0.8,
+    "acierto_top_5_sobre_cubiertas": 1.0,
+    "acierto_baseline_mas_vendidos": 0.2,
+    "mejora_relativa_pct": 300.0
+  },
+  "note": "Escenario aritmético sintético verificable que cubre recomendacion_valida, consulta_sin_recomendacion, canasta_insuficiente y regla_multi_antecedente_no_aplicable."
+}
