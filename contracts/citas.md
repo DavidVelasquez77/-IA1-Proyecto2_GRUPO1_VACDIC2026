@@ -250,7 +250,7 @@ sequenceDiagram
 | Calendar eliminó el evento, pero falla el `COMMIT` de la cancelación | Registra el caso. La reconciliación termina la cancelación local. | `DB_UNAVAILABLE` con `reconciliacion_pendiente: true` |
 | Calendar falla al registrar asistencia | El dato local queda guardado. | Éxito con `calendar_sincronizado: false` |
 
-Los casos se guardan en una tabla propia `agenda.reconciliacion_calendar` (`cita_id`, `google_event_id`, `operacion`, `detalle`, `creada_en`, `resuelta_en`) que se crea en `db/citas.sql` (#11). Un comando de reconciliación compara cada caso con `events.get` y deja BD y Calendar coherentes. Los mensajes de error nunca incluyen IDs de calendario, tokens ni correos.
+Los casos se guardan en una tabla propia `agenda.reconciliacion_calendar` (`cita_id`, `google_event_id`, `calendario_google`, `operacion`, `detalle`, `creada_en`, `resuelta_en`) que se crea en `db/citas.sql` (#11). El comando `python -m servers.citas.reconciliar` compara cada caso con `events.get` y deja BD y Calendar coherentes: elimina eventos huérfanos de altas revertidas, termina cancelaciones cuyo evento ya no existe y copia la asistencia pendiente. Corre con el rol `robotin_citas_reconciliador`, que ve todas las citas pero solo puede cambiar `estado` y resolver casos. Un timeout del alta sin evento visible también se registra, por si Google termina creándolo después. Si el `COMMIT` del alta falla, el servidor comprueba primero si la cita quedó guardada antes de eliminar el evento. Los mensajes de error nunca incluyen IDs de calendario, tokens ni correos.
 
 ## 9. Catálogo de errores
 
