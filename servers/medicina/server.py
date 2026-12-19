@@ -129,6 +129,10 @@ class MedicinaService:
         disponibles: list[dict[str, Any]] = []
         sin_stock_en_sucursal: list[dict[str, Any]] = []
         vistos_productos: set[tuple[int, int]] = set()
+        any_parcial = False
+        any_truncado = False
+        any_zero_stock = False
+        any_encontrado = False
 
         for cand in candidatos:
             principio = str(cand["principio_activo"])
@@ -144,13 +148,22 @@ class MedicinaService:
                     "message": inv_resp.get("message"),
                 }
 
-            if inv_resp.get("estado") == "resultado_valido":
+            if inv_resp.get("resultado_parcial"):
+                any_parcial = True
+            if inv_resp.get("truncado"):
+                any_truncado = True
+
+            estado_inv = inv_resp.get("estado")
+            motivo_inv = inv_resp.get("motivo")
+            if estado_inv == "resultado_valido":
+                any_encontrado = True
                 for item in inv_resp.get("items", []):
                     key = (int(item["producto_id"]), int(item["sucursal_id"]))
                     if key in vistos_productos:
                         continue
                     vistos_productos.add(key)
                     if _norm_key(str(item["producto"])) == orig_norm and int(item["existencias"]) == 0:
+                        any_zero_stock = True
                         continue
                     if int(item["existencias"]) > 0 and _norm_key(str(item["producto"])) != orig_norm:
                         disponibles.append({
@@ -163,25 +176,50 @@ class MedicinaService:
                             "justificacion": cand["justificacion"],
                             "inventario": item,
                         })
+                if inv_resp.get("sucursales_sin_existencias"):
+                    any_zero_stock = True
             else:
+                if motivo_inv == "existencias_cero" or inv_resp.get("sucursales_sin_existencias"):
+                    any_encontrado = True
+                    any_zero_stock = True
                 sin_stock_en_sucursal.append({
                     "principio_activo": principio,
-                    "motivo": inv_resp.get("motivo"),
+                    "motivo": motivo_inv,
                     "sucursal": params.sucursal,
+                    "resultado_parcial": bool(inv_resp.get("resultado_parcial", False)),
                 })
 
         if not disponibles:
+            if any_parcial:
+                motivo_vacio = "inventario_parcial"
+                aviso_vacio = (
+                    "La consulta paginada de inventario alcanzó el límite de páginas configurado "
+                    "sin confirmar alternativas disponibles; resultado parcial."
+                )
+            elif any_zero_stock or any_encontrado:
+                motivo_vacio = "existencias_cero"
+                aviso_vacio = (
+                    "Existen candidatos seguros en Prolog, pero ninguno registra existencias positivas "
+                    "en la sucursal solicitada."
+                )
+            else:
+                motivo_vacio = "no_encontrado"
+                aviso_vacio = (
+                    "Ningún candidato seguro coincide con productos registrados para la sucursal solicitada."
+                )
             return {
                 "estado": "sin_resultados",
-                "motivo": "existencias_cero",
+                "motivo": motivo_vacio,
                 "diagnostico": prolog_resp.get("diagnostico"),
                 "sucursal": params.sucursal,
                 "requiere_referencia": False,
                 "destino_referencia": None,
+                "resultado_parcial": any_parcial,
+                "truncado": any_truncado,
                 "alternativas_disponibles": [],
                 "candidatos_sin_stock": sin_stock_en_sucursal,
                 "descartados": prolog_resp.get("descartados", []),
-                "aviso_academico": "Existen candidatos seguros en Prolog, pero ninguno registra existencias positivas en la sucursal solicitada.",
+                "aviso_academico": aviso_vacio,
             }
 
         requiere_precision = len({(alt["inventario"]["producto_id"], alt["inventario"]["presentacion"]) for alt in disponibles}) > 1
@@ -192,6 +230,8 @@ class MedicinaService:
             "requiere_referencia": False,
             "destino_referencia": None,
             "requiere_precision": requiere_precision,
+            "resultado_parcial": any_parcial,
+            "truncado": any_truncado,
             "alternativas_disponibles": disponibles,
             "descartados": prolog_resp.get("descartados", []),
             "aviso_academico": "Alternativas seguras filtradas en Prolog y confirmadas con inventario vigente; no sustituye evaluación médica profesional.",

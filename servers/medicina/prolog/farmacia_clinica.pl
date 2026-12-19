@@ -31,7 +31,7 @@ normalizar_booleano(false, false) :- !.
 recomendar_para_diagnostico(DiagRaw, Edad, _PesoKg, EmbRaw, AlergiasRaw, MedsRaw, RespuestaDict) :-
     hechos_auxiliar:normalizar_termino_aux(DiagRaw, DiagAtom),
     normalizar_booleano(EmbRaw, Embarazo),
-    maplist(hechos_auxiliar:normalizar_termino_aux, AlergiasRaw, AlergiasNorm),
+    maplist(interacciones:resolver_principio_canonico, AlergiasRaw, AlergiasNorm),
     maplist(interacciones:resolver_principio_canonico, MedsRaw, MedsNorm),
     (   diagnostico_con_alarma(DiagAtom)
     ->  armar_respuesta_alarma(DiagAtom, RespuestaDict)
@@ -365,7 +365,7 @@ candidatos_alternativa_segura(MedRaw, DiagRaw, Edad, _PesoKg, EmbRaw, AlergiasRa
     interacciones:resolver_principio_canonico(MedRaw, MedOrigPrincipio),
     hechos_auxiliar:normalizar_termino_aux(DiagRaw, DiagAtom),
     normalizar_booleano(EmbRaw, Embarazo),
-    maplist(hechos_auxiliar:normalizar_termino_aux, AlergiasRaw, AlergiasNorm),
+    maplist(interacciones:resolver_principio_canonico, AlergiasRaw, AlergiasNorm),
     maplist(interacciones:resolver_principio_canonico, MedsRaw, MedsNorm),
     (   diagnostico_con_alarma(DiagAtom)
     ->  atom_string(DiagAtom, DiagStr),

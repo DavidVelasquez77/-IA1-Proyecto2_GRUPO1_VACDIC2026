@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 from servers.medicina.inventory import (
     FixtureInventoryProvider,
+    InventoryPage,
+    InventoryRow,
     InventoryService,
     UnavailableInventoryProvider,
     build_inventory_sql,
@@ -160,3 +163,112 @@ async def test_encadenamiento_completo_diagnostico_existencias_y_alternativa() -
     })
     assert alt_down["estado"] == "servicio_indisponible"
     assert alt_down["error_code"] == "INVENTORY_UNAVAILABLE"
+
+
+class _PartialEmptyProvider:
+    """Simula consulta paginada que alcanza max_pages aún con truncado=True y stock en 0."""
+
+    async def fetch_page(self, medicamento: str, sucursal: str | None, cursor, limit: int) -> InventoryPage:
+        pid = 910 if cursor is None else cursor[0] + 1
+        row = InventoryRow(
+            producto_id=pid,
+            producto=f"Ficticio_{pid}",
+            principio_activo=medicamento,
+            presentacion="tabletas 100 mg x 10",
+            requiere_receta=False,
+            sucursal_id=2,
+            sucursal=sucursal or "Zona 10",
+            region="Metropolitana",
+            estado_sucursal="abierta",
+            fecha_vigencia="2026-11-30",
+            existencias=0,
+        )
+        return InventoryPage(rows=[row], limite_aplicado=limit, truncado=True)
+
+
+@pytest.mark.anyio
+async def test_regresion_sugerir_alternativa_distingue_no_encontrado_cero_parcial_y_caido(
+    tmp_path: Path,
+) -> None:
+    prolog = PrologEngine(PROLOG_DIR)
+    paciente = {
+        "diagnostico": "dolor_fiebre_demo",
+        "edad": 34,
+        "peso_kg": 72.0,
+        "embarazo": False,
+        "alergias": [],
+        "medicamentos_actuales": [],
+    }
+
+    # 1. Sucursal sin coincidencias -> no_encontrado (no existencias_cero)
+    svc_fixture = MedicinaService(prolog, InventoryService(FixtureInventoryProvider(FIXTURE_PATH)))
+    alt_nf = await svc_fixture.sugerir_alternativa({
+        "medicamento": "Aspirina",
+        "sucursal": "SucursalInexistenteDemo",
+        "datos_del_paciente": paciente,
+    })
+    assert alt_nf["estado"] == "sin_resultados"
+    assert alt_nf["motivo"] == "no_encontrado"
+    assert alt_nf["resultado_parcial"] is False
+    assert alt_nf["truncado"] is False
+    assert alt_nf["alternativas_disponibles"] == []
+    assert len(alt_nf["candidatos_sin_stock"]) >= 1
+    assert all(c["motivo"] == "no_encontrado" for c in alt_nf["candidatos_sin_stock"])
+
+    # 2. Stock cero confirmado en la sucursal -> existencias_cero
+    zero_fixture_file = tmp_path / "inventario_cero_demo.json"
+    zero_fixture_file.write_text(
+        json.dumps({
+            "fixture_only": True,
+            "rows": [
+                {
+                    "producto_id": 3,
+                    "producto": "Acetaminofén",
+                    "principio_activo": "paracetamol",
+                    "presentacion": "tabletas 500 mg x 24",
+                    "requiere_receta": False,
+                    "sucursal_id": 2,
+                    "sucursal": "Zona 10",
+                    "region": "Metropolitana",
+                    "estado_sucursal": "abierta",
+                    "fecha_vigencia": "2026-11-30",
+                    "existencias": 0,
+                }
+            ],
+        }),
+        encoding="utf-8",
+    )
+    svc_zero = MedicinaService(prolog, InventoryService(FixtureInventoryProvider(zero_fixture_file)))
+    alt_zero = await svc_zero.sugerir_alternativa({
+        "medicamento": "Aspirina",
+        "sucursal": "Zona 10",
+        "datos_del_paciente": paciente,
+    })
+    assert alt_zero["estado"] == "sin_resultados"
+    assert alt_zero["motivo"] == "existencias_cero"
+    assert alt_zero["resultado_parcial"] is False
+    assert alt_zero["alternativas_disponibles"] == []
+
+    # 3. Inventario parcial/truncado -> inventario_parcial (con flags resultado_parcial=True, truncado=True)
+    svc_partial = MedicinaService(prolog, InventoryService(_PartialEmptyProvider(), page_limit=1, max_pages=1))
+    alt_partial = await svc_partial.sugerir_alternativa({
+        "medicamento": "Aspirina",
+        "sucursal": "Zona 10",
+        "datos_del_paciente": paciente,
+    })
+    assert alt_partial["estado"] == "sin_resultados"
+    assert alt_partial["motivo"] == "inventario_parcial"
+    assert alt_partial["resultado_parcial"] is True
+    assert alt_partial["truncado"] is True
+    assert alt_partial["alternativas_disponibles"] == []
+
+    # 4. Proveedor indisponible -> INVENTORY_UNAVAILABLE
+    svc_down = MedicinaService(prolog, InventoryService(UnavailableInventoryProvider()))
+    alt_down = await svc_down.sugerir_alternativa({
+        "medicamento": "Aspirina",
+        "sucursal": "Zona 10",
+        "datos_del_paciente": paciente,
+    })
+    assert alt_down["estado"] == "servicio_indisponible"
+    assert alt_down["error_code"] == "INVENTORY_UNAVAILABLE"
+    assert alt_down["disponible_servicio"] is False

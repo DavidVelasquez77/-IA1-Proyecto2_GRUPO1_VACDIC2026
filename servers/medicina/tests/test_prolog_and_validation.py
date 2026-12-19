@@ -241,3 +241,88 @@ def test_recursos_prolog(prolog_engine: PrologEngine) -> None:
     )
     assert alt_alarma["estado"] == "referencia_prioritaria"
     assert alt_alarma["candidatos_seguros"] == []
+
+
+def test_regresion_alias_alergia_excluye_en_recomendacion_y_alternativas_preservando_filtros(
+    prolog_engine: PrologEngine,
+) -> None:
+    rec = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "faringitis_demo",
+                "edad": 30,
+                "peso_kg": 68.0,
+                "embarazo": False,
+                "alergias": ["analgesico_simulado_demo"],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    assert rec["estado"] == "resultado_valido"
+    rec_ids = {r["principio_activo"] for r in rec["recomendaciones"]}
+    assert "compuesto_analgesico_demo" not in rec_ids
+    assert "betalactamico_demo" in rec_ids
+    desc_rec = {d["principio_activo"]: d["categoria_descarte"] for d in rec["descartados"]}
+    assert desc_rec["compuesto_analgesico_demo"] == "alergia"
+
+    alt = prolog_engine.candidatos_alternativa(
+        validate_input(
+            SugerirAlternativaInput,
+            {
+                "medicamento": "betalactamico_demo",
+                "sucursal": "Zona 10",
+                "datos_del_paciente": {
+                    "diagnostico": "faringitis_demo",
+                    "edad": 30,
+                    "peso_kg": 68.0,
+                    "embarazo": False,
+                    "alergias": ["analgesico_simulado_demo"],
+                    "medicamentos_actuales": [],
+                },
+            },
+        )
+    )
+    assert alt["estado"] == "resultado_valido"
+    cand_ids = {c["principio_activo"] for c in alt["candidatos_seguros"]}
+    assert "compuesto_analgesico_demo" not in cand_ids
+    desc_alt = {d["principio_activo"]: d["categoria_descarte"] for d in alt["descartados"]}
+    assert desc_alt["compuesto_analgesico_demo"] == "alergia"
+
+    # Combinando reactividad cruzada ('penicilina') + alias ('analgesico_simulado_demo'), no queda opción segura
+    rec_ambos = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "faringitis_demo",
+                "edad": 30,
+                "peso_kg": 68.0,
+                "embarazo": False,
+                "alergias": ["penicilina", "analgesico_simulado_demo"],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    assert rec_ambos["estado"] == "sin_resultados"
+    assert rec_ambos["motivo"] == "sin_opcion_segura"
+    assert rec_ambos["recomendaciones"] == []
+
+    # Preserva filtro por clase terapéutica ('aine') y reactividad cruzada ('penicilina')
+    rec_clase = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "dolor_fiebre_demo",
+                "edad": 30,
+                "peso_kg": 70.0,
+                "embarazo": False,
+                "alergias": ["aine"],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    activos_clase = {r["principio_activo"] for r in rec_clase["recomendaciones"]}
+    assert activos_clase == {"paracetamol"}
+    desc_clase = {d["principio_activo"]: d["categoria_descarte"] for d in rec_clase["descartados"]}
+    assert desc_clase["ibuprofeno"] == "alergia"
+    assert desc_clase["acido_acetilsalicilico"] == "alergia"

@@ -95,6 +95,24 @@ test(candidatos_alternativa_respeta_seguridad_y_alarma) :-
     assertion(get_dict(estado, RespAlarma, "referencia_prioritaria")),
     assertion(get_dict(candidatos_seguros, RespAlarma, [])).
 
+test(alias_alergia_excluye_en_recomendacion_y_alternativa) :-
+    motor:recomendar_medicamento_json(faringitis_demo, 30, 68.0, false, [analgesico_simulado_demo], [], RespRec),
+    assertion(get_dict(estado, RespRec, "resultado_valido")),
+    get_dict(recomendaciones, RespRec, RecsRec),
+    assertion(\+ (member(R, RecsRec), get_dict(principio_activo, R, "compuesto_analgesico_demo"))),
+    get_dict(descartados, RespRec, DescsRec),
+    assertion((member(D, DescsRec), get_dict(principio_activo, D, "compuesto_analgesico_demo"), get_dict(categoria_descarte, D, "alergia"))),
+    motor:candidatos_alternativa_json(betalactamico_demo, faringitis_demo, 30, 68.0, false, [analgesico_simulado_demo], [], RespAlt),
+    assertion(get_dict(estado, RespAlt, "resultado_valido")),
+    get_dict(candidatos_seguros, RespAlt, CandsAlt),
+    assertion(\+ (member(C, CandsAlt), get_dict(principio_activo, C, "compuesto_analgesico_demo"))),
+    get_dict(descartados, RespAlt, DescsAlt),
+    assertion((member(D2, DescsAlt), get_dict(principio_activo, D2, "compuesto_analgesico_demo"), get_dict(categoria_descarte, D2, "alergia"))),
+    motor:recomendar_medicamento_json(faringitis_demo, 30, 68.0, false, [penicilina, analgesico_simulado_demo], [], RespSinOpt),
+    assertion(get_dict(estado, RespSinOpt, "sin_resultados")),
+    assertion(get_dict(motivo, RespSinOpt, "sin_opcion_segura")),
+    assertion(get_dict(recomendaciones, RespSinOpt, [])).
+
 test(recursos_mcp_completos) :-
     motor:recurso_enfermedades_json(Enfs),
     get_dict(enfermedades, Enfs, Lista),
