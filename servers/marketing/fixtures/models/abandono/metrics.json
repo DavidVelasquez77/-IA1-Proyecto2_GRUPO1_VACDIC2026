@@ -1,0 +1,199 @@
+{
+  "fixture_only": true,
+  "schema_version": "1.0.0",
+  "version_modelo": "abandono-v1.0.0-fixture",
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-09-30",
+  "horizonte_dias": 60,
+  "ventana_features_dias": 90,
+  "es_fixture": true,
+  "clasificador": "LogisticRegression",
+  "clase_positiva": 1,
+  "indice_probabilidad_positiva": 1,
+  "umbral": 0.45,
+  "metricas": {
+    "precision": 0.72,
+    "recall": 0.78,
+    "f1": 0.7488,
+    "roc_auc": 0.82,
+    "baseline_recencia_45d_f1": 0.56,
+    "delta_f1_vs_baseline": 0.1888,
+    "advertencia_una_clase": false
+  },
+  "matriz_confusion": {
+    "tn": 58,
+    "fp": 9,
+    "fn": 6,
+    "tp": 21
+  },
+  "costos": {
+    "moneda": "Q",
+    "costo_contacto": 15.0,
+    "perdida_abandono": 120.0,
+    "tasa_rescate": 0.35,
+    "costo_total_test": 702.0,
+    "ahorro_vs_no_actuar": 432.0
+  },
+  "features": [
+    {
+      "nombre": "recencia_dias",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 44.8844,
+      "std_train": 25.5088,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.411
+    },
+    {
+      "nombre": "frecuencia_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 2.7167,
+      "std_train": 1.6288,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0395
+    },
+    {
+      "nombre": "monto_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 242.9888,
+      "std_train": 165.4247,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.1406
+    },
+    {
+      "nombre": "ticket_promedio_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 81.3649,
+      "std_train": 34.8408,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.0917
+    },
+    {
+      "nombre": "tendencia_monto_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": -0.0433,
+      "std_train": 0.4521,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.1305
+    },
+    {
+      "nombre": "tendencia_frecuencia_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": -0.4542,
+      "std_train": 1.2674,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.0303
+    },
+    {
+      "nombre": "frecuencia_historica",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 8.8125,
+      "std_train": 3.645,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.028
+    },
+    {
+      "nombre": "antiguedad_dias",
+      "tipo": "float32",
+      "nulo_estrategia": "nan_imputado_mediana_en_onnx",
+      "media_train": 333.9506,
+      "std_train": 157.1653,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0945
+    },
+    {
+      "nombre": "pct_uso_descuento_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 0.3099,
+      "std_train": 0.1718,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.0292
+    },
+    {
+      "nombre": "categorias_distintas_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 2.0208,
+      "std_train": 0.9935,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.0028
+    },
+    {
+      "nombre": "afiliado_lealtad",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 0.4708,
+      "std_train": 0.4991,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.002
+    }
+  ],
+  "onnx": {
+    "input_name": "float_input",
+    "input_dtype": "float32",
+    "input_shape": [
+      1,
+      11
+    ],
+    "output_label_name": "label",
+    "output_prob_name": "probabilities",
+    "zipmap": false,
+    "features_order": [
+      "recencia_dias",
+      "frecuencia_90d",
+      "monto_90d",
+      "ticket_promedio_90d",
+      "tendencia_monto_90d",
+      "tendencia_frecuencia_90d",
+      "frecuencia_historica",
+      "antiguedad_dias",
+      "pct_uso_descuento_90d",
+      "categorias_distintas_90d",
+      "afiliado_lealtad"
+    ]
+  },
+  "paridad_fixture_python": {
+    "vector_completo": {
+      "values": [
+        52.0,
+        1.0,
+        78.5,
+        78.5,
+        -0.9873999953269958,
+        -1.0,
+        4.0,
+        447.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "prob_onnx_py": 0.868198037147522,
+      "prob_sklearn": 0.8681979775428772
+    },
+    "vector_con_nan_antiguedad": {
+      "values": [
+        10.0,
+        6.0,
+        540.0,
+        90.0,
+        0.3499999940395355,
+        2.0,
+        14.0,
+        null,
+        0.25,
+        3.0,
+        1.0
+      ],
+      "prob_onnx_py": 0.023766815662384033,
+      "prob_sklearn": 0.023766864091157913
+    }
+  },
+  "note": "Modelo ONNX real sintetico (issue #10) para validar carga e inferencia en onnxruntime-node antes de #19/#20."
+}

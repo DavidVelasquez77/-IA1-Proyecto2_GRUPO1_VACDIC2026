@@ -1,0 +1,422 @@
+{
+  "fuente": "base_datos_p2 vía basedatos-mcp (:8004) -> farmacia.vw_marketing_clientes_rfm",
+  "verificado_en": "2026-12-19T22:09:31.253Z",
+  "evaluacion_k": {
+    "k_min_solicitado": 2,
+    "k_max_solicitado": 8,
+    "k_min_aplicado": 2,
+    "k_max_aplicado": 8,
+    "total_clientes": 120,
+    "variables_usadas": [
+      "recencia_dias",
+      "frecuencia_ventas",
+      "monto_total",
+      "ticket_promedio",
+      "pct_uso_promocion",
+      "afiliado_lealtad"
+    ],
+    "variables_excluidas_constantes": [],
+    "tabla": [
+      {
+        "k": 2,
+        "inercia": 520.8485,
+        "silueta": 0.2591
+      },
+      {
+        "k": 3,
+        "inercia": 443.264,
+        "silueta": 0.2412
+      },
+      {
+        "k": 4,
+        "inercia": 378.6724,
+        "silueta": 0.2385
+      },
+      {
+        "k": 5,
+        "inercia": 319.2525,
+        "silueta": 0.267
+      },
+      {
+        "k": 6,
+        "inercia": 269.1615,
+        "silueta": 0.2742
+      },
+      {
+        "k": 7,
+        "inercia": 253.8109,
+        "silueta": 0.2447
+      },
+      {
+        "k": 8,
+        "inercia": 217.0868,
+        "silueta": 0.2906
+      }
+    ],
+    "k_sugerido": 8,
+    "justificacion": "Se sugiere k=8 por alcanzar el mejor coeficiente de silueta (0.2906) con inercia 217.09 sobre 120 clientes."
+  },
+  "segmentacion": {
+    "segmentacion_id": "seg-2026-12-19T22-09-30-436Z-k8",
+    "fecha": "2026-12-19T22:09:30.436Z",
+    "fecha_referencia_rfm": "2026-11-30",
+    "k": 8,
+    "silueta": 0.2906,
+    "inercia": 217.0868,
+    "total_clientes": 120,
+    "variables_usadas": [
+      "recencia_dias",
+      "frecuencia_ventas",
+      "monto_total",
+      "ticket_promedio",
+      "pct_uso_promocion",
+      "afiliado_lealtad"
+    ],
+    "variables_excluidas_constantes": [],
+    "segmentos": [
+      {
+        "segmento_id": 1,
+        "nombre": "Clientes fieles de alto valor",
+        "tamano": 14,
+        "porcentaje_clientes": 11.67,
+        "centroide_original": {
+          "recencia_dias": 9.1429,
+          "frecuencia_ventas": 65.2143,
+          "monto_total": 5025.9714,
+          "ticket_promedio": 77.4664,
+          "pct_uso_promocion": 0.0127,
+          "afiliado_lealtad": 0.5714
+        },
+        "categorias_principales": [
+          "analgésico",
+          "antigripal",
+          "gastrointestinal"
+        ],
+        "sucursales_principales": [
+          "Zona 1",
+          "Zona 10"
+        ],
+        "variables_representativas": [
+          "alta_frecuencia",
+          "alto_monto",
+          "compra_reciente"
+        ]
+      },
+      {
+        "segmento_id": 2,
+        "nombre": "Clientes fieles de alto valor",
+        "tamano": 22,
+        "porcentaje_clientes": 18.33,
+        "centroide_original": {
+          "recencia_dias": 17.2727,
+          "frecuencia_ventas": 43.1364,
+          "monto_total": 3049.2455,
+          "ticket_promedio": 71.4241,
+          "pct_uso_promocion": 0.01,
+          "afiliado_lealtad": 1
+        },
+        "categorias_principales": [
+          "analgésico",
+          "antigripal",
+          "gastrointestinal"
+        ],
+        "sucursales_principales": [
+          "Zona 1",
+          "Escuintla"
+        ],
+        "variables_representativas": [
+          "alta_frecuencia",
+          "alto_monto",
+          "compra_reciente",
+          "mayoria_lealtad"
+        ]
+      },
+      {
+        "segmento_id": 3,
+        "nombre": "Compradores ocasionales",
+        "tamano": 27,
+        "porcentaje_clientes": 22.5,
+        "centroide_original": {
+          "recencia_dias": 18.5185,
+          "frecuencia_ventas": 30.2593,
+          "monto_total": 2318.1259,
+          "ticket_promedio": 76.4859,
+          "pct_uso_promocion": 0.0019,
+          "afiliado_lealtad": 0
+        },
+        "categorias_principales": [
+          "analgésico",
+          "antigripal",
+          "gastrointestinal"
+        ],
+        "sucursales_principales": [
+          "Escuintla",
+          "Zona 10"
+        ],
+        "variables_representativas": [
+          "compra_reciente"
+        ]
+      },
+      {
+        "segmento_id": 4,
+        "nombre": "En riesgo de inactividad",
+        "tamano": 8,
+        "porcentaje_clientes": 6.67,
+        "centroide_original": {
+          "recencia_dias": 222.75,
+          "frecuencia_ventas": 17.625,
+          "monto_total": 2059.25,
+          "ticket_promedio": 124.67,
+          "pct_uso_promocion": 0,
+          "afiliado_lealtad": 0.375
+        },
+        "categorias_principales": [
+          "antigripal",
+          "analgésico",
+          "antibiótico"
+        ],
+        "sucursales_principales": [
+          "Zona 1",
+          "Quetzaltenango"
+        ],
+        "variables_representativas": [
+          "baja_frecuencia",
+          "alta_recencia_inactivo"
+        ]
+      },
+      {
+        "segmento_id": 5,
+        "nombre": "Compradores ocasionales",
+        "tamano": 12,
+        "porcentaje_clientes": 10,
+        "centroide_original": {
+          "recencia_dias": 48.0833,
+          "frecuencia_ventas": 27.6667,
+          "monto_total": 1907.2,
+          "ticket_promedio": 70.2583,
+          "pct_uso_promocion": 0.0369,
+          "afiliado_lealtad": 0.5
+        },
+        "categorias_principales": [
+          "analgésico",
+          "antigripal"
+        ],
+        "sucursales_principales": [
+          "Quetzaltenango",
+          "Zona 1"
+        ],
+        "variables_representativas": [
+          "bajo_monto",
+          "compra_reciente"
+        ]
+      },
+      {
+        "segmento_id": 6,
+        "nombre": "Compradores ocasionales",
+        "tamano": 12,
+        "porcentaje_clientes": 10,
+        "centroide_original": {
+          "recencia_dias": 44.5,
+          "frecuencia_ventas": 18.5833,
+          "monto_total": 1180.5,
+          "ticket_promedio": 64.08,
+          "pct_uso_promocion": 0,
+          "afiliado_lealtad": 1
+        },
+        "categorias_principales": [
+          "antigripal",
+          "analgésico",
+          "gastrointestinal"
+        ],
+        "sucursales_principales": [
+          "Escuintla",
+          "Zona 10"
+        ],
+        "variables_representativas": [
+          "baja_frecuencia",
+          "bajo_monto",
+          "compra_reciente",
+          "mayoria_lealtad"
+        ]
+      },
+      {
+        "segmento_id": 7,
+        "nombre": "En riesgo de inactividad",
+        "tamano": 14,
+        "porcentaje_clientes": 11.67,
+        "centroide_original": {
+          "recencia_dias": 251.2143,
+          "frecuencia_ventas": 18.4286,
+          "monto_total": 1137.9286,
+          "ticket_promedio": 59.4936,
+          "pct_uso_promocion": 0,
+          "afiliado_lealtad": 0
+        },
+        "categorias_principales": [
+          "antigripal",
+          "analgésico",
+          "gastrointestinal"
+        ],
+        "sucursales_principales": [
+          "Zona 1",
+          "Zona 10"
+        ],
+        "variables_representativas": [
+          "baja_frecuencia",
+          "bajo_monto",
+          "alta_recencia_inactivo"
+        ]
+      },
+      {
+        "segmento_id": 8,
+        "nombre": "En riesgo de inactividad",
+        "tamano": 11,
+        "porcentaje_clientes": 9.17,
+        "centroide_original": {
+          "recencia_dias": 298.8182,
+          "frecuencia_ventas": 15.9091,
+          "monto_total": 1030.9091,
+          "ticket_promedio": 63.0155,
+          "pct_uso_promocion": 0,
+          "afiliado_lealtad": 1
+        },
+        "categorias_principales": [
+          "antigripal",
+          "analgésico",
+          "gastrointestinal"
+        ],
+        "sucursales_principales": [
+          "Zona 10",
+          "Escuintla"
+        ],
+        "variables_representativas": [
+          "baja_frecuencia",
+          "bajo_monto",
+          "alta_recencia_inactivo",
+          "mayoria_lealtad"
+        ]
+      }
+    ]
+  },
+  "campanas_propuestas": [
+    {
+      "segmento_id": 1,
+      "nombre_segmento": "Clientes fieles de alto valor",
+      "objetivo": "Sostener la recurrencia y premiar la fidelidad del segmento",
+      "productos_foco": [
+        "analgésico",
+        "antigripal",
+        "gastrointestinal"
+      ],
+      "canal": "App / WhatsApp VIP y puntos dobles en sucursal",
+      "descuento_sugerido_pct": 5,
+      "mensaje": "Gracias por elegirnos en Zona 1: acumula doble beneficio en analgésico y antigripal y gastrointestinal durante este mes.",
+      "metrica_exito": "Tasa de recompra a 60 días >= 85 % y ticket promedio estable.",
+      "justificacion": "Segmento con 14 clientes (11.67%): recencia promedio 9.1 días, frecuencia 65.2 ventas y monto promedio Q5025.97. Categorías dominantes: analgésico, antigripal, gastrointestinal. Sucursal principal: Zona 1."
+    },
+    {
+      "segmento_id": 2,
+      "nombre_segmento": "Clientes fieles de alto valor",
+      "objetivo": "Sostener la recurrencia y premiar la fidelidad del segmento",
+      "productos_foco": [
+        "analgésico",
+        "antigripal",
+        "gastrointestinal"
+      ],
+      "canal": "App / WhatsApp VIP y puntos dobles en sucursal",
+      "descuento_sugerido_pct": 5,
+      "mensaje": "Gracias por elegirnos en Zona 1: acumula doble beneficio en analgésico y antigripal y gastrointestinal durante este mes.",
+      "metrica_exito": "Tasa de recompra a 60 días >= 85 % y ticket promedio estable.",
+      "justificacion": "Segmento con 22 clientes (18.33%): recencia promedio 17.3 días, frecuencia 43.1 ventas y monto promedio Q3049.25. Categorías dominantes: analgésico, antigripal, gastrointestinal. Sucursal principal: Zona 1."
+    },
+    {
+      "segmento_id": 3,
+      "nombre_segmento": "Compradores ocasionales",
+      "objetivo": "Aumentar frecuencia de visita trimestral",
+      "productos_foco": [
+        "analgésico",
+        "antigripal",
+        "gastrointestinal"
+      ],
+      "canal": "Correo informativo + recordatorio en caja",
+      "descuento_sugerido_pct": 10,
+      "mensaje": "En Escuintla tienes 10 % en tu segunda compra de analgésico dentro de los próximos 30 días.",
+      "metrica_exito": "Frecuencia trimestral (+1 visita) y tasa de canje >= 12 %.",
+      "justificacion": "Segmento con 27 clientes (22.5%): recencia promedio 18.5 días, frecuencia 30.3 ventas y monto promedio Q2318.13. Categorías dominantes: analgésico, antigripal, gastrointestinal. Sucursal principal: Escuintla."
+    },
+    {
+      "segmento_id": 4,
+      "nombre_segmento": "En riesgo de inactividad",
+      "objetivo": "Recuperar clientes con alta recencia antes del abandono definitivo",
+      "productos_foco": [
+        "antigripal",
+        "analgésico",
+        "antibiótico"
+      ],
+      "canal": "Correo + SMS personalizado",
+      "descuento_sugerido_pct": 15,
+      "mensaje": "Te extrañamos en Zona 1. Usa un cupón de 15 % en tu próxima compra de antigripal válido por 14 días.",
+      "metrica_exito": "Tasa de reactivación >= 20 % en 30 días y retorno de frecuencia.",
+      "justificacion": "Segmento con 8 clientes (6.67%): recencia promedio 222.8 días, frecuencia 17.6 ventas y monto promedio Q2059.25. Categorías dominantes: antigripal, analgésico, antibiótico. Sucursal principal: Zona 1."
+    },
+    {
+      "segmento_id": 5,
+      "nombre_segmento": "Compradores ocasionales",
+      "objetivo": "Aumentar frecuencia de visita trimestral",
+      "productos_foco": [
+        "analgésico",
+        "antigripal"
+      ],
+      "canal": "Correo informativo + recordatorio en caja",
+      "descuento_sugerido_pct": 10,
+      "mensaje": "En Quetzaltenango tienes 10 % en tu segunda compra de analgésico dentro de los próximos 30 días.",
+      "metrica_exito": "Frecuencia trimestral (+1 visita) y tasa de canje >= 12 %.",
+      "justificacion": "Segmento con 12 clientes (10%): recencia promedio 48.1 días, frecuencia 27.7 ventas y monto promedio Q1907.20. Categorías dominantes: analgésico, antigripal. Sucursal principal: Quetzaltenango."
+    },
+    {
+      "segmento_id": 6,
+      "nombre_segmento": "Compradores ocasionales",
+      "objetivo": "Aumentar frecuencia de visita trimestral",
+      "productos_foco": [
+        "antigripal",
+        "analgésico",
+        "gastrointestinal"
+      ],
+      "canal": "Correo informativo + recordatorio en caja",
+      "descuento_sugerido_pct": 10,
+      "mensaje": "En Escuintla tienes 10 % en tu segunda compra de antigripal dentro de los próximos 30 días.",
+      "metrica_exito": "Frecuencia trimestral (+1 visita) y tasa de canje >= 12 %.",
+      "justificacion": "Segmento con 12 clientes (10%): recencia promedio 44.5 días, frecuencia 18.6 ventas y monto promedio Q1180.50. Categorías dominantes: antigripal, analgésico, gastrointestinal. Sucursal principal: Escuintla."
+    },
+    {
+      "segmento_id": 7,
+      "nombre_segmento": "En riesgo de inactividad",
+      "objetivo": "Recuperar clientes con alta recencia antes del abandono definitivo",
+      "productos_foco": [
+        "antigripal",
+        "analgésico",
+        "gastrointestinal"
+      ],
+      "canal": "Correo + SMS personalizado",
+      "descuento_sugerido_pct": 15,
+      "mensaje": "Te extrañamos en Zona 1. Usa un cupón de 15 % en tu próxima compra de antigripal válido por 14 días.",
+      "metrica_exito": "Tasa de reactivación >= 20 % en 30 días y retorno de frecuencia.",
+      "justificacion": "Segmento con 14 clientes (11.67%): recencia promedio 251.2 días, frecuencia 18.4 ventas y monto promedio Q1137.93. Categorías dominantes: antigripal, analgésico, gastrointestinal. Sucursal principal: Zona 1."
+    },
+    {
+      "segmento_id": 8,
+      "nombre_segmento": "En riesgo de inactividad",
+      "objetivo": "Recuperar clientes con alta recencia antes del abandono definitivo",
+      "productos_foco": [
+        "antigripal",
+        "analgésico",
+        "gastrointestinal"
+      ],
+      "canal": "Correo + SMS personalizado",
+      "descuento_sugerido_pct": 15,
+      "mensaje": "Te extrañamos en Zona 10. Usa un cupón de 15 % en tu próxima compra de antigripal válido por 14 días.",
+      "metrica_exito": "Tasa de reactivación >= 20 % en 30 días y retorno de frecuencia.",
+      "justificacion": "Segmento con 11 clientes (9.17%): recencia promedio 298.8 días, frecuencia 15.9 ventas y monto promedio Q1030.91. Categorías dominantes: antigripal, analgésico, gastrointestinal. Sucursal principal: Zona 10."
+    }
+  ]
+}
