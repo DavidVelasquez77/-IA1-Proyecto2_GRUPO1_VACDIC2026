@@ -1,0 +1,51 @@
+# Despliegue de Farmacia y MCP Base de datos en PC2 (issue #7, extensible en #8).
+# Uso desde la raíz del repositorio:
+#   cp servers/basedatos/.env.example servers/basedatos/.env   # completar valores locales
+#   docker compose -f servers/basedatos/compose.yaml --env-file servers/basedatos/.env up -d --build
+#   docker compose -f servers/basedatos/compose.yaml --env-file servers/basedatos/.env logs -f farmacia
+#   docker compose -f servers/basedatos/compose.yaml --env-file servers/basedatos/.env down -v
+services:
+  farmacia:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: farmacia
+      POSTGRES_USER: ${FARMACIA_DB_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${FARMACIA_DB_ADMIN_PASSWORD:?Defina FARMACIA_DB_ADMIN_PASSWORD}
+      FARMACIA_FARMACEUTICO_PASSWORD: ${FARMACIA_FARMACEUTICO_PASSWORD:?Defina FARMACIA_FARMACEUTICO_PASSWORD}
+    ports:
+      - "${FARMACIA_DB_BIND:-127.0.0.1}:5433:5432"
+    volumes:
+      - farmacia_datos:/var/lib/postgresql/data
+      # Por defecto usa la copia versionada de base_datos_p2; en calificación se puede
+      # cambiar FARMACIA_PAQUETE_DIR a la carpeta farmacia/ nueva sin editar código.
+      - ${FARMACIA_PAQUETE_DIR:-../../db/farmacia/paquete}:/paquete:ro
+      - ../../db/farmacia/inventario_minimo.sql:/robotin/inventario_minimo.sql:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d farmacia"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  basedatos-mcp:
+    build:
+      context: ../..
+      dockerfile: servers/basedatos/Dockerfile
+    depends_on:
+      farmacia:
+        condition: service_healthy
+    environment:
+      PORT: "8004"
+      FARMACIA_FARMACEUTICO_DATABASE_URL: postgresql://robotin_farmaceutico:${FARMACIA_FARMACEUTICO_PASSWORD}@farmacia:5432/farmacia?sslmode=disable
+      ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Defina ROBOTIN_JWT_SECRET}
+      ROBOTIN_JWT_ISSUER: ${ROBOTIN_JWT_ISSUER:-robotin}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Defina ALLOWED_ORIGINS}
+      DB_QUERY_TIMEOUT_MS: ${DB_QUERY_TIMEOUT_MS:-5000}
+      DB_MAX_ROWS: ${DB_MAX_ROWS:-500}
+      DB_DEFAULT_LIMIT: ${DB_DEFAULT_LIMIT:-100}
+    ports:
+      - "${BASEDATOS_MCP_BIND:-0.0.0.0}:8004:8004"
+    restart: unless-stopped
+
+volumes:
+  farmacia_datos:
