@@ -1,0 +1,21 @@
+{
+  "fixture_only": true,
+  "reglas_version": "reglas-v1.0.0-fixture",
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-10-31",
+  "es_fixture": true,
+  "parametros": {
+    "algoritmo": "fpgrowth",
+    "granularidad": "producto_id",
+    "min_support": 0.02,
+    "min_confidence": 0.25,
+    "min_lift": 1.0,
+    "orden": [
+      "lift DESC",
+      "confianza DESC",
+      "soporte DESC",
+      "consecuente_id ASC"
+    ]
+  },
+  "note": "Métricas simuladas para probar el runner (#21). Gahel publica las reales en #18."
+}
