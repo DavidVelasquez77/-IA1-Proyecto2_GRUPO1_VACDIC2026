@@ -1,0 +1,110 @@
+:- begin_tests(medicina_motor).
+
+:- use_module('../motor').
+:- use_module('../hechos_auxiliar').
+:- use_module('../reglas_academicas').
+
+test(diagnostico_valido_trazable_y_exclusion) :-
+    motor:diagnosticar_json([fiebre_alta, odinofagia, exudado_amigdalar], 28, 70.0, false, [penicilina], [], Resp),
+    assertion(get_dict(estado, Resp, "resultado_valido")),
+    assertion(get_dict(requiere_referencia, Resp, false)),
+    get_dict(diagnosticos_compatibles, Resp, Comps),
+    assertion((member(C, Comps), get_dict(enfermedad_id, C, "faringitis_demo"))),
+    get_dict(diagnosticos_descartados, Resp, Descs),
+    assertion((member(D, Descs), get_dict(enfermedad_id, D, "resfriado_demo"))).
+
+test(diagnostico_paquete_auxiliar_gripe) :-
+    motor:diagnosticar_json(["fiebre", "dolor de cuerpo", "congestión", "tos"], 32, 70.0, false, [], [], Resp),
+    assertion(get_dict(estado, Resp, "resultado_valido")),
+    get_dict(diagnosticos_compatibles, Resp, Comps),
+    assertion((member(C, Comps), get_dict(enfermedad_id, C, "gripe"), get_dict(origen_dato, C, "auxiliar_paquete"))).
+
+test(diagnostico_sin_coincidencia) :-
+    motor:diagnosticar_json([sintoma_inexistente_xyz], 25, 65.0, false, [], [], Resp),
+    assertion(get_dict(estado, Resp, "sin_resultados")),
+    assertion(get_dict(motivo, Resp, "sin_coincidencias_clinicas")),
+    assertion(get_dict(diagnosticos_compatibles, Resp, [])).
+
+test(signo_alarma_prioriza_referencia_y_bloquea_recomendaciones) :-
+    motor:diagnosticar_json([fiebre_alta, dolor_abdominal_intenso, vomitos_persistentes], 25, 64.0, false, [], [], Resp),
+    assertion(get_dict(estado, Resp, "referencia_prioritaria")),
+    assertion(get_dict(requiere_referencia, Resp, true)),
+    assertion(get_dict(destino_referencia, Resp, "emergencias")),
+    assertion(get_dict(recomendaciones, Resp, [])),
+    get_dict(alarmas_detectadas, Resp, Alarmas),
+    assertion(Alarmas \= []).
+
+test(recomendar_con_alergia_descarta_y_no_inventa_dosis) :-
+    motor:recomendar_medicamento_json(faringitis_demo, 30, 68.0, false, [penicilina], [], Resp),
+    assertion(get_dict(estado, Resp, "resultado_valido")),
+    assertion(get_dict(es_simulado, Resp, true)),
+    get_dict(recomendaciones, Resp, Recs),
+    assertion((
+        member(R, Recs),
+        get_dict(principio_activo, R, "compuesto_analgesico_demo"),
+        get_dict(dosis_referencia, R, Dosis),
+        get_dict(disponible, Dosis, false),
+        get_dict(fuente_oficial, Dosis, @(none))
+    )),
+    get_dict(descartados, Resp, Descs),
+    assertion((
+        member(D, Descs),
+        get_dict(principio_activo, D, "betalactamico_demo"),
+        get_dict(categoria_descarte, D, "alergia")
+    )).
+
+test(recomendar_bloquea_por_edad_y_embarazo) :-
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 8, 28.0, false, [], [], RespEdad),
+    assertion(get_dict(estado, RespEdad, "resultado_valido")),
+    get_dict(descartados, RespEdad, DescEdad),
+    assertion((member(D1, DescEdad), get_dict(principio_activo, D1, "acido_acetilsalicilico"), get_dict(categoria_descarte, D1, "edad"))),
+    assertion((member(D2, DescEdad), get_dict(principio_activo, D2, "ibuprofeno"), get_dict(categoria_descarte, D2, "edad"))),
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 29, 62.0, true, [], [], RespEmb),
+    assertion(get_dict(estado, RespEmb, "resultado_valido")),
+    get_dict(recomendaciones, RespEmb, RecsEmb),
+    assertion((length(RecsEmb, 1), member(R, RecsEmb), get_dict(principio_activo, R, "paracetamol"))).
+
+test(recomendar_sin_fuente_oficial_devuelve_informacion_insuficiente) :-
+    motor:recomendar_medicamento_json(infeccion_sin_ficha_demo, 26, 60.0, true, [], [medicamento_previo_demo], Resp),
+    assertion(get_dict(estado, Resp, "informacion_insuficiente")),
+    assertion(get_dict(recomendaciones, Resp, [])),
+    get_dict(datos_faltantes, Resp, Falt),
+    assertion(Falt \= []).
+
+test(verificar_interacciones_documentadas_limpias_e_insuficientes) :-
+    motor:verificar_interacciones_json([warfarina, ibuprofeno], R1),
+    assertion(get_dict(estado, R1, "resultado_valido")),
+    get_dict(pares_con_interaccion, R1, P1),
+    assertion((member(X, P1), get_dict(gravedad, X, "alta"))),
+    motor:verificar_interacciones_json([paracetamol, amoxicilina], R2),
+    assertion(get_dict(estado, R2, "resultado_valido")),
+    get_dict(pares_sin_interaccion_documentada, R2, P2),
+    assertion(length(P2, 1)),
+    motor:verificar_interacciones_json([paracetamol, compuesto_sin_ficha_xyz], R3),
+    assertion(get_dict(estado, R3, "informacion_insuficiente")),
+    get_dict(pares_sin_fuente_suficiente, R3, P3),
+    assertion(length(P3, 1)).
+
+test(candidatos_alternativa_respeta_seguridad_y_alarma) :-
+    motor:candidatos_alternativa_json(aspirina, dolor_fiebre_demo, 30, 70.0, false, [salicilatos], [], Resp),
+    assertion(get_dict(estado, Resp, "resultado_valido")),
+    get_dict(candidatos_seguros, Resp, Cands),
+    assertion(\+ (member(C, Cands), get_dict(principio_activo, C, "acido_acetilsalicilico"))),
+    assertion((member(C2, Cands), get_dict(principio_activo, C2, "paracetamol"))),
+    motor:candidatos_alternativa_json(aspirina, cuadro_febril_alarma_demo, 30, 70.0, false, [], [], RespAlarma),
+    assertion(get_dict(estado, RespAlarma, "referencia_prioritaria")),
+    assertion(get_dict(candidatos_seguros, RespAlarma, [])).
+
+test(recursos_mcp_completos) :-
+    motor:recurso_enfermedades_json(Enfs),
+    get_dict(enfermedades, Enfs, Lista),
+    assertion(length(Lista, 15)),
+    motor:recurso_medicamento_json(paracetamol, Med),
+    assertion(get_dict(encontrado, Med, true)),
+    motor:recurso_medicamento_json(no_existe_xyz, MedNo),
+    assertion(get_dict(encontrado, MedNo, false)),
+    motor:recurso_signos_alarma_json(Al),
+    get_dict(signos_alarma, Al, CatAl),
+    assertion(CatAl \= []).
+
+:- end_tests(medicina_motor).
