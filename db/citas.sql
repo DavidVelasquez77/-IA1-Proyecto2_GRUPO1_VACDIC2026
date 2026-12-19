@@ -16,6 +16,17 @@ END
 $$;
 ALTER ROLE robotin_citas NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
+-- Rol del comando de reconciliación: ve todas las citas (BYPASSRLS) para cerrar
+-- casos de cualquier cliente, pero solo puede cambiar el estado y resolver casos.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'robotin_citas_reconciliador') THEN
+        CREATE ROLE robotin_citas_reconciliador LOGIN;
+    END IF;
+END
+$$;
+ALTER ROLE robotin_citas_reconciliador NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
+
 -- 2. Integridad de la cita.
 DO $$
 BEGIN
@@ -46,6 +57,8 @@ CREATE TABLE IF NOT EXISTS agenda.reconciliacion_calendar (
     creada_en timestamptz NOT NULL DEFAULT now(),
     resuelta_en timestamptz
 );
+-- Calendario del evento: permite resolver un alta revertida, que ya no tiene fila de cita.
+ALTER TABLE agenda.reconciliacion_calendar ADD COLUMN IF NOT EXISTS calendario_google text;
 
 -- 4. Claims de la transacción. El servidor los fija con set_config(..., true)
 --    a partir del JWT verificado; fuera de una transacción quedan vacíos.
@@ -73,8 +86,8 @@ REVOKE ALL ON FUNCTION agenda.ocupacion_sucursal(integer, timestamptz, timestamp
 
 -- 6. Permisos mínimos.
 REVOKE ALL ON SCHEMA agenda FROM PUBLIC;
-REVOKE ALL ON ALL TABLES IN SCHEMA agenda FROM PUBLIC, robotin_citas;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA agenda FROM PUBLIC, robotin_citas;
+REVOKE ALL ON ALL TABLES IN SCHEMA agenda FROM PUBLIC, robotin_citas, robotin_citas_reconciliador;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA agenda FROM PUBLIC, robotin_citas, robotin_citas_reconciliador;
 GRANT USAGE ON SCHEMA agenda TO robotin_citas;
 GRANT SELECT ON agenda.servicio, agenda.horario_atencion TO robotin_citas;
 GRANT SELECT, INSERT ON agenda.cita TO robotin_citas;
@@ -82,6 +95,11 @@ GRANT UPDATE (estado, asistio, google_event_id) ON agenda.cita TO robotin_citas;
 GRANT INSERT ON agenda.reconciliacion_calendar TO robotin_citas;
 GRANT EXECUTE ON FUNCTION agenda.claim_rol(), agenda.claim_cliente_id(), agenda.claim_sucursal_id() TO robotin_citas;
 GRANT EXECUTE ON FUNCTION agenda.ocupacion_sucursal(integer, timestamptz, timestamptz) TO robotin_citas;
+GRANT USAGE ON SCHEMA agenda TO robotin_citas_reconciliador;
+GRANT SELECT ON agenda.servicio, agenda.horario_atencion, agenda.cita TO robotin_citas_reconciliador;
+GRANT UPDATE (estado) ON agenda.cita TO robotin_citas_reconciliador;
+GRANT SELECT ON agenda.reconciliacion_calendar TO robotin_citas_reconciliador;
+GRANT UPDATE (resuelta_en, detalle) ON agenda.reconciliacion_calendar TO robotin_citas_reconciliador;
 DO $$
 BEGIN
     EXECUTE format('GRANT USAGE ON SEQUENCE %s TO robotin_citas', pg_get_serial_sequence('agenda.cita', 'cita_id'));

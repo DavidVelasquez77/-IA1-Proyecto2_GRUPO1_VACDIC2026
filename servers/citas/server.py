@@ -12,7 +12,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 
 from .auth import CLAVE_SCOPE, AuthOriginMiddleware, Identidad
 from .calendario import Calendario, CalendarioSimulado
-from .config import Config, load_config
+from .config import Config, ConfigError, load_config
 from .errores import CitasError
 from .repositorio import Repositorio
 from .servicio import CitasService
@@ -161,7 +161,10 @@ def crear_calendario(config: Config) -> Calendario:
 def crear_app(config: Config, servicio: CitasService | None = None) -> Any:
     """App ASGI protegida con JWT y Origin; sin estado entre peticiones."""
     if servicio is None:
-        servicio = CitasService(config, Repositorio(config.database_url), crear_calendario(config))
+        # El lock por sucursal y día se retiene mientras se llama a Google (hasta 3 llamadas con timeout).
+        espera_ms = int((config.calendar_timeout_s * 3 + 5) * 1000)
+        repositorio = Repositorio(config.database_url, statement_timeout_ms=espera_ms + 10000, lock_timeout_ms=espera_ms)
+        servicio = CitasService(config, repositorio, crear_calendario(config))
     # Origin lo valida AuthOriginMiddleware contra ALLOWED_ORIGINS; el host lo fija el despliegue.
     app = crear_servidor(servicio).streamable_http_app(
         streamable_http_path="/mcp", stateless_http=True, host=config.host, transport_security=_seguridad_transporte()
@@ -178,7 +181,10 @@ def _seguridad_transporte():
 def main() -> None:
     import uvicorn
 
-    config = load_config()
+    try:
+        config = load_config()
+    except ConfigError as error:
+        raise SystemExit(f"Configuración de Citas incompleta: {error}") from None
     print(f"MCP Citas en http://{config.host}:{config.port}/mcp (calendario: {config.calendar_mode})")
     uvicorn.run(crear_app(config), host=config.host, port=config.port, log_level="warning")
 

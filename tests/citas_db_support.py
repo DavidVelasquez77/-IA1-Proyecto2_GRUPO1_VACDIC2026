@@ -46,7 +46,10 @@ class CitasDatabase:
             conn.execute(CITAS_SQL.read_text(encoding="utf-8"))
             conn.execute(f"ALTER ROLE robotin_citas PASSWORD '{self.app_password}'")
             conn.execute(f'GRANT CONNECT ON DATABASE "{self.name}" TO robotin_citas')
+            conn.execute(f"ALTER ROLE robotin_citas_reconciliador PASSWORD '{self.app_password}'")
+            conn.execute(f'GRANT CONNECT ON DATABASE "{self.name}" TO robotin_citas_reconciliador')
         self.app_url = _with_db(ADMIN_URL, self.name, "robotin_citas", self.app_password)
+        self.reconciliador_url = _with_db(ADMIN_URL, self.name, "robotin_citas_reconciliador", self.app_password)
 
     def admin(self):
         return self.psycopg.connect(self.admin_url, autocommit=True)

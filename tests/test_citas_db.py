@@ -55,6 +55,23 @@ class CitasDatabaseTests(unittest.TestCase):
         self.assertEqual(row, (False, False, False, False))
         self.assertNotIn("robotin_citas", owners)
 
+    def test_reconciler_role_only_changes_state_and_cases(self) -> None:
+        cita = self.seed(15, 1, "2026-12-22 09:00-06", "2026-12-22 09:15-06")
+        with self.db.admin() as conn:
+            row = conn.execute(
+                "SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = 'robotin_citas_reconciliador'"
+            ).fetchone()
+        self.assertEqual(row, (False, False, False, True))
+        with self.db.psycopg.connect(self.db.reconciliador_url) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM agenda.cita").fetchone()[0], 1)
+            conn.execute("UPDATE agenda.cita SET estado = 'cancelada' WHERE cita_id = %s", (cita,))
+            conn.rollback()
+            for sql in ("UPDATE agenda.cita SET cliente_id = 27", "DELETE FROM agenda.cita",
+                        "INSERT INTO agenda.reconciliacion_calendar (operacion, detalle) VALUES ('alta', 'x')"):
+                with self.assertRaises(self.db.psycopg.errors.InsufficientPrivilege, msg=sql):
+                    conn.execute(sql)
+                conn.rollback()
+
     def test_rls_scopes_rows_by_role(self) -> None:
         a = self.seed(15, 1, "2026-12-22 09:00-06", "2026-12-22 09:15-06")
         b = self.seed(27, 1, "2026-12-22 10:00-06", "2026-12-22 10:15-06")

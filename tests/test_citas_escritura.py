@@ -11,11 +11,31 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
+from contextlib import contextmanager
+
+import psycopg
+
 from citas_db_support import CitasDatabase, requires_database
-from citas_mcp_support import crear_servicio, insertar_cita
+from citas_mcp_support import TEST_ORIGIN, ServidorCitas, crear_servicio, insertar_cita, token
 from servers.citas.auth import Identidad
 from servers.citas.calendario import evento_id
 from servers.citas.errores import CitasError
+from servers.citas.reconciliar import Reconciliador
+from servers.citas.repositorio import Repositorio
+
+
+class RepositorioConCommitFallido(Repositorio):
+    """Simula que la conexión se cae justo al confirmar la siguiente escritura."""
+
+    fallar = False
+
+    @contextmanager
+    def transaccion(self, identidad):
+        with super().transaccion(identidad) as tx:
+            yield tx
+            if self.fallar:
+                self.fallar = False
+                raise psycopg.OperationalError("conexión perdida en COMMIT (simulada)")
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "citas"
 CLIENTE_15 = Identidad("usuario-demo-15", "cliente", cliente_id=15)
@@ -151,11 +171,12 @@ class EscriturasTests(unittest.TestCase):
         self.assertIn("obtener", self.calendario.llamadas)
         self.assertEqual(self.filas()[0][2], "confirmada")
 
-    def test_timeout_del_alta_sin_evento_revierte(self):
+    def test_timeout_del_alta_sin_evento_revierte_y_vigila_el_evento(self):
         self.calendario.timeouts.add("insertar")
         self.assertError("CALENDAR_UNAVAILABLE", self.agendar_base)
         self.assertEqual(self.filas(), [])
-        self.assertEqual(self.casos(), [])
+        # Si Google termina creando el evento después, la reconciliación lo elimina.
+        self.assertEqual([c[1] for c in self.casos()], ["alta"])
 
     def test_timeout_del_alta_sin_poder_verificar_deja_caso(self):
         self.calendario.timeouts.add("insertar")
@@ -236,6 +257,159 @@ class EscriturasTests(unittest.TestCase):
     def test_asistencia_de_cita_cancelada_se_rechaza(self):
         insertar_cita(self.db, 70009, 15, 1, "toma_presion", "2026-12-21T07:00-06:00", "2026-12-21T07:15-06:00", "cancelada")
         self.assertError("ESTADO_INVALIDO", self.servicio.registrar_asistencia, FARMA_1, 70009, True)
+
+
+@requires_database
+class FallosDeCommitYReconciliacionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db = CitasDatabase()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db.drop()
+
+    def setUp(self):
+        self.db.reset_citas()
+        self.servicio, self.calendario, self.reloj = crear_servicio(self.db.app_url)
+        self.repo = RepositorioConCommitFallido(self.db.app_url)
+        self.servicio.repo = self.repo
+        self.reconciliador = Reconciliador(self.db.reconciliador_url, self.calendario)
+
+    def filas(self):
+        with self.db.admin() as conn:
+            return conn.execute("SELECT cita_id, estado FROM agenda.cita ORDER BY cita_id").fetchall()
+
+    def casos_abiertos(self):
+        with self.db.admin() as conn:
+            return conn.execute("SELECT operacion FROM agenda.reconciliacion_calendar WHERE resuelta_en IS NULL").fetchall()
+
+    def agendar(self):
+        return self.servicio.agendar_cita(CLIENTE_15, "toma_presion", "1", "2026-12-22T09:00:00-06:00")
+
+    def test_commit_fallido_del_alta_elimina_el_evento_y_registra_el_caso(self):
+        self.repo.fallar = True
+        with self.assertRaises(CitasError) as ctx:
+            self.agendar()
+        self.assertEqual(ctx.exception.code, "DB_UNAVAILABLE")
+        self.assertTrue(ctx.exception.respuesta()["reconciliacion_pendiente"])
+        self.assertEqual(self.filas(), [])
+        self.assertEqual(self.calendario.eventos, {})
+        self.assertEqual(self.casos_abiertos(), [("alta",)])
+        self.assertEqual(self.reconciliador.ejecutar().resueltos, 1)
+        self.assertEqual(self.casos_abiertos(), [])
+
+    def test_commit_fallido_al_cancelar_se_completa_con_la_reconciliacion(self):
+        cita = self.agendar()["cita_id"]
+        self.repo.fallar = True
+        with self.assertRaises(CitasError) as ctx:
+            self.servicio.cancelar_cita(CLIENTE_15, cita)
+        self.assertEqual(ctx.exception.code, "DB_UNAVAILABLE")
+        self.assertTrue(ctx.exception.respuesta()["reconciliacion_pendiente"])
+        self.assertEqual(self.filas(), [(cita, "confirmada")])
+        self.assertEqual(self.calendario.eventos, {})
+        resumen = self.reconciliador.ejecutar()
+        self.assertEqual((resumen.resueltos, resumen.abiertos), (1, 0))
+        self.assertEqual(self.filas(), [(cita, "cancelada")])
+
+    def test_timeout_al_cancelar_con_evento_ya_borrado_termina_la_cancelacion(self):
+        cita = self.agendar()["cita_id"]
+        self.calendario.timeouts.add("eliminar")
+        self.calendario.aplicar_antes_de_timeout = True
+        with self.assertRaises(CitasError):
+            self.servicio.cancelar_cita(CLIENTE_15, cita)
+        self.calendario.timeouts.clear()
+        self.reconciliador.ejecutar()
+        self.assertEqual(self.filas(), [(cita, "cancelada")])
+
+    def test_timeout_al_cancelar_sin_borrar_deja_la_cita_confirmada(self):
+        cita = self.agendar()["cita_id"]
+        self.calendario.timeouts.add("eliminar")
+        with self.assertRaises(CitasError):
+            self.servicio.cancelar_cita(CLIENTE_15, cita)
+        self.calendario.timeouts.clear()
+        self.reconciliador.ejecutar()
+        self.assertEqual(self.filas(), [(cita, "confirmada")])
+        self.assertEqual(len(self.calendario.eventos), 1)
+
+    def test_evento_que_aparece_tras_un_timeout_del_alta_se_elimina(self):
+        self.calendario.timeouts.add("insertar")
+        with self.assertRaises(CitasError) as ctx:
+            self.agendar()
+        self.assertTrue(ctx.exception.respuesta()["reconciliacion_pendiente"])
+        self.calendario.timeouts.clear()
+        # Google termina de crear el evento después de responder con timeout.
+        self.calendario.eventos[(CAL_1, evento_id(1))] = {"inicio": None, "fin": None, "titulo": "", "privado": {}}
+        self.reconciliador.ejecutar()
+        self.assertEqual(self.calendario.eventos, {})
+
+    def test_asistencia_pendiente_se_copia_al_evento(self):
+        cita = self.agendar()["cita_id"]
+        self.reloj.valor = momento("2026-12-22T09:20:00-06:00")
+        self.calendario.fallas.add("actualizar")
+        self.assertFalse(self.servicio.registrar_asistencia(FARMA_1, cita, True)["calendar_sincronizado"])
+        self.calendario.fallas.clear()
+        self.reconciliador.ejecutar()
+        self.assertEqual(self.calendario.eventos[(CAL_1, evento_id(cita))]["privado"]["asistencia"], "atendida")
+
+    def test_calendar_caido_deja_el_caso_abierto(self):
+        cita = self.agendar()["cita_id"]
+        self.calendario.timeouts.add("eliminar")
+        with self.assertRaises(CitasError):
+            self.servicio.cancelar_cita(CLIENTE_15, cita)
+        self.calendario.fallas.add("obtener")
+        resumen = self.reconciliador.ejecutar()
+        self.assertEqual((resumen.resueltos, resumen.abiertos), (0, 1))
+        self.assertEqual(self.casos_abiertos(), [("cancelacion",)])
+
+
+@requires_database
+class EscriturasPorMcpTests(unittest.TestCase):
+    """Las escrituras por Streamable HTTP toman la identidad del JWT, no de los argumentos."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.db = CitasDatabase()
+        servicio, _, _ = crear_servicio(cls.db.app_url)
+        cls.servidor = ServidorCitas(servicio).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.servidor.stop()
+        cls.db.drop()
+
+    def llamar(self, jwt_token: str, herramienta: str, argumentos: dict):
+        import asyncio
+
+        from fastmcp import Client
+        from fastmcp.client.transports import StreamableHttpTransport
+
+        async def run():
+            transporte = StreamableHttpTransport(self.servidor.url, headers={"Authorization": f"Bearer {jwt_token}", "Origin": TEST_ORIGIN})
+            async with Client(transporte) as client:
+                return await client.call_tool(herramienta, argumentos, raise_on_error=False)
+
+        return asyncio.run(run())
+
+    def test_reserva_y_cancelacion_propias_y_ajenas(self):
+        cliente_15 = token("cliente", sub="usuario-demo-15", cliente_id=15)
+        cliente_27 = token("cliente", sub="usuario-demo-27", cliente_id=27)
+        reserva = self.llamar(cliente_15, "agendar_cita",
+                              {"servicio": "toma_presion", "sucursal": "1", "inicio": "2026-12-22T09:00:00-06:00", "cliente_id": 27})
+        self.assertFalse(reserva.is_error, reserva.structured_content)
+        self.assertEqual((reserva.structured_content["cliente_id"], reserva.structured_content["aviso"]), (15, "CLIENTE_ID_IGNORADO"))
+        cita = reserva.structured_content["cita_id"]
+        traslape = self.llamar(cliente_27, "agendar_cita", {"servicio": "toma_presion", "sucursal": "1", "inicio": "2026-12-22T09:10:00-06:00"})
+        self.assertEqual(traslape.structured_content["error_code"], "HORARIO_NO_DISPONIBLE")
+        ajena = self.llamar(cliente_27, "cancelar_cita", {"cita_id": cita})
+        self.assertTrue(ajena.is_error)
+        self.assertEqual(ajena.structured_content["error_code"], "CITA_NO_ENCONTRADA")
+        gerente = self.llamar(token("gerente"), "cancelar_cita", {"cita_id": cita})
+        self.assertEqual(gerente.structured_content["error_code"], "FORBIDDEN_ROLE")
+        propia = self.llamar(cliente_15, "cancelar_cita", {"cita_id": cita})
+        self.assertEqual(propia.structured_content, {"estado": "cancelada", "cita_id": cita, "calendar_sincronizado": True})
+        with self.db.admin() as conn:
+            self.assertEqual(conn.execute("SELECT cliente_id, estado, creada_por FROM agenda.cita").fetchall(), [(15, "cancelada", "usuario-demo-15")])
 
 
 if __name__ == "__main__":

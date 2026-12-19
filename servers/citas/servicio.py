@@ -218,11 +218,12 @@ class CitasService:
         }
 
     # Escrituras (Robotín pide confirmación antes; aquí se vuelve a autorizar y validar todo)
-    def _reconciliar(self, identidad: Identidad, cita_id: int | None, evento: str | None, operacion: str, detalle: str) -> bool:
+    def _reconciliar(self, identidad: Identidad, cita_id: int | None, evento: str | None, operacion: str, detalle: str,
+                     calendario: str | None) -> bool:
         """Registra un caso pendiente en una transacción aparte; si la base no responde, devuelve False."""
         try:
             with self.repo.transaccion(identidad) as tx:
-                tx.registrar_reconciliacion(cita_id, evento, operacion, detalle)
+                tx.registrar_reconciliacion(cita_id, evento, operacion, detalle, calendario)
             return True
         except CitasError:
             return False
@@ -256,6 +257,7 @@ class CitasService:
         evento = None
         evento_creado = False
         calendario = None
+        cita_id = None
         try:
             with self.repo.transaccion(identidad) as tx:
                 srv = self._servicio(tx, servicio_txt)
@@ -289,15 +291,21 @@ class CitasService:
                 evento_creado = self._crear_evento(identidad, calendario, evento, cita_id, srv, suc, intervalo)
         except CitasError as error:
             if error.code == "DB_UNAVAILABLE" and evento_creado:
-                # Calendar ya tiene el evento pero la cita no se guardó: se deshace y se deja el caso.
-                try:
-                    self.calendario.eliminar(calendario, evento)
-                    detalle = "commit fallido; evento eliminado"
-                except CalendarioError:
-                    detalle = "commit fallido; eliminar evento pendiente"
-                pendiente = self._reconciliar(identidad, None, evento, "alta", detalle)
-                raise CitasError("DB_UNAVAILABLE", reconciliacion_pendiente=pendiente) from None
-            raise
+                # El COMMIT pudo aplicarse aunque la conexión fallara: se comprueba antes de borrar el evento.
+                guardada = self._cita_guardada(identidad, cita_id)
+                if guardada is None:
+                    # Sin base no se puede decidir ni registrar: se conserva el evento (no se pierde una cita real).
+                    raise CitasError("DB_UNAVAILABLE", reconciliacion_pendiente=False) from None
+                if not guardada:
+                    try:
+                        self.calendario.eliminar(calendario, evento)
+                        detalle = "commit fallido; evento eliminado"
+                    except CalendarioError:
+                        detalle = "commit fallido; eliminar evento pendiente"
+                    pendiente = self._reconciliar(identidad, cita_id, evento, "alta", detalle, calendario)
+                    raise CitasError("DB_UNAVAILABLE", reconciliacion_pendiente=pendiente) from None
+            else:
+                raise
         respuesta = {
             "estado": "confirmada",
             "cita_id": cita_id,
@@ -313,6 +321,13 @@ class CitasService:
             respuesta["aviso"] = aviso
         return respuesta
 
+    def _cita_guardada(self, identidad: Identidad, cita_id: int) -> bool | None:
+        try:
+            with self.repo.transaccion(identidad) as tx:
+                return tx.cita_visible(cita_id)
+        except CitasError:
+            return None
+
     def _crear_evento(self, identidad: Identidad, calendario: str, evento: str, cita_id: int,
                       srv: dict[str, Any], suc: dict[str, Any], intervalo) -> bool:
         """Crea el evento sin datos personales. Un timeout se verifica con obtener antes de decidir."""
@@ -325,9 +340,10 @@ class CitasService:
                 if self.calendario.obtener(calendario, evento) is not None:
                     return True
             except CalendarioError:
-                pendiente = self._reconciliar(identidad, cita_id, evento, "alta", "timeout al crear; eliminar si aparece")
-                raise CitasError("CALENDAR_UNAVAILABLE", MENSAJE_ALTA, reconciliacion_pendiente=pendiente) from None
-            raise CitasError("CALENDAR_UNAVAILABLE", MENSAJE_ALTA) from None
+                pass
+            # La cita se revierte; si el evento aparece más tarde, la reconciliación lo elimina.
+            pendiente = self._reconciliar(identidad, cita_id, evento, "alta", "timeout al crear; eliminar si aparece", calendario)
+            raise CitasError("CALENDAR_UNAVAILABLE", MENSAJE_ALTA, reconciliacion_pendiente=pendiente) from None
         except CalendarioError:
             raise CitasError("CALENDAR_UNAVAILABLE", MENSAJE_ALTA) from None
 
@@ -336,6 +352,7 @@ class CitasService:
         cita_id = self._cita_id(cita_id)
         eliminado = False
         evento = None
+        calendario = None
         try:
             with self.repo.transaccion(identidad) as tx:
                 cita = tx.cita_para_cambio(cita_id)
@@ -361,11 +378,11 @@ class CitasService:
                     eliminado = True
                 tx.actualizar_cita(cita_id, "cancelada", cita["asistio"])
         except _Pendiente as caso:
-            pendiente = self._reconciliar(identidad, cita_id, evento, "cancelacion", str(caso))
+            pendiente = self._reconciliar(identidad, cita_id, evento, "cancelacion", str(caso), calendario)
             raise CitasError("CALENDAR_UNAVAILABLE", MENSAJE_CAMBIO, reconciliacion_pendiente=pendiente) from None
         except CitasError as error:
             if error.code == "DB_UNAVAILABLE" and eliminado:
-                pendiente = self._reconciliar(identidad, cita_id, evento, "cancelacion", "evento eliminado; commit fallido")
+                pendiente = self._reconciliar(identidad, cita_id, evento, "cancelacion", "evento eliminado; commit fallido", calendario)
                 raise CitasError("DB_UNAVAILABLE", reconciliacion_pendiente=pendiente) from None
             raise
         return {"estado": "cancelada", "cita_id": cita_id, "calendar_sincronizado": True}
@@ -393,7 +410,7 @@ class CitasService:
             except CalendarioError:
                 # PostgreSQL es la fuente de verdad: el dato queda guardado y se reintenta en la reconciliación.
                 sincronizado = False
-                self._reconciliar(identidad, cita_id, cita["google_event_id"], "asistencia", f"marcar {estado}")
+                self._reconciliar(identidad, cita_id, cita["google_event_id"], "asistencia", f"marcar {estado}", calendario)
         return {"estado": estado, "cita_id": cita_id, "asistio": asistio, "calendar_sincronizado": sincronizado}
 
 

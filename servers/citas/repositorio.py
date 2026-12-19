@@ -43,6 +43,8 @@ class Repositorio:
                     ),
                 )
                 yield Transaccion(conn)
+        except psycopg.errors.LockNotAvailable:
+            raise CitasError("DB_UNAVAILABLE", "Hay otra reserva en curso para esa sucursal y día. Intente de nuevo.") from None
         except psycopg.OperationalError:
             raise CitasError("DB_UNAVAILABLE") from None
         finally:
@@ -182,9 +184,13 @@ class Transaccion:
             "UPDATE agenda.cita SET estado = %s, asistio = %s WHERE cita_id = %s", (estado, asistio, cita_id)
         )
 
-    def registrar_reconciliacion(self, cita_id: int | None, evento: str | None, operacion: str, detalle: str) -> None:
+    def registrar_reconciliacion(self, cita_id: int | None, evento: str | None, operacion: str, detalle: str,
+                                 calendario: str | None = None) -> None:
         self.conn.execute(
-            "INSERT INTO agenda.reconciliacion_calendar (cita_id, google_event_id, operacion, detalle)"
-            " VALUES (%s, %s, %s, %s)",
-            (cita_id, evento, operacion, detalle),
+            "INSERT INTO agenda.reconciliacion_calendar (cita_id, google_event_id, operacion, detalle, calendario_google)"
+            " VALUES (%s, %s, %s, %s, %s)",
+            (cita_id, evento, operacion, detalle, calendario),
         )
+
+    def cita_visible(self, cita_id: int) -> bool:
+        return self._uno("SELECT 1 AS existe FROM agenda.cita WHERE cita_id = %s", (cita_id,)) is not None
