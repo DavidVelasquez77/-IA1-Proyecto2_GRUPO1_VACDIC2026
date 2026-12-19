@@ -1,0 +1,33 @@
+name: Marketing MCP
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-marketing:
+    name: Probar Marketing MCP (TypeScript + ONNX + K-means)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: servers/marketing/package-lock.json
+      - name: Instalar dependencias
+        working-directory: servers/marketing
+        run: npm ci --no-audit --no-fund
+      - name: Compilar TypeScript
+        working-directory: servers/marketing
+        run: npm run build
+      - name: Ejecutar Vitest (unitarias, paridad ONNX, roles y MCP)
+        working-directory: servers/marketing
+        run: npm test
+      - name: Construir imagen Docker (Debian slim con glibc para onnxruntime-node)
+        run: docker build -f servers/marketing/Dockerfile -t robotin-marketing:ci .
