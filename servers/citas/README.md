@@ -65,6 +65,9 @@ Comportamiento:
 
 ### Evidencia con la cuenta de prueba
 
+Resultado de la prueba del 20 de diciembre: [evidencias/oauth-prueba-real.md](evidencias/oauth-prueba-real.md).
+
+
 1. Con un token de cliente (`token_prueba cliente --cliente-id 15`), llamar `agendar_cita` desde Inspector. La respuesta debe traer `invitacion.estado: "enviada"`.
 2. En el buzón de prueba, capturar la invitación recibida. En el calendario de la sucursal, capturar el evento único con su asistente y el recordatorio configurado.
 3. Para probar que no hay duplicados, repetir la invitación del mismo evento: con un caso `invitacion` abierto (por ejemplo, desconectando la red al reservar) ejecutar la reconciliación dos veces y comprobar que el buzón recibe una sola invitación.
