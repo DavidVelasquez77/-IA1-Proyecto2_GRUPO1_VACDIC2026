@@ -13,6 +13,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from .auth import CLAVE_SCOPE, AuthOriginMiddleware, Identidad
 from .calendario import Calendario, CalendarioSimulado
 from .config import Config, ConfigError, load_config
+from .correos import DirectorioCorreos, DirectorioFijo
 from .errores import CitasError
 from .repositorio import Repositorio
 from .servicio import CitasService
@@ -155,7 +156,18 @@ def crear_calendario(config: Config) -> Calendario:
         from .calendario_google import CalendarioGoogle
 
         return CalendarioGoogle.desde_archivo(config.google_credentials_file, config.calendar_timeout_s)
+    if config.calendar_mode == "oauth":
+        from .calendario_oauth import CalendarioGoogleOAuth
+
+        return CalendarioGoogleOAuth.desde_archivo(config.oauth_token_file, config.calendar_timeout_s)
     return CalendarioSimulado()
+
+
+def crear_directorio(config: Config) -> DirectorioCorreos | None:
+    """Correos solo si las invitaciones están activas; el archivo vive fuera del repositorio."""
+    if not config.invitaciones:
+        return None
+    return DirectorioFijo.desde_archivo(config.correos_file)
 
 
 def crear_app(config: Config, servicio: CitasService | None = None) -> Any:
