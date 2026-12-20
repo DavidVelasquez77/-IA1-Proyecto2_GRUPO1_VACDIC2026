@@ -101,7 +101,37 @@ Después de la cita, el farmacéutico indica si el cliente asistió. La cita pas
 
 ## 6. Pipeline de análisis
 
-**Pendiente: Bruce, con los tiempos medidos en #26.** Entradas, comando, cambio a otra base, ubicación de reportes y artefactos y cómo verificar el identificador de la corrida.
+El pipeline prepara los datos y los artefactos de análisis fuera del chat. Lo usa quien opera el sistema, no el cliente. La guía completa está en [`fase2/README.md`](../fase2/README.md).
+
+**Entradas.**
+- La base PostgreSQL de Farmacia, cuya dirección se indica en la variable `FASE2_DATABASE_URL` y nunca en archivos.
+- La carpeta de CSV de práctica, que se usa para el reporte de calidad.
+
+**Comando.** Desde la raíz del proyecto, con el entorno de `requirements-fase2.txt` activo:
+
+```bash
+export FASE2_DATABASE_URL='postgresql://<usuario>:<clave>@<host>:<puerto>/farmacia'
+python -m fase2.pipeline --config fase2/config.integrado.example.yaml --validar   # solo revisa la configuración
+python -m fase2.pipeline --config fase2/config.integrado.example.yaml --run-id corrida-001
+```
+
+**Cambiar a otra base o a otro corte.** Copie la configuración, apunte `FASE2_DATABASE_URL` a la otra base y cambie `fecha_corte` y `origen.practica.directorio`. No hace falta tocar código.
+
+**Dónde quedan los resultados.** Cada corrida crea `salidas/fase2/<run_id>/` con:
+
+| Ruta | Contenido |
+| --- | --- |
+| `run.json` | Estado, etapa fallida si la hubo, duración, corte y entradas usadas, sin contraseñas. |
+| `logs/<etapa>.log` | Salida de cada etapa. |
+| `limpieza/reporte_calidad.md` | Qué se conservó, corrigió, descartó o quedó en cuarentena, con su motivo. |
+| `paquete/models/manifest.json` | Artefactos para Marketing, con el `run_id` y el corte. Solo existe si todo terminó bien. |
+| `paquete/reportes/` | Reportes de calidad y de pronóstico e `indice.json` con las huellas SHA-256. |
+
+**Verificar la corrida.** El `run_id` de `run.json`, el de `paquete/models/manifest.json` y el de `paquete/reportes/indice.json` deben coincidir. Ese identificador, junto con el corte, es el que se entrega a Diego para cargar los modelos en Marketing.
+
+**Si algo falla.** El código de salida indica qué pasó: `2` configuración inválida, `3` base o carpeta inaccesible, `4` falló una etapa y `5` falta una salida o no cumple su contrato. `run.json` nombra la etapa que falló y en ese caso no se publica paquete.
+
+> Tiempos medidos con una copia local de Farmacia: unos 20 s en total, 19 s de ellos en el pronóstico. Se actualizan con la corrida limpia de #26.
 
 ## 7. Evidencias y capturas
 
