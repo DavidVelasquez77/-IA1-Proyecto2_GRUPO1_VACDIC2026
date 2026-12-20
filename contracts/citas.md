@@ -36,7 +36,8 @@ La identidad del cliente viene del token; **Citas no tiene FK hacia Farmacia**. 
 | Horario por servicio, sucursal y día ISO (`dia_semana` 1 = lunes … 7 = domingo) y calendario de la sucursal | PostgreSQL `agenda.horario_atencion` | Define cuándo se atiende y qué calendario se consulta. |
 | Propiedad (`cliente_id`), sucursal, intervalo, estado, asistencia y vínculo `google_event_id` | PostgreSQL `agenda.cita` | **Fuente de verdad** de la cita. RLS y la restricción de exclusión viven aquí. |
 | Agenda visible del personal y bloques ocupados ajenos a Robotín (reuniones, cierres, eventos manuales) | Google Calendar | Se consulta con `freebusy` y se resta de la disponibilidad. |
-| Evento de la cita | Google Calendar | Refleja la cita confirmada. Guarda `cita_id` en `extendedProperties.private`; nunca guarda el correo ni el nombre del cliente en el título. |
+| Evento de la cita | Google Calendar | Refleja la cita confirmada. Guarda `cita_id` en `extendedProperties.private`; nunca guarda el correo ni el nombre del cliente en el título. Con invitaciones (#31), el correo del cliente es el único asistente del evento. |
+| Correo del cliente para invitaciones | Archivo local fuera del repositorio (`CITAS_CORREOS_FILE`) hasta acordar la fuente oficial | No viaja en el JWT ni en los argumentos. Ver §11. |
 
 ### Esquema `agenda` usado por el contrato
 
@@ -115,6 +116,10 @@ Lee los bloques de `agenda.horario_atencion` del día ISO, resta las citas activ
 * **Farmacéutico:** `cliente_id` es obligatorio (entero positivo) y `sucursal` debe coincidir con su `sucursal_id`.
 * **Gerente:** `FORBIDDEN_ROLE`.
 * Respuesta exitosa: `estado: "confirmada"`, `cita_id`, `servicio_id`, `sucursal_id`, `inicio`, `fin`, `calendar_sincronizado: true`. Solo se informa éxito cuando la fila quedó guardada **y** vinculada a su evento.
+* **Invitación (#31, solo con `CITAS_INVITACIONES=si`):** después de guardar la cita se invita al cliente con su correo registrado y se fija el recordatorio. La respuesta agrega `invitacion` con `estado`:
+  * `"enviada"` con `recordatorio_min`.
+  * `"sin_correo"`, `"no_enviada"` o `"pendiente"` con `mensaje`, y `reconciliacion_pendiente` en los dos últimos. En estos casos también va `aviso: "SIN_INVITACION"`, salvo que ya exista otro aviso.
+  * Una invitación fallida **no** deshace la cita. El correo nunca se devuelve.
 
 ### 5.4 `mis_citas()`
 
@@ -250,7 +255,7 @@ sequenceDiagram
 | Calendar eliminó el evento, pero falla el `COMMIT` de la cancelación | Registra el caso. La reconciliación termina la cancelación local. | `DB_UNAVAILABLE` con `reconciliacion_pendiente: true` |
 | Calendar falla al registrar asistencia | El dato local queda guardado. | Éxito con `calendar_sincronizado: false` |
 
-Los casos se guardan en una tabla propia `agenda.reconciliacion_calendar` (`cita_id`, `google_event_id`, `calendario_google`, `operacion`, `detalle`, `creada_en`, `resuelta_en`) que se crea en `db/citas.sql` (#11). El comando `python -m servers.citas.reconciliar` compara cada caso con `events.get` y deja BD y Calendar coherentes: elimina eventos huérfanos de altas revertidas, termina cancelaciones cuyo evento ya no existe y copia la asistencia pendiente. Corre con el rol `robotin_citas_reconciliador`, que ve todas las citas pero solo puede cambiar `estado` y resolver casos. Un timeout del alta sin evento visible también se registra, por si Google termina creándolo después. Si el `COMMIT` del alta falla, el servidor comprueba primero si la cita quedó guardada antes de eliminar el evento. Los mensajes de error nunca incluyen IDs de calendario, tokens ni correos.
+Los casos se guardan en una tabla propia `agenda.reconciliacion_calendar` (`cita_id`, `google_event_id`, `calendario_google`, `operacion`, `detalle`, `creada_en`, `resuelta_en`) que se crea en `db/citas.sql` (#11). El comando `python -m servers.citas.reconciliar` compara cada caso con `events.get` y deja BD y Calendar coherentes: elimina eventos huérfanos de altas revertidas, termina cancelaciones cuyo evento ya no existe copia la asistencia pendiente y reintenta las invitaciones (`operacion = 'invitacion'`) solo si la cita sigue confirmada y el correo aún no es asistente. Corre con el rol `robotin_citas_reconciliador`, que ve todas las citas pero solo puede cambiar `estado` y resolver casos. Un timeout del alta sin evento visible también se registra, por si Google termina creándolo después. Si el `COMMIT` del alta falla, el servidor comprueba primero si la cita quedó guardada antes de eliminar el evento. Los mensajes de error nunca incluyen IDs de calendario, tokens ni correos.
 
 ## 9. Catálogo de errores
 
@@ -358,5 +363,5 @@ Un error se devuelve como resultado MCP con `isError: true` y el cuerpo de la se
 | Tema | Con quién |
 | --- | --- |
 | Verificar nombres y tipos de argumentos con el simulador de #12 (`sucursal: str`, `cita_id: int`, `cliente_id: int \| None`) | David |
-| Origen del correo del cliente para la invitación de #31, fuera de respuestas y trazas | David y Diego |
+| Origen oficial del correo del cliente para la invitación de #31. Mientras tanto se usa `CITAS_CORREOS_FILE` con correos de prueba | David y Diego |
 | Confirmar el dominio de `agenda.cita.estado` y los servicios reales cuando el auxiliar publique el paquete actualizado | Bruce, al cargar `citas/` en #11 |
