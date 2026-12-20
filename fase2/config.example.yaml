@@ -8,6 +8,11 @@ origen:
     url_env: FASE2_DATABASE_URL
     esquema: farmacia
     # tablas: [venta, detalle_venta, producto, sucursal, inventario]   # se cuentan al arrancar
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+    ventas_completas: false
+    inventario_disponibilidad_verificada: false
   practica:
     directorio: fase2/docs/muestras/limpia   # Cambiar por la carpeta practica/ del paquete
     formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]
@@ -17,6 +22,17 @@ salida:
 
 fecha_corte: "2026-11-29"
 zona_horaria: America/Guatemala
+
+quiebres:
+  ventana_semanas: 8
+  historia_minima: 6
+  cambio_relativo: 0.30
+  cambio_minimo_unidades: 3
+
+compras:
+  nivel_servicio: 0.95
+  plazo_reposicion_semanas: 2
+  minimo_errores_sigma: 2
 
 etapas:
   limpieza:
@@ -37,7 +53,18 @@ etapas:
     salidas_obligatorias: [pronostico-compras-ejemplo.csv]
     parametros:
       horizonte_semanas: 4
-      modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
+      modelos: [ingenuo, ridge, bosque_aleatorio]
+      modelo_elegido: auto
+      respaldo_ingenuo: true
+      historia_minima_semanas: 12
+      ventana_historia_semanas: 26
+      cortes_temporales: 4
+      paso_cortes_semanas: 4
+      ridge_alpha: 10.0
+      bosque:
+        arboles: 50
+        profundidad_maxima: 8
+        semilla: 23
   compras:
     modo: simulada                      # Gahel (#32)
     fixture_dir: tests/fixtures/pipeline/compras
