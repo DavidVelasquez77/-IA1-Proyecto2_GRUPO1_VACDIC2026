@@ -59,6 +59,10 @@ CREATE TABLE IF NOT EXISTS agenda.reconciliacion_calendar (
 );
 -- Calendario del evento: permite resolver un alta revertida, que ya no tiene fila de cita.
 ALTER TABLE agenda.reconciliacion_calendar ADD COLUMN IF NOT EXISTS calendario_google text;
+-- Invitaciones por OAuth (#31): una invitación no confirmada queda como caso propio.
+ALTER TABLE agenda.reconciliacion_calendar DROP CONSTRAINT IF EXISTS reconciliacion_calendar_operacion_check;
+ALTER TABLE agenda.reconciliacion_calendar ADD CONSTRAINT reconciliacion_calendar_operacion_check
+    CHECK (operacion IN ('alta', 'cancelacion', 'asistencia', 'invitacion'));
 
 -- 4. Claims de la transacción. El servidor los fija con set_config(..., true)
 --    a partir del JWT verificado; fuera de una transacción quedan vacíos.
