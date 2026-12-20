@@ -56,7 +56,7 @@ Una cuenta de servicio no puede agregar asistentes sin delegación de dominio. P
 Comportamiento:
 
 * La invitación se envía **después** de guardar la cita. Robotín ya pidió confirmación antes de `agendar_cita`, y una invitación fallida no deshace la cita.
-* El recordatorio se fija en el evento (correo y emergente con la misma anticipación). Google aplica los recordatorios del organizador; cada invitado puede cambiar los suyos en su calendario. Esto se debe anotar al revisar la evidencia.
+* El recordatorio (correo y emergente con `CITAS_RECORDATORIO_MIN` de anticipación) se guarda en el evento de la cuenta organizadora y es lo que se ve en el calendario de la sucursal. Google no impone esos recordatorios al invitado: el cliente recibe los recordatorios por defecto de su propio calendario y puede cambiarlos. La evidencia debe mostrar el recordatorio en la cuenta organizadora y anotar qué recibió el buzón de prueba.
 * Si el cliente no tiene un correo válido, la cita se reserva con `invitacion.estado: "sin_correo"` y `aviso: "SIN_INVITACION"`.
 * Si Google falla o no responde, se registra un caso `invitacion` para la reconciliación. Antes de reintentar se comprueba si el correo ya es asistente, así no se duplica la invitación.
 * Al cancelar, el evento se elimina con `sendUpdates=all`: el invitado recibe la cancelación y no queda ninguna invitación activa ligada a la cita.
@@ -66,7 +66,7 @@ Comportamiento:
 
 1. Con un token de cliente (`token_prueba cliente --cliente-id 15`), llamar `agendar_cita` desde Inspector. La respuesta debe traer `invitacion.estado: "enviada"`.
 2. En el buzón de prueba, capturar la invitación recibida. En el calendario de la sucursal, capturar el evento único con su asistente y el recordatorio configurado.
-3. Volver a ejecutar la reconciliación y comprobar que no llega una segunda invitación.
+3. Para probar que no hay duplicados, repetir la invitación del mismo evento: con un caso `invitacion` abierto (por ejemplo, desconectando la red al reservar) ejecutar la reconciliación dos veces y comprobar que el buzón recibe una sola invitación.
 4. Llamar `cancelar_cita` y capturar el aviso de cancelación en el buzón y el evento eliminado.
 5. Ocultar en todas las capturas el correo, los IDs de calendario y los tokens.
 
