@@ -17,11 +17,13 @@ services:
       INVENTORY_MODE: ${INVENTORY_MODE:-fixture}
       INVENTORY_FIXTURE_PATH: ${INVENTORY_FIXTURE_PATH:-/app/servers/medicina/fixtures/inventario_simulado.json}
       BASE_DATOS_MCP_URL: ${BASE_DATOS_MCP_URL:-http://127.0.0.1:8004/mcp}
+      BASE_DATOS_TIMEOUT_MS: ${BASE_DATOS_TIMEOUT_MS:-7000}
       MEDICINA_SERVICE_SUB: ${MEDICINA_SERVICE_SUB:-svc-medicina}
-      MEDICINA_SERVICE_ORIGIN: ${MEDICINA_SERVICE_ORIGIN:-http://127.0.0.1:8001}
-      INVENTORY_TIMEOUT_SECONDS: ${INVENTORY_TIMEOUT_SECONDS:-5.0}
+      MEDICINA_SERVICE_ORIGIN: ${MEDICINA_SERVICE_ORIGIN:-}
       INVENTORY_MAX_PAGES: ${INVENTORY_MAX_PAGES:-5}
       INVENTORY_PAGE_LIMIT: ${INVENTORY_PAGE_LIMIT:-100}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${MEDICINA_MCP_BIND:-0.0.0.0}:8001:8001"
     restart: unless-stopped

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 class ConfigError(ValueError):
@@ -46,6 +47,33 @@ def _parse_origins(raw: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(origins))
 
 
+def validate_base_datos_mcp_url(raw_url: str) -> str:
+    """Valida que BASE_DATOS_MCP_URL sea http(s)://.../mcp sin query ni fragmentos."""
+    cleaned = raw_url.strip()
+    if not cleaned:
+        raise ConfigError("BASE_DATOS_MCP_URL es obligatorio cuando INVENTORY_MODE='mcp'")
+    parsed = urlsplit(cleaned)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        raise ConfigError("BASE_DATOS_MCP_URL debe iniciar con http:// o https:// e incluir host")
+    if parsed.query or parsed.fragment:
+        raise ConfigError("BASE_DATOS_MCP_URL no debe incluir query string ni fragmento")
+    normalized_path = parsed.path.rstrip("/")
+    if not normalized_path.endswith("/mcp"):
+        raise ConfigError("BASE_DATOS_MCP_URL debe terminar en /mcp")
+    return cleaned.rstrip("/")
+
+
+def validate_optional_origin(raw_origin: str) -> str:
+    """Valida MEDICINA_SERVICE_ORIGIN si fue configurado."""
+    cleaned = raw_origin.strip().rstrip("/")
+    if not cleaned:
+        return ""
+    parsed = urlsplit(cleaned)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc or parsed.path or parsed.query or parsed.fragment:
+        raise ConfigError("MEDICINA_SERVICE_ORIGIN debe ser un origen válido (ej. http://pc1-gahel.tailnet.example:8001)")
+    return cleaned
+
+
 @dataclass(frozen=True)
 class MedicinaConfig:
     host: str
@@ -63,6 +91,10 @@ class MedicinaConfig:
     inventory_max_pages: int
     inventory_page_limit: int
     prolog_dir: Path
+
+    @property
+    def base_datos_timeout_ms(self) -> int:
+        return int(round(self.inventory_timeout_seconds * 1000))
 
 
 def load_config() -> MedicinaConfig:
@@ -88,10 +120,30 @@ def load_config() -> MedicinaConfig:
     fixture_raw = os.getenv("INVENTORY_FIXTURE_PATH", "").strip()
     inventory_fixture_path = Path(fixture_raw) if fixture_raw else default_fixture
 
-    base_datos_mcp_url = os.getenv("BASE_DATOS_MCP_URL", "http://127.0.0.1:8004/mcp").strip()
+    base_datos_raw = os.getenv("BASE_DATOS_MCP_URL", "").strip()
+    if inventory_mode == "mcp":
+        base_datos_mcp_url = validate_base_datos_mcp_url(base_datos_raw)
+    else:
+        base_datos_mcp_url = (
+            validate_base_datos_mcp_url(base_datos_raw)
+            if base_datos_raw
+            else "http://127.0.0.1:8004/mcp"
+        )
+
     service_sub = os.getenv("MEDICINA_SERVICE_SUB", "svc-medicina").strip() or "svc-medicina"
-    service_origin = os.getenv("MEDICINA_SERVICE_ORIGIN", "http://127.0.0.1:8001").strip().rstrip("/")
-    inventory_timeout_seconds = _env_float("INVENTORY_TIMEOUT_SECONDS", 5.0, min_val=0.5, max_val=60.0)
+    if inventory_mode == "mcp" and not service_sub.startswith("svc-"):
+        raise ConfigError("MEDICINA_SERVICE_SUB debe iniciar con 'svc-' (ej. 'svc-medicina')")
+
+    service_origin = validate_optional_origin(os.getenv("MEDICINA_SERVICE_ORIGIN", ""))
+
+    if os.getenv("BASE_DATOS_TIMEOUT_MS", "").strip():
+        timeout_ms = _env_int("BASE_DATOS_TIMEOUT_MS", 7000, min_val=500, max_val=60000)
+        inventory_timeout_seconds = timeout_ms / 1000.0
+    elif os.getenv("INVENTORY_TIMEOUT_SECONDS", "").strip():
+        inventory_timeout_seconds = _env_float("INVENTORY_TIMEOUT_SECONDS", 7.0, min_val=0.5, max_val=60.0)
+    else:
+        inventory_timeout_seconds = 7.0
+
     inventory_max_pages = _env_int("INVENTORY_MAX_PAGES", 5, min_val=1, max_val=50)
     inventory_page_limit = _env_int("INVENTORY_PAGE_LIMIT", 100, min_val=1, max_val=500)
 

@@ -22,7 +22,12 @@ from .auth import (
     current_identity,
 )
 from .config import ConfigError, MedicinaConfig, load_config
-from .inventory import FixtureInventoryProvider, InventoryProvider, InventoryService
+from .inventory import (
+    BaseDatosMCPInventoryProvider,
+    FixtureInventoryProvider,
+    InventoryProvider,
+    InventoryService,
+)
 from .prolog_adapter import (
     DiagnosticarInput,
     InteraccionesInput,
@@ -241,9 +246,19 @@ class MedicinaService:
 def build_inventory_provider(config: MedicinaConfig) -> InventoryProvider:
     if config.inventory_mode == "fixture":
         return FixtureInventoryProvider(config.inventory_fixture_path)
-    raise ConfigError(
-        "INVENTORY_MODE='mcp' se completará al conectar Base de datos (#9); use INVENTORY_MODE=fixture en #5."
-    )
+    if config.inventory_mode == "mcp":
+        try:
+            return BaseDatosMCPInventoryProvider(
+                config.base_datos_mcp_url,
+                jwt_secret=config.jwt_secret,
+                jwt_issuer=config.jwt_issuer,
+                service_sub=config.service_sub,
+                service_origin=config.service_origin,
+                timeout_seconds=config.inventory_timeout_seconds,
+            )
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc
+    raise ConfigError("INVENTORY_MODE debe ser 'fixture' o 'mcp'")
 
 
 def create_mcp_server(service: MedicinaService) -> MCPServer:
