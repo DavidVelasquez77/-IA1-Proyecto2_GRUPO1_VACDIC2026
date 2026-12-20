@@ -196,7 +196,8 @@ class ExecutionTests(RunnerTestCase):
         self.assertEqual(run["estado"], "completada")
         self.assertEqual([e["nombre"] for e in run["etapas"]],
                          ["limpieza", "pronostico", "compras", "reglas", "abandono", "empaquetar"])
-        self.assertIn("compras/orden-proveedor-demo.csv", run["etapas"][2]["archivos"])
+        exported = {Path(path).as_posix() for path in run["etapas"][2]["archivos"]}
+        self.assertIn("compras/orden-proveedor-demo.csv", exported)
         manifest = json.loads((run_dir / "paquete/models/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["run_id"], "run-prueba-001")
         self.assertEqual(manifest["fecha_corte"], "2026-11-29")
