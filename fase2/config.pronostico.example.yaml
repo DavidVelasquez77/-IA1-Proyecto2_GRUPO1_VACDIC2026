@@ -1,0 +1,57 @@
+# Configuración mínima para que Bruce invoque solo la etapa real de pronóstico.
+# Copie a un archivo local; configure FASE2_DATABASE_URL fuera de este YAML.
+version: 1
+
+origen:
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+    tablas: [venta, detalle_venta, producto, laboratorio, sucursal, inventario, promocion, abastecimiento, evento_sucursal, reporte_epidemiologico]
+  practica:
+    directorio: tests/fixtures/pipeline/limpieza
+    formatos_fecha: ["%Y-%m-%d"]
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+    ventas_completas: false
+    inventario_disponibilidad_verificada: false
+
+salida:
+  directorio: salidas/fase2
+
+fecha_corte: "2026-11-29"
+zona_horaria: America/Guatemala
+
+quiebres:
+  ventana_semanas: 8
+  historia_minima: 6
+  cambio_relativo: 0.30
+  cambio_minimo_unidades: 3
+
+compras:
+  nivel_servicio: 0.95
+  plazo_reposicion_semanas: 2
+  minimo_errores_sigma: 2
+
+etapas:
+  pronostico:
+    modo: real
+    comando: [python, -m, fase2.pronostico]
+    usa_postgres: true
+    depende_de: []
+    timeout_s: 900
+    salidas_obligatorias: [pronostico_compras.csv, metricas_pronostico.csv, reporte-quiebres-pronostico.html]
+    parametros:
+      horizonte_semanas: 4
+      modelos: [ingenuo, ridge, bosque_aleatorio]
+      modelo_elegido: auto
+      respaldo_ingenuo: true
+      historia_minima_semanas: 12
+      ventana_historia_semanas: 26
+      cortes_temporales: 4
+      paso_cortes_semanas: 4
+      ridge_alpha: 10.0
+      bosque:
+        arboles: 50
+        profundidad_maxima: 8
+        semilla: 23
