@@ -317,3 +317,199 @@ def build_panel(config: ForecastConfig, tables: dict[str, pd.DataFrame]) -> tupl
         "supuesto_timestamp": "venta.fecha es timestamp sin zona y se asigna a semana local America/Guatemala, según configuración",
     })
     return panel.sort_values(["producto_id", "sucursal_id", "week_start"]).reset_index(drop=True), audits, quality
+
+
+def contextual_evidence(
+    product_id: int,
+    branch_id: int,
+    week_start: date,
+    tables: dict[str, pd.DataFrame],
+    panel_row: pd.Series,
+) -> list[str]:
+    """Busca evidencia retrospectiva; nunca se entrega al constructor de predictores."""
+    end = week_start + timedelta(days=6)
+    evidence: list[str] = []
+    inv = tables["inventario"].copy()
+    if not inv.empty:
+        inv["fecha"] = pd.to_datetime(inv["fecha"]).dt.date
+        matches = inv[(inv["producto_id"] == product_id) & (inv["sucursal_id"] == branch_id) & (inv["fecha"] <= end)]
+        if not matches.empty:
+            row = matches.sort_values("fecha").iloc[-1]
+            evidence.append(f"inventario#{int(row['inventario_id'])}: foto {row['fecha']} existencias={int(row['existencias'])}")
+
+    promotion = tables["promocion"]
+    if not promotion.empty:
+        product = tables["producto"].loc[tables["producto"]["producto_id"] == product_id].iloc[0]
+        match = promotion[
+            (promotion["fecha_inicio"] <= end) & (promotion["fecha_fin"] >= week_start) &
+            (promotion["sucursal_id"].isna() | (promotion["sucursal_id"] == branch_id)) &
+            (promotion["producto_id"].eq(product_id) | (promotion["producto_id"].isna() & promotion["categoria"].eq(product["categoria"])))
+        ]
+        for row in match.itertuples(index=False):
+            evidence.append(f"promocion#{int(row.promocion_id)}: vigencia {row.fecha_inicio}–{row.fecha_fin}, descuento={float(row.descuento_pct):g}%")
+
+    supply = tables["abastecimiento"]
+    if not supply.empty:
+        order_date = pd.to_datetime(supply["fecha_pedido"]).dt.date
+        delivery_date = pd.to_datetime(supply["fecha_entrega"]).dt.date
+        mask = (supply["producto_id"] == product_id) & (supply["sucursal_id"] == branch_id) & (
+            order_date.between(week_start, end) | delivery_date.between(week_start, end)
+        )
+        for row in supply[mask].itertuples(index=False):
+            evidence.append(f"abastecimiento#{int(row.abastecimiento_id)}: pedido={row.fecha_pedido}, entrega={row.fecha_entrega}, estado={row.estado}")
+
+    events = tables["evento"]
+    if not events.empty:
+        event = events[(events["sucursal_id"] == branch_id) & (events["fecha_inicio"] <= end) &
+                       (events["fecha_fin"].isna() | (events["fecha_fin"] >= week_start))]
+        for row in event.itertuples(index=False):
+            evidence.append(f"evento_sucursal#{int(row.evento_id)}: {row.tipo}, intervalo={row.fecha_inicio}–{row.fecha_fin or 'abierto'}")
+
+    epi = tables["epidemiologia"]
+    if not epi.empty and str(panel_row.get("region_norm", "")):
+        epi = epi.copy()
+        epi["region_norm"] = epi["region"].map(_normal_region)
+        region_match = epi[(epi["region_norm"] == panel_row.get("region_norm")) & (pd.to_datetime(epi["semana_inicio"]).dt.date == week_start)]
+        if len(region_match) == 1:
+            row = region_match.iloc[0]
+            evidence.append(f"reporte_epidemiologico#{int(row['reporte_id'])}: semana={week_start}, casos_ira={int(row['casos_ira'])}")
+        elif len(region_match) > 1:
+            evidence.append(f"reporte_epidemiologico: coincidencia ambigua ({len(region_match)} filas); no atribuida")
+
+    return evidence
+
+
+def context_join_audits(panel: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> list[dict[str, Any]]:
+    """Comprueba joins retrospectivos agregados sin expandir filas del panel."""
+    panel_rows = panel[["producto_id", "sucursal_id", "week_start", "cantidad", "importe_neto"]].copy()
+    keys = ["producto_id", "sucursal_id", "week_start"]
+    promo_hits: list[tuple[int, int, date]] = []
+    promotions = tables["promocion"]
+    if not promotions.empty:
+        panel_end = panel[["producto_id", "sucursal_id", "week_start", "week_end", "categoria"]]
+        for promo in promotions.itertuples(index=False):
+            product_match = panel_end["producto_id"].eq(int(promo.producto_id)) if not pd.isna(promo.producto_id) else panel_end["categoria"].eq(promo.categoria)
+            branch_match = pd.Series(True, index=panel_end.index) if pd.isna(promo.sucursal_id) else panel_end["sucursal_id"].eq(int(promo.sucursal_id))
+            active = (panel_end["week_start"] <= promo.fecha_fin) & (panel_end["week_end"] >= promo.fecha_inicio)
+            matched = panel_end[product_match & branch_match & active]
+            promo_hits.extend((int(r.producto_id), int(r.sucursal_id), r.week_start) for r in matched.itertuples(index=False))
+
+    supply_hits: list[tuple[int, int, date]] = []
+    supply = tables["abastecimiento"]
+    for row in supply.itertuples(index=False):
+        for value in (row.fecha_pedido, row.fecha_entrega):
+            if pd.isna(value):
+                continue
+            event_week = _week_start(value)
+            supply_hits.append((int(row.producto_id), int(row.sucursal_id), event_week))
+
+    event_hits: list[tuple[int, int, date]] = []
+    events = tables["evento"]
+    panel_end = panel[["producto_id", "sucursal_id", "week_start", "week_end"]]
+    for event in events.itertuples(index=False):
+        active = panel_end["sucursal_id"].eq(int(event.sucursal_id)) & (panel_end["week_end"] >= event.fecha_inicio)
+        if not pd.isna(event.fecha_fin):
+            active &= panel_end["week_start"] <= event.fecha_fin
+        matched = panel_end[active]
+        event_hits.extend((int(r.producto_id), int(r.sucursal_id), r.week_start) for r in matched.itertuples(index=False))
+
+    epi_hits: list[tuple[int, int, date]] = []
+    epi = tables["epidemiologia"].copy()
+    if not epi.empty:
+        epi["region_norm"] = epi["region"].map(_normal_region)
+        epi["week_start"] = pd.to_datetime(epi["semana_inicio"]).dt.date
+        region_counts = epi.groupby(["region_norm", "week_start"]).size().reset_index(name="n")
+        valid = region_counts[region_counts["n"] == 1][["region_norm", "week_start"]]
+        matched = panel[["producto_id", "sucursal_id", "week_start", "region_norm"]].drop_duplicates().merge(
+            valid, on=["region_norm", "week_start"], how="inner", validate="many_to_one",
+        )
+        epi_hits.extend((int(r.producto_id), int(r.sucursal_id), r.week_start) for r in matched.itertuples(index=False))
+
+    sources = {
+        "promocion (retrospectivo)": (promo_hits, keys),
+        "abastecimiento (retrospectivo)": (supply_hits, keys),
+        "evento_sucursal (retrospectivo)": (event_hits, keys),
+        "reporte_epidemiologico (retrospectivo)": (epi_hits, keys),
+    }
+    audits: list[dict[str, Any]] = []
+    for name, (hits, join_keys) in sources.items():
+        raw = pd.DataFrame(hits, columns=join_keys)
+        duplicate_count = int(len(raw) - len(raw.drop_duplicates(join_keys))) if not raw.empty else 0
+        right = raw.drop_duplicates(join_keys).assign(_evidencia=1) if not raw.empty else pd.DataFrame(columns=join_keys + ["_evidencia"])
+        joined = panel_rows.merge(right, on=join_keys, how="left", validate="one_to_one")
+        audit = _audit_join(name, panel_rows, joined, unmatched=int(joined["_evidencia"].isna().sum()), key_duplicates=duplicate_count)
+        audit["fuente_registros_antes_de_agregar"] = int(len(raw))
+        audit["matches_agregados"] = int(len(right))
+        audits.append(audit)
+    return audits
+
+
+def build_context_index(panel: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> dict[tuple[int, int, date], list[str]]:
+    """Precalcula evidencia por serie-semana para evitar releer tablas por alerta."""
+    index: dict[tuple[int, int, date], list[str]] = {
+        (int(r.producto_id), int(r.sucursal_id), r.week_start): []
+        for r in panel[["producto_id", "sucursal_id", "week_start"]].itertuples(index=False)
+    }
+    inv = tables["inventario"].copy()
+    if not inv.empty:
+        inv["fecha"] = pd.to_datetime(inv["fecha"]).dt.date
+        for (product_id, branch_id), group in inv.groupby(["producto_id", "sucursal_id"]):
+            group = group.sort_values("fecha")
+            dates = group["fecha"].tolist()
+            records = list(group.itertuples(index=False))
+            series_weeks = panel[(panel["producto_id"] == product_id) & (panel["sucursal_id"] == branch_id)][["week_start"]]
+            for week_start in series_weeks["week_start"]:
+                key = (int(product_id), int(branch_id), week_start)
+                found = bisect_right(dates, week_start + timedelta(days=6)) - 1
+                if found >= 0:
+                    row = records[found]
+                    index[key].append(f"inventario#{int(row.inventario_id)}: foto {row.fecha} existencias={int(row.existencias)}")
+
+    promo_frame = tables["promocion"]
+    if not promo_frame.empty:
+        for promo in promo_frame.itertuples(index=False):
+            product_match = panel["producto_id"].eq(int(promo.producto_id)) if not pd.isna(promo.producto_id) else panel["categoria"].eq(promo.categoria)
+            branch_match = pd.Series(True, index=panel.index) if pd.isna(promo.sucursal_id) else panel["sucursal_id"].eq(int(promo.sucursal_id))
+            date_match = (panel["week_start"] <= promo.fecha_fin) & (panel["week_end"] >= promo.fecha_inicio)
+            for r in panel[product_match & branch_match & date_match][["producto_id", "sucursal_id", "week_start"]].itertuples(index=False):
+                index[(int(r.producto_id), int(r.sucursal_id), r.week_start)].append(
+                    f"promocion#{int(promo.promocion_id)}: vigencia {promo.fecha_inicio}–{promo.fecha_fin}, descuento={float(promo.descuento_pct):g}%"
+                )
+
+    supply = tables["abastecimiento"]
+    for row in supply.itertuples(index=False):
+        for event_date in (row.fecha_pedido, row.fecha_entrega):
+            if pd.isna(event_date):
+                continue
+            week = _week_start(event_date)
+            key = (int(row.producto_id), int(row.sucursal_id), week)
+            if key in index:
+                index[key].append(f"abastecimiento#{int(row.abastecimiento_id)}: pedido={row.fecha_pedido}, entrega={row.fecha_entrega}, estado={row.estado}")
+
+    events = tables["evento"]
+    for event in events.itertuples(index=False):
+        branch_weeks = panel[panel["sucursal_id"] == event.sucursal_id]
+        active = branch_weeks["week_end"] >= event.fecha_inicio
+        if not pd.isna(event.fecha_fin):
+            active &= branch_weeks["week_start"] <= event.fecha_fin
+        for r in branch_weeks[active][["producto_id", "sucursal_id", "week_start"]].itertuples(index=False):
+            index[(int(r.producto_id), int(r.sucursal_id), r.week_start)].append(
+                f"evento_sucursal#{int(event.evento_id)}: {event.tipo}, intervalo={event.fecha_inicio}–{event.fecha_fin or 'abierto'}"
+            )
+
+    epi = tables["epidemiologia"].copy()
+    if not epi.empty:
+        epi["region_norm"] = epi["region"].map(_normal_region)
+        epi["week_start"] = pd.to_datetime(epi["semana_inicio"]).dt.date
+        counts = epi.groupby(["region_norm", "week_start"]).size().reset_index(name="n")
+        unique = epi.merge(counts[counts["n"] == 1][["region_norm", "week_start"]],
+                           on=["region_norm", "week_start"], how="inner", validate="one_to_one")
+        keyed = panel[["producto_id", "sucursal_id", "week_start", "region_norm"]].merge(
+            unique[["region_norm", "week_start", "reporte_id", "casos_ira"]],
+            on=["region_norm", "week_start"], how="inner", validate="many_to_one",
+        )
+        for row in keyed.itertuples(index=False):
+            index[(int(row.producto_id), int(row.sucursal_id), row.week_start)].append(
+                f"reporte_epidemiologico#{int(row.reporte_id)}: semana={row.week_start}, casos_ira={int(row.casos_ira)}"
+            )
+    return index
