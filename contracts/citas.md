@@ -37,7 +37,7 @@ La identidad del cliente viene del token; **Citas no tiene FK hacia Farmacia**. 
 | Propiedad (`cliente_id`), sucursal, intervalo, estado, asistencia y vínculo `google_event_id` | PostgreSQL `agenda.cita` | **Fuente de verdad** de la cita. RLS y la restricción de exclusión viven aquí. |
 | Agenda visible del personal y bloques ocupados ajenos a Robotín (reuniones, cierres, eventos manuales) | Google Calendar | Se consulta con `freebusy` y se resta de la disponibilidad. |
 | Evento de la cita | Google Calendar | Refleja la cita confirmada. Guarda `cita_id` en `extendedProperties.private`; nunca guarda el correo ni el nombre del cliente en el título. Con invitaciones (#31), el correo del cliente es el único asistente del evento. |
-| Correo del cliente para invitaciones | Archivo local fuera del repositorio (`CITAS_CORREOS_FILE`) hasta acordar la fuente oficial | No viaja en el JWT ni en los argumentos. Ver §11. |
+| Correo del cliente para invitaciones | Archivo local fuera del repositorio (`CITAS_CORREOS_FILE`) | No viaja en el JWT ni en los argumentos. `farmacia.cliente.correo` no se expone en las vistas de análisis ni en el MCP Base de datos. Ver §11. |
 
 ### Esquema `agenda` usado por el contrato
 
@@ -120,6 +120,7 @@ Lee los bloques de `agenda.horario_atencion` del día ISO, resta las citas activ
   * `"enviada"` con `recordatorio_min`.
   * `"sin_correo"`, `"no_enviada"` o `"pendiente"` con `mensaje`, y `reconciliacion_pendiente` en los dos últimos. En estos casos también va `aviso: "SIN_INVITACION"`, salvo que ya exista otro aviso.
   * Una invitación fallida **no** deshace la cita. El correo nunca se devuelve.
+  * El evento tiene un solo asistente: invitar reemplaza `attendees` por el correo del cliente.
 
 ### 5.4 `mis_citas()`
 
@@ -363,5 +364,5 @@ Un error se devuelve como resultado MCP con `isError: true` y el cuerpo de la se
 | Tema | Con quién |
 | --- | --- |
 | Verificar nombres y tipos de argumentos con el simulador de #12 (`sucursal: str`, `cita_id: int`, `cliente_id: int \| None`) | David |
-| Origen oficial del correo del cliente para la invitación de #31. Mientras tanto se usa `CITAS_CORREOS_FILE` con correos de prueba | David y Diego |
+| Origen del correo del cliente para #31. **Acordado con Diego:** se mantiene `CITAS_CORREOS_FILE` fuera del repositorio. Si después se lee de Farmacia, será con un rol y una vista exclusivos de Citas, nunca por el MCP Base de datos ni por las vistas de Marketing. Falta la confirmación de David para Robotín | David |
 | Confirmar el dominio de `agenda.cita.estado` y los servicios reales cuando el auxiliar publique el paquete actualizado | Bruce, al cargar `citas/` en #11 |

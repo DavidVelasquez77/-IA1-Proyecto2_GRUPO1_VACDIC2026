@@ -61,6 +61,7 @@ Comportamiento:
 * Si Google falla o no responde, se registra un caso `invitacion` para la reconciliación. Antes de reintentar se comprueba si el correo ya es asistente, así no se duplica la invitación.
 * Al cancelar, el evento se elimina con `sendUpdates=all`: el invitado recibe la cancelación y no queda ninguna invitación activa ligada a la cita.
 * El correo no aparece en las respuestas, los registros ni los casos de reconciliación.
+* Cada cita tiene un solo invitado: la invitación reemplaza la lista de asistentes del evento por el correo del cliente. Si alguien agrega otro asistente a mano en Calendar, una nueva invitación o la reconciliación lo quitarán.
 
 ### Evidencia con la cuenta de prueba
 
