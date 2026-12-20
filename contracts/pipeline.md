@@ -100,6 +100,8 @@ Lo escribe el runner al publicar el paquete. Marketing comprueba que `run_id` y 
 
 Ejemplo: [fase2/docs/muestras/manifest.ejemplo.json](../fase2/docs/muestras/manifest.ejemplo.json).
 
+**Compatibilidad con el cargador de Marketing (#10, `servers/marketing/src/artifacts.ts`).** El cargador lee `run_id` y `fecha_corte` en la raíz del manifiesto. Además, acepta rutas opcionales en `abandono.{model_path, metrics_path}` y `reglas.{rules_path, metrics_path}`. Si no las encuentra, usa `abandono/model.onnx`, `abandono/metrics.json`, `reglas/reglas.json` y `reglas/metrics.json`. El runner publica siempre esas mismas rutas fijas, así que no escribe las claves opcionales; `artefactos.*` es informativo, con versiones y huellas. La versión del modelo se lee de `metrics.json`: el runner acepta `modelo_version` o `version_modelo`, y Marketing usa `version_modelo`. Lo verifica `tests/test_pipeline_integracion.py`.
+
 ## 5. Etapas e interfaz común
 
 | Orden | Etapa | Dueño | Depende de | Salidas obligatorias |

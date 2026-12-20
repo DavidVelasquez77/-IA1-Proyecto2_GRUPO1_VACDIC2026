@@ -133,6 +133,36 @@ class IntegracionRunnerTests(RunnerTestCase):
         # Los modelos para Marketing siguen en paquete/models sin cambios de formato.
         self.assertTrue((self.run_dir("run-reportes") / "paquete/models/manifest.json").is_file())
 
+    def test_paquete_coincide_con_el_cargador_de_marketing(self) -> None:
+        # artifacts.ts lee run_id/fecha_corte en la raíz y, sin rutas opcionales, estas rutas fijas.
+        code, output = run_cli("--config", self.write_config(), "--run-id", "run-marketing")
+        self.assertEqual(code, EXIT_OK, output)
+        models = self.run_dir("run-marketing") / "paquete" / "models"
+        manifest = json.loads((models / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["run_id"], manifest["fecha_corte"]), ("run-marketing", "2026-11-29"))
+        for ruta in ("abandono/model.onnx", "abandono/metrics.json", "reglas/reglas.json", "reglas/metrics.json"):
+            self.assertTrue((models / ruta).is_file(), ruta)
+        self.assertEqual(manifest["artefactos"]["abandono"]["modelo"], "abandono/model.onnx")
+        # Sin claves de ruta en la raíz, el cargador usa exactamente las rutas anteriores.
+        self.assertNotIn("abandono", manifest)
+        self.assertNotIn("reglas", manifest)
+
+    def test_version_del_modelo_con_el_nombre_que_usa_marketing(self) -> None:
+        self.real_stage("abandono")
+        script = self.tmp / "abandono.py"
+        script.write_text(
+            "import json, os, sys\nfrom pathlib import Path\n"
+            "salida = Path(sys.argv[sys.argv.index('--salida') + 1])\n"
+            "(salida / 'model.onnx').write_bytes(b'onnx')\n"
+            "(salida / 'metrics.json').write_text(json.dumps({'run_id': os.environ['ROBOTIN_RUN_ID'],"
+            " 'fecha_corte': os.environ['ROBOTIN_FECHA_CORTE'], 'es_fixture': True,"
+            " 'version_modelo': 'abandono-v2'}))\n", encoding="utf-8")
+        self.config["etapas"]["abandono"]["comando"] = [sys.executable, str(script)]
+        code, output = run_cli("--config", self.write_config(), "--run-id", "run-version")
+        self.assertEqual(code, EXIT_OK, output)
+        manifest = json.loads((self.run_dir("run-version") / "paquete/models/manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["artefactos"]["abandono"]["modelo_version"], "abandono-v2")
+
     def test_pronostico_simulado_no_se_valida_contra_el_contrato(self) -> None:
         code, output = run_cli("--config", self.write_config(), "--run-id", "run-simulado")
         self.assertEqual(code, EXIT_OK, output)
