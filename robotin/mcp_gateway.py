@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
 
+import httpx2
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from langchain.mcp import MCPAdapter
@@ -33,6 +34,64 @@ class CardSnapshot:
         default_factory=lambda: FilteredCapabilities((), (), (), ())
     )
     error_code: str | None = None
+    http_status: int | None = None
+
+
+class MCPGatewayError(RuntimeError):
+    """A safe gateway error with transport details kept as structured fields."""
+
+    def __init__(self, message: str, error_code: str, http_status: int | None = None):
+        super().__init__(message)
+        self.error_code = error_code
+        self.http_status = http_status
+
+
+@dataclass
+class _HTTPStatusCapture:
+    status: int | None = None
+    category: str | None = None
+
+    async def record(self, response: httpx2.Response) -> None:
+        self.status = response.status_code if response.status_code >= 400 else None
+        self.category = None
+        if response.status_code != 403:
+            return
+
+        content_type = response.headers.get("content-type", "").lower()
+        if "json" not in content_type:
+            return
+        content_length = response.headers.get("content-length")
+        if content_length is not None:
+            try:
+                if int(content_length) > 16384:
+                    return
+            except ValueError:
+                return
+        try:
+            await response.aread()
+            payload = response.json()
+        except Exception:
+            return
+        for code in _structured_http_error_codes(payload):
+            normalized = code.strip().upper()
+            if normalized in {"ORIGIN_REQUIRED", "ORIGIN_NOT_ALLOWED", "ORIGIN_REJECTED"}:
+                self.category = "origen_no_autorizado"
+                return
+            if normalized == "FORBIDDEN_ROLE":
+                self.category = "rechazo_por_rol"
+                return
+
+
+def _structured_http_error_codes(payload: Any) -> tuple[str, ...]:
+    if not isinstance(payload, dict):
+        return ()
+    candidates: list[Any] = [payload.get("error_code"), payload.get("code")]
+    error = payload.get("error")
+    if isinstance(error, dict):
+        candidates.extend((error.get("error_code"), error.get("code")))
+    elif isinstance(error, str):
+        candidates.append(error)
+    return tuple(value for value in candidates if isinstance(value, str))
 
 
 def _attribute(value: Any, *names: str, default: Any = None) -> Any:
@@ -129,15 +188,32 @@ class MCPGateway:
         self.trace_events: list[dict[str, Any]] = []
         self.snapshots: dict[str, CardSnapshot] = {}
 
-    def _new_client(self, card: str, session: AuthenticatedSession) -> Client:
+    def _new_client(
+        self,
+        card: str,
+        session: AuthenticatedSession,
+        status_capture: _HTTPStatusCapture | None = None,
+    ) -> Client:
         token = session.ensure_token(self.settings.jwt_secret)
         config = self.settings.servers[card]
+        capture = status_capture or _HTTPStatusCapture()
+
+        def httpx_client_factory(**kwargs: Any) -> httpx2.AsyncClient:
+            kwargs.setdefault("timeout", httpx2.Timeout(30.0, read=None))
+            # The MCP SDK turns non-2xx responses into JSON-RPC errors; capture
+            # the original HTTP status before that conversion occurs.
+            return httpx2.AsyncClient(
+                **kwargs,
+                event_hooks={"response": [capture.record]},
+            )
+
         transport = StreamableHttpTransport(
             config["url"],
             headers={
                 "Authorization": f"Bearer {token}",
                 "Origin": self.settings.origin,
             },
+            httpx_client_factory=httpx_client_factory,
         )
         return Client(transport, timeout=self.settings.mcp_timeout_seconds)
 
@@ -152,6 +228,7 @@ class MCPGateway:
         outcome: str,
         started: float,
         error_code: str | None = None,
+        http_status: int | None = None,
     ) -> dict[str, Any]:
         event = self.audit.log_capability(
             session.identity.sub,
@@ -164,6 +241,7 @@ class MCPGateway:
             outcome,
             (time.perf_counter() - started) * 1000,
             error_code,
+            http_status,
         )
         self.trace_events.append(event)
         return event
@@ -186,7 +264,8 @@ class MCPGateway:
                         card,
                         str(config.get("owner", "")),
                         "caído",
-                        error_code=self._error_code(value),
+                        error_code=self._failure_code(value),
+                        http_status=self._failure_status(value),
                     )
                 else:
                     results[card] = value
@@ -195,13 +274,22 @@ class MCPGateway:
 
     async def discover_card(self, session: AuthenticatedSession, card: str) -> CardSnapshot:
         config = self.settings.servers[card]
-        client = self._new_client(card, session)
-        async with MCPAdapter(client) as adapter:
-            discovered_tools = await adapter.list_tools()
-        async with client:
-            resources = await client.list_resources()
-            templates = await client.list_resource_templates()
-            prompts = await client.list_prompts()
+        status_capture = _HTTPStatusCapture()
+        client = self._new_client(card, session, status_capture)
+        try:
+            async with MCPAdapter(client) as adapter:
+                discovered_tools = await adapter.list_tools()
+            async with client:
+                resources = await client.list_resources()
+                templates = await client.list_resource_templates()
+                prompts = await client.list_prompts()
+        except Exception as exc:
+            code = self._error_code(exc, status_capture.status, status_capture.category)
+            raise MCPGatewayError(
+                f"No se pudo descubrir la tarjeta {card} ({code})",
+                code,
+                status_capture.status,
+            ) from None
         filtered = filter_capabilities(
             self.settings.roles,
             session.identity.role,
@@ -280,26 +368,25 @@ class MCPGateway:
         started: float | None = None,
     ) -> Any:
         began = time.perf_counter() if started is None else started
+        status_capture = _HTTPStatusCapture()
         try:
-            client = self._new_client(card, session)
+            client = self._new_client(card, session, status_capture)
             async with client:
                 response = await client.call_tool(tool, arguments, raise_on_error=True)
             value = _mcp_result_value(response)
             self._record(session, "tool", card, tool, arguments, value, "ok", began)
             return value
-        except (TimeoutError, asyncio.TimeoutError):
-            self._record(session, "tool", card, tool, arguments, None, "fallo", began, "timeout")
-            if (card, tool) in write_actions(self.settings.roles):
-                raise RuntimeError("Resultado incierto tras timeout. La acción no se reintentó.") from None
-            raise RuntimeError(f"La tarjeta {card} no respondió a tiempo") from None
         except Exception as exc:
-            code = self._error_code(exc)
-            self._record(session, "tool", card, tool, arguments, None, "fallo", began, code)
+            status = status_capture.status if status_capture else None
+            code = self._error_code(exc, status, status_capture.category)
+            self._record(session, "tool", card, tool, arguments, None, "fallo", began, code, status)
             if code == "timeout" and (card, tool) in write_actions(self.settings.roles):
-                raise RuntimeError("Resultado incierto tras timeout. La acción no se reintentó.") from None
+                raise MCPGatewayError(
+                    "Resultado incierto tras timeout. La acción no se reintentó.", code, status
+                ) from None
             if code == "timeout":
-                raise RuntimeError(f"La tarjeta {card} no respondió a tiempo") from None
-            raise RuntimeError(f"No se pudo completar {card}.{tool} ({code})") from None
+                raise MCPGatewayError(f"La tarjeta {card} no respondió a tiempo", code, status) from None
+            raise MCPGatewayError(f"No se pudo completar {card}.{tool} ({code})", code, status) from None
 
     async def confirm_write(self, session: AuthenticatedSession, action_id: str) -> Any:
         pending = self.pending_actions.get(action_id, session.identity, session.session_id)
@@ -344,8 +431,9 @@ class MCPGateway:
     ) -> Any:
         started = time.perf_counter()
         require_allowed(self.settings.roles, session.identity.role, card, "resource", uri)
+        status_capture = _HTTPStatusCapture()
         try:
-            client = self._new_client(card, session)
+            client = self._new_client(card, session, status_capture)
             async with client:
                 result = await client.read_resource(uri)
             value = [
@@ -355,9 +443,10 @@ class MCPGateway:
             self._record(session, "resource", card, uri, {}, value, "ok", started)
             return value
         except Exception as exc:
-            code = self._error_code(exc)
-            self._record(session, "resource", card, uri, {}, None, "fallo", started, code)
-            raise RuntimeError(f"No se pudo consultar el recurso {card} ({code})") from None
+            status = status_capture.status if status_capture else None
+            code = self._error_code(exc, status, status_capture.category)
+            self._record(session, "resource", card, uri, {}, None, "fallo", started, code, status)
+            raise MCPGatewayError(f"No se pudo consultar el recurso {card} ({code})", code, status) from None
 
     async def get_prompt(
         self,
@@ -377,25 +466,61 @@ class MCPGateway:
         if prompt is None:
             raise ValueError("La plantilla no fue descubierta o no está disponible para este rol")
         validate_prompt_arguments(prompt, arguments)
+        status_capture = _HTTPStatusCapture()
         try:
-            client = self._new_client(card, session)
+            client = self._new_client(card, session, status_capture)
             async with client:
                 result = await client.get_prompt(name, arguments)
             value = _prompt_text(result)
             self._record(session, "prompt", card, name, arguments, value, "ok", started)
             return value
         except Exception as exc:
-            code = self._error_code(exc)
-            self._record(session, "prompt", card, name, arguments, None, "fallo", started, code)
-            raise RuntimeError(f"No se pudo cargar el prompt {card}.{name} ({code})") from None
+            status = status_capture.status if status_capture else None
+            code = self._error_code(exc, status, status_capture.category)
+            self._record(session, "prompt", card, name, arguments, None, "fallo", started, code, status)
+            raise MCPGatewayError(f"No se pudo cargar el prompt {card}.{name} ({code})", code, status) from None
 
     @staticmethod
-    def _error_code(error: BaseException) -> str:
-        name = type(error).__name__.lower()
-        if "timeout" in name:
-            return "timeout"
-        if "permission" in name or "auth" in name:
+    def _error_code(
+        error: BaseException,
+        http_status: int | None = None,
+        http_category: str | None = None,
+    ) -> str:
+        if http_status == 401:
             return "rechazo_autenticacion"
-        if "connect" in name or "http" in name or "transport" in name:
-            return "tarjeta_indisponible"
+        if http_status == 403:
+            if http_category in {"origen_no_autorizado", "rechazo_por_rol"}:
+                return http_category
+            return "acceso_denegado"
+        if http_status is not None:
+            return "respuesta_http"
+        pending = [error]
+        seen: set[int] = set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            if isinstance(current, (TimeoutError, asyncio.TimeoutError, httpx2.TimeoutException)):
+                return "timeout"
+            if (
+                isinstance(current, (OSError, ConnectionError, httpx2.ConnectError, httpx2.NetworkError))
+            ):
+                return "tarjeta_indisponible"
+            if isinstance(current, BaseExceptionGroup):
+                pending.extend(current.exceptions)
+            if current.__cause__ is not None:
+                pending.append(current.__cause__)
+            if current.__context__ is not None:
+                pending.append(current.__context__)
         return "error_mcp"
+
+    @staticmethod
+    def _failure_code(error: BaseException) -> str:
+        if isinstance(error, MCPGatewayError):
+            return error.error_code
+        return MCPGateway._error_code(error)
+
+    @staticmethod
+    def _failure_status(error: BaseException) -> int | None:
+        return error.http_status if isinstance(error, MCPGatewayError) else None

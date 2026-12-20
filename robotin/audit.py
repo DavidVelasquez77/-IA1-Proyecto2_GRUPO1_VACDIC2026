@@ -73,6 +73,7 @@ class AuditLogger:
         outcome: str = "ok",
         duration_ms: float = 0.0,
         error_code: str | None = None,
+        http_status: int | None = None,
     ) -> dict[str, Any]:
         event = {
             "event": "capability",
@@ -86,6 +87,7 @@ class AuditLogger:
             "outcome": outcome,
             "duration_ms": round(duration_ms, 2),
             "error_code": error_code,
+            "http_status": http_status,
         }
         self.write(event)
         return sanitize(event)

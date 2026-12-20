@@ -268,6 +268,8 @@ def _render_server_status(snapshot: dict[str, CardSnapshot], gateway: MCPGateway
             st.write(f"**{card}** · {owner} · {status}")
             if item and item.error_code:
                 st.caption(f"Código de error: {item.error_code}")
+            if item and item.http_status is not None:
+                st.caption(f"Código HTTP: {item.http_status}")
         st.divider()
         if gateway.settings.llm_provider == "groq" and gateway.settings.groq_api_key:
             model_caption = f"Groq {gateway.settings.llm_model} · respaldo Ollama {gateway.settings.ollama_model}"
