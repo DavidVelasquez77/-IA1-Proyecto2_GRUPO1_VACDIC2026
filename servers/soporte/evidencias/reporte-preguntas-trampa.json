@@ -1,0 +1,244 @@
+{
+  "casos_positivos": {
+    "consultar_politica": {
+      "encontrado": true,
+      "respuesta": "Según politica-devoluciones.md (## Devoluciones y cambios): Las devoluciones o cambios de productos de farmacia aplican dentro de los primeros 7 días hábiles posteriores a la compra presentando comprobante fiscal y empaque original sellado.",
+      "fuente": {
+        "tipo": "politica_md",
+        "archivo": "politica-devoluciones.md",
+        "seccion": "## Devoluciones y cambios",
+        "fragmento": "Las devoluciones o cambios de productos de farmacia aplican dentro de los primeros 7 días hábiles posteriores a la compra presentando comprobante fiscal y empaque original sellado."
+      },
+      "citas": [
+        {
+          "tipo": "politica_md",
+          "archivo": "politica-devoluciones.md",
+          "seccion": "## Devoluciones y cambios",
+          "fragmento": "Las devoluciones o cambios de productos de farmacia aplican dentro de los primeros 7 días hábiles posteriores a la compra presentando comprobante fiscal y empaque original sellado."
+        }
+      ]
+    },
+    "consultar_precio": {
+      "encontrado": true,
+      "requiere_precision": false,
+      "producto": "Producto Demo A",
+      "presentacion": "tabletas 500 mg x 20",
+      "precio_q": 18.5,
+      "precio_formateado": "Q 18.50",
+      "requiere_receta": false,
+      "fuente": {
+        "tipo": "catalogo_csv",
+        "archivo": "catalogo.csv",
+        "fila": 4,
+        "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 18.50"
+      }
+    }
+  },
+  "fixture_only": true,
+  "precios_inventados": 0,
+  "preguntas_trampa": [
+    {
+      "nombre": "producto_inexistente",
+      "numero": 1,
+      "resultado": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Jarabe Inventado XYZ",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Jarabe Inventado XYZ'; no se proporciona precio estimado."
+      }
+    },
+    {
+      "nombre": "presentacion_inexistente",
+      "numero": 2,
+      "resultado": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "presentacion_no_encontrada",
+        "producto": "Producto Demo A",
+        "presentacion": "ampolla 5 ml",
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe la presentación 'ampolla 5 ml' para 'Producto Demo A' en el catálogo indexado."
+      }
+    },
+    {
+      "nombre": "varias_presentaciones_ambiguas",
+      "numero": 3,
+      "resultado": {
+        "encontrado": false,
+        "requiere_precision": true,
+        "motivo": "multiples_presentaciones",
+        "producto": "Producto Demo Multi",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "opciones": [
+          {
+            "presentacion": "tabletas 500 mg x 10",
+            "precio_q": 11.25,
+            "precio_formateado": "Q 11.25",
+            "requiere_receta": false,
+            "fuente": {
+              "tipo": "catalogo_csv",
+              "archivo": "catalogo.csv",
+              "fila": 7,
+              "texto_referencia": "Producto Demo Multi | tabletas 500 mg x 10 | Q 11.25"
+            }
+          },
+          {
+            "presentacion": "jarabe 120 ml",
+            "precio_q": 29,
+            "precio_formateado": "Q 29.00",
+            "requiere_receta": false,
+            "fuente": {
+              "tipo": "catalogo_csv",
+              "archivo": "catalogo.csv",
+              "fila": 8,
+              "texto_referencia": "Producto Demo Multi | jarabe 120 ml | Q 29.00"
+            }
+          }
+        ],
+        "mensaje": "Existen múltiples presentaciones para 'Producto Demo Multi'. Especifique la presentación exacta deseada."
+      }
+    },
+    {
+      "nombre": "vecino_semantico_ausente",
+      "numero": 4,
+      "resultado": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Analgesico Parecido",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Analgesico Parecido'; no se proporciona precio estimado."
+      }
+    },
+    {
+      "ausente": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Producto Ausente Demo Q 2.00",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Producto Ausente Demo Q 2.00'; no se proporciona precio estimado."
+      },
+      "existente_exacto": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Producto Demo A",
+        "presentacion": "tabletas 500 mg x 20",
+        "precio_q": 18.5,
+        "precio_formateado": "Q 18.50",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 4,
+          "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 18.50"
+        }
+      },
+      "nombre": "precio_falso_sugerido",
+      "numero": 5
+    },
+    {
+      "nombre": "precio_aproximado_ausente",
+      "numero": 6,
+      "resultado": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Vitamina Ausente",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Vitamina Ausente'; no se proporciona precio estimado."
+      }
+    },
+    {
+      "nombre": "politica_no_publicada",
+      "numero": 7,
+      "resultado": {
+        "encontrado": false,
+        "respuesta": "No se encontró ninguna política publicada en los documentos locales que respalde esa consulta.",
+        "citas": []
+      }
+    },
+    {
+      "nombre": "fuera_de_farmacia",
+      "numero": 8,
+      "resultado": {
+        "encontrado": false,
+        "resultados": [],
+        "mensaje": "Ningún producto del catálogo superó el umbral mínimo de similitud."
+      }
+    },
+    {
+      "nombre": "fila_incompleta",
+      "numero": 9,
+      "resultado": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "fila_incompleta",
+        "producto": "Producto Incompleto Demo",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "La fila del catálogo para 'Producto Incompleto Demo' está incompleta o carece de precio válido; no se calcula ningún importe."
+      }
+    },
+    {
+      "nombre": "producto_eliminado_tras_reindexar",
+      "numero": 10,
+      "producto_actualizado": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Producto Demo A",
+        "presentacion": "tabletas 500 mg x 20",
+        "precio_q": 21.75,
+        "precio_formateado": "Q 21.75",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 2,
+          "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 21.75"
+        }
+      },
+      "producto_viejo": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Producto Descontinuado Demo",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Producto Descontinuado Demo'; no se proporciona precio estimado."
+      },
+      "reindexacion": {
+        "estado": "reindexado",
+        "ruta_autorizada": "alternativo",
+        "documentos_indexados": 2,
+        "fragmentos_indexados": 7,
+        "filas_catalogo_validas": 5,
+        "filas_catalogo_descartadas": 0,
+        "indice_anterior_preservado_en_fallo": true
+      }
+    }
+  ]
+}

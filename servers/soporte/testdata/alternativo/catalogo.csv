@@ -1,0 +1,6 @@
+producto,presentacion,categoria,laboratorio,precio_q,requiere_receta
+Producto Demo A,tabletas 500 mg x 20,Analgésicos,Lab Alternativo,21.75,false
+Analgésico Demo,tabletas 500 mg x 20,Analgésicos,Lab Demo,16.25,false
+Producto Demo Multi,tabletas 500 mg x 10,Analgésicos,Lab Demo,11.25,false
+Producto Demo Multi,jarabe 120 ml,Analgésicos,Lab Demo,29.00,false
+Suero Hidratante Demo,sobre 1 L,Gastrointestinal,Genérico Demo,10.00,false

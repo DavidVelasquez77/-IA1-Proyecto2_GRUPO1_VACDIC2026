@@ -1,0 +1,28 @@
+name: Soporte MCP
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-soporte:
+    name: Probar RAG, preguntas trampa y MCP Soporte (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache-dependency-path: servers/soporte/go.sum
+      - name: Ejecutar go vet y go test -race
+        working-directory: servers/soporte
+        run: |
+          go vet ./...
+          go test -race -count=1 -v ./...
+      - name: Construir imagen Docker de Soporte
+        run: docker build -f servers/soporte/Dockerfile -t robotin-soporte:ci .

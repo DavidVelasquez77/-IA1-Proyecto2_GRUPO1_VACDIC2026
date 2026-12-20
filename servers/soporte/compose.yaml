@@ -1,0 +1,39 @@
+# Despliegue de Soporte MCP en PC1 (issue #6).
+# Uso desde la raíz del repositorio:
+#   cp servers/soporte/.env.example servers/soporte/.env
+#   docker compose -f servers/soporte/compose.yaml --env-file servers/soporte/.env up -d --build --wait
+services:
+  soporte-mcp:
+    build:
+      context: ../..
+      dockerfile: servers/soporte/Dockerfile
+    environment:
+      SOPORTE_HOST: "0.0.0.0"
+      SOPORTE_PORT: "8002"
+      ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Defina ROBOTIN_JWT_SECRET (mínimo 16 caracteres)}
+      ROBOTIN_JWT_ISSUER: ${ROBOTIN_JWT_ISSUER:-robotin}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8501,http://127.0.0.1:8501,http://localhost:6274}
+      REQUIRE_ORIGIN: ${REQUIRE_ORIGIN:-false}
+      SOPORTE_DOCS_DIR: /docs
+      SOPORTE_ALLOWED_ROOT: /docs
+      SOPORTE_INDEX_DIR: /var/lib/soporte/index
+      SOPORTE_EMBEDDER_PROVIDER: ${SOPORTE_EMBEDDER_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-15000}
+      SOPORTE_SIMILARITY_THRESHOLD: ${SOPORTE_SIMILARITY_THRESHOLD:-0.55}
+      SOPORTE_MAX_CHUNK_CHARS: ${SOPORTE_MAX_CHUNK_CHARS:-800}
+      SOPORTE_WEB_SEARCH_MODE: ${SOPORTE_WEB_SEARCH_MODE:-offline}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Montar aquí la carpeta autorizada de documentos (por defecto los fixtures de testdata;
+      # en calificación sustituir SOPORTE_HOST_DOCS_DIR por la ruta de soporte_documentos/).
+      - ${SOPORTE_HOST_DOCS_DIR:-./testdata}:/docs:ro
+      - soporte_index:/var/lib/soporte
+    ports:
+      - "${SOPORTE_MCP_BIND:-0.0.0.0}:8002:8002"
+    restart: unless-stopped
+
+volumes:
+  soporte_index:

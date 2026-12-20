@@ -1,0 +1,157 @@
+{
+  "capacidades_por_rol": {
+    "cliente_tools": [
+      "buscar_en_internet",
+      "buscar_producto",
+      "consultar_politica",
+      "consultar_precio"
+    ],
+    "gerente_tools": [
+      "buscar_en_internet",
+      "buscar_producto",
+      "consultar_politica",
+      "consultar_precio",
+      "reindexar_catalogo"
+    ],
+    "prompts": [
+      "atencion_cliente",
+      "comparar_productos"
+    ],
+    "resources": [
+      "soporte://documentos",
+      "soporte://documentos/{id}",
+      "soporte://indice"
+    ]
+  },
+  "ejemplos_mcp": {
+    "buscar_internet_precio_error": {
+      "error_code": "EXTERNAL_SEARCH_BLOCKED_FOR_PRICING",
+      "estado": "bloqueado",
+      "fuente_externa": true,
+      "message": "buscar_en_internet nunca puede responder precios ni existencias; use consultar_precio o Medicina/Base de datos."
+    },
+    "buscar_producto": {
+      "encontrado": true,
+      "resultados": [
+        {
+          "categoria": "Antigripal",
+          "fuente": {
+            "archivo": "catalogo.csv",
+            "fila": 3,
+            "texto_referencia": "Jarabe Tos Demo | frasco 120 ml, sabor menta | Q 42.50",
+            "tipo": "catalogo_csv"
+          },
+          "laboratorio": "Lab Demo",
+          "precio_q": 42.5,
+          "presentacion": "frasco 120 ml, sabor menta",
+          "producto": "Jarabe Tos Demo",
+          "puntaje_similitud": 0.6335,
+          "requiere_receta": false
+        }
+      ]
+    },
+    "consultar_politica": {
+      "citas": [
+        {
+          "archivo": "politica-devoluciones.md",
+          "fragmento": "Las devoluciones o cambios de productos de farmacia aplican dentro de los primeros 7 días hábiles posteriores a la compra presentando comprobante fiscal y empaque original sellado.",
+          "seccion": "## Devoluciones y cambios",
+          "tipo": "politica_md"
+        }
+      ],
+      "encontrado": true,
+      "fuente": {
+        "archivo": "politica-devoluciones.md",
+        "fragmento": "Las devoluciones o cambios de productos de farmacia aplican dentro de los primeros 7 días hábiles posteriores a la compra presentando comprobante fiscal y empaque original sellado.",
+        "seccion": "## Devoluciones y cambios",
+        "tipo": "politica_md"
+      },
+      "respuesta": "Según politica-devoluciones.md (## Devoluciones y cambios): Las devoluciones o cambios de productos de farmacia aplican dentro de los primeros 7 días hábiles posteriores a la compra presentando comprobante fiscal y empaque original sellado."
+    },
+    "consultar_precio": {
+      "encontrado": true,
+      "fuente": {
+        "archivo": "catalogo.csv",
+        "fila": 4,
+        "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 18.50",
+        "tipo": "catalogo_csv"
+      },
+      "precio_formateado": "Q 18.50",
+      "precio_q": 18.5,
+      "presentacion": "tabletas 500 mg x 20",
+      "producto": "Producto Demo A",
+      "requiere_precision": false,
+      "requiere_receta": false
+    },
+    "precio_post_reindexar": {
+      "encontrado": true,
+      "fuente": {
+        "archivo": "catalogo.csv",
+        "fila": 2,
+        "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 21.75",
+        "tipo": "catalogo_csv"
+      },
+      "precio_formateado": "Q 21.75",
+      "precio_q": 21.75,
+      "presentacion": "tabletas 500 mg x 20",
+      "producto": "Producto Demo A",
+      "requiere_precision": false,
+      "requiere_receta": false
+    },
+    "prompt_atencion_preview": "Atiende la consulta del cliente: «devoluciones». Reglas obligatorias: 1) si pregunta por precios o presentaciones usa `consultar_precio` (y pide precisión si hay múltiples presentaciones); 2) para buscar coincidencias descriptivas usa `buscar_producto`; 3) para normas de la farmacia usa `consultar_politica`; 4) responde ÚNICAMENTE con información recuperada citando explícitamente archivo y fila o sección; 5) si no existe evidencia local suficiente responde claramente 'no lo sé / no existe respaldo publicado' y jamás inventes precios ni aproximados.",
+    "reindexar_gerente": {
+      "documentos_indexados": 2,
+      "estado": "reindexado",
+      "filas_catalogo_descartadas": 0,
+      "filas_catalogo_validas": 5,
+      "fragmentos_indexados": 7,
+      "indice_anterior_preservado_en_fallo": true,
+      "ruta_autorizada": "alternativo"
+    },
+    "resource_indice_json": {
+      "ultima_indexacion": "2026-12-20T22:32:14Z",
+      "total_documentos": 7,
+      "total_fragmentos": 22,
+      "filas_catalogo_validas": 9,
+      "filas_catalogo_descartadas": 1,
+      "modelo_embeddings": "local-hash-2048",
+      "estrategia_fragmentacion": "por_fila_csv_y_seccion_markdown",
+      "tamano_fragmento": 800,
+      "umbral_similitud": 0.55,
+      "ruta_activa": "docs"
+    },
+    "validation_error": {
+      "error_code": "VALIDATION_ERROR",
+      "errores": [
+        {
+          "campo": "consulta",
+          "motivo": "Debe incluir texto no vacío."
+        },
+        {
+          "campo": "k",
+          "motivo": "Debe ser un entero entre 1 y 20."
+        }
+      ],
+      "estado": "error_validacion",
+      "message": "Parámetros inválidos en buscar_producto."
+    }
+  },
+  "endpoint": "http://127.0.0.1:8002/mcp",
+  "fixture_only": true,
+  "seguridad_http": {
+    "cliente_reindex": {
+      "data_returned": false,
+      "error_code": "FORBIDDEN_ROLE",
+      "estado": "permiso_denegado",
+      "message": "El rol 'cliente' no está autorizado para ejecutar reindexar_catalogo; solo gerente."
+    },
+    "farmaceutico_reindex": {
+      "data_returned": false,
+      "error_code": "FORBIDDEN_ROLE",
+      "estado": "permiso_denegado",
+      "message": "El rol 'farmaceutico' no está autorizado para ejecutar reindexar_catalogo; solo gerente."
+    },
+    "origin_invalido": 403,
+    "sin_token_status": 401
+  }
+}
