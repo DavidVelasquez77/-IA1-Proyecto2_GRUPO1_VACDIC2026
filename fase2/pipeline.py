@@ -34,6 +34,7 @@ from fase2.runner_config import (
     load_config,
     validate_run_id,
 )
+from fase2.validar_salidas import REPORTES, VALIDADORES
 
 PACKAGE_FILES = {
     "abandono": ("model.onnx", "metrics.json"),
@@ -130,10 +131,31 @@ def run_stage(stage: Stage, config: Config, run_dir: Path, run_id: str) -> tuple
     missing = missing_outputs(stage, stage_dir)
     if missing:
         return EXIT_OUTPUT, f"Faltan salidas obligatorias: {', '.join(missing)}"
+    validador = VALIDADORES.get(stage.nombre)
+    if stage.modo == "real" and validador is not None:
+        problemas = validador(stage_dir, config.fecha_corte)
+        if problemas:
+            return EXIT_OUTPUT, "Salida fuera de contrato: " + "; ".join(problemas)
     return EXIT_OK, None
 
 
-def build_package(config: Config, run_dir: Path, run_id: str, real: set[str], es_fixture: bool) -> Path:
+def copy_reports(run_dir: Path, staging: Path, run_id: str, origen: dict[str, Any]) -> None:
+    """Reportes de las etapas y registro de entradas, junto a los modelos y sin secretos."""
+    reportes = staging / "reportes"
+    reportes.mkdir(parents=True)
+    indice: dict[str, Any] = {"run_id": run_id, "origen": origen, "archivos": {}}
+    for etapa, nombres in REPORTES.items():
+        for nombre in nombres:
+            fuente = run_dir / etapa / nombre
+            if fuente.is_file():
+                (reportes / etapa).mkdir(exist_ok=True)
+                shutil.copy2(fuente, reportes / etapa / nombre)
+                indice["archivos"][f"{etapa}/{nombre}"] = _sha256(fuente)
+    _write_json(reportes / "indice.json", indice)
+
+
+def build_package(config: Config, run_dir: Path, run_id: str, real: set[str], es_fixture: bool,
+                  origen: dict[str, Any] | None = None) -> Path:
     """Valida artefactos y publica paquete/models de forma atómica."""
     staging = run_dir / "paquete.tmp"
     shutil.rmtree(staging, ignore_errors=True)
@@ -173,6 +195,7 @@ def build_package(config: Config, run_dir: Path, run_id: str, real: set[str], es
         "generado_en": _now(config).isoformat(),
         "artefactos": artefactos,
     })
+    copy_reports(run_dir, staging, run_id, origen or {})
     final = run_dir / "paquete"
     staging.replace(final)
     return final / "models"
@@ -264,7 +287,7 @@ def _execute_stages(config: Config, run_id: str, stages: list[Stage], partial: b
         es_fixture = any(s.modo == "simulada" for s in stages)
         current["etapa"] = "empaquetar"
         try:
-            package = build_package(config, run_dir, run_id, real, es_fixture)
+            package = build_package(config, run_dir, run_id, real, es_fixture, run["origen"])
             run["etapas"].append({"nombre": "empaquetar", "modo": "real", "estado": "completada",
                                   "codigo_salida": EXIT_OK, "archivos": ["paquete/models/manifest.json"]})
             run["paquete"] = str(package.relative_to(run_dir))

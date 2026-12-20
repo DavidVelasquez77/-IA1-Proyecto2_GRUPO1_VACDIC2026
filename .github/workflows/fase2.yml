@@ -23,7 +23,7 @@ jobs:
       - name: Probar pipeline, pronóstico y contratos de análisis
         run: >-
           python -m unittest -v
-          tests.test_pipeline_runner tests.test_pipeline_contract
+          tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion
           tests.test_fase2_pronostico tests.test_abandono_design_contracts
           tests.test_reglas_asociacion_contracts
       - name: Ejecutar pruebas de limpieza por regla

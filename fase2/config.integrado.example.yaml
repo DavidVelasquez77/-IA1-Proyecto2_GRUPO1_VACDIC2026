@@ -1,0 +1,97 @@
+# Corrida integrada (#22): limpieza y pronóstico reales; compras, reglas y abandono siguen
+# simulados hasta que #32, #18 y #19 publiquen su comando. Requiere FASE2_DATABASE_URL
+# apuntando a una copia de Farmacia (por ejemplo, la cargada con db/farmacia/paquete/).
+# Para otra base o corte basta con cambiar la variable y este YAML, sin tocar código.
+# La cadena de conexión NO va aquí: se lee de la variable indicada en url_env.
+version: 1
+
+origen:
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+    # tablas: [venta, detalle_venta, producto, sucursal, inventario]   # se cuentan al arrancar
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+    ventas_completas: false
+    inventario_disponibilidad_verificada: false
+  practica:
+    directorio: fase2/docs/muestras/limpia   # Cambiar por la carpeta practica/ del paquete
+    formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]
+
+salida:
+  directorio: salidas/fase2
+
+fecha_corte: "2026-11-29"
+zona_horaria: America/Guatemala
+
+quiebres:
+  ventana_semanas: 8
+  historia_minima: 6
+  cambio_relativo: 0.30
+  cambio_minimo_unidades: 3
+
+compras:
+  nivel_servicio: 0.95
+  plazo_reposicion_semanas: 2
+  minimo_errores_sigma: 2
+
+etapas:
+  limpieza:
+    modo: real                          # #22: limpia los CSV de origen.practica.directorio
+    comando: [python, -m, fase2.limpieza]
+    depende_de: []
+    salidas_obligatorias:
+      - datos/cliente.csv
+      - datos/detalle_venta.csv
+      - datos/producto.csv
+      - datos/sucursal.csv
+      - datos/venta.csv
+      - reporte_calidad.json
+    parametros:
+      equivalencias: fase2/limpieza/equivalencias.csv   # tabla versionada de valores equivalentes (R09/R16)
+      atipico_factor_iqr: 3.0                           # R21: límite Q3 + k·IQR
+      atipico_veces_mediana: 5.0                        # R21: y al menos k veces la mediana
+  pronostico:
+    modo: real                          # David (#23); el runner valida el CSV contra el contrato de #17
+    comando: [python, -m, fase2.pronostico]
+    usa_postgres: true
+    depende_de: [limpieza]
+    timeout_s: 900
+    salidas_obligatorias: [pronostico_compras.csv, metricas_pronostico.csv, reporte-quiebres-pronostico.html]
+    parametros:
+      horizonte_semanas: 4
+      modelos: [ingenuo, ridge, bosque_aleatorio]
+      modelo_elegido: auto
+      respaldo_ingenuo: true
+      historia_minima_semanas: 12
+      ventana_historia_semanas: 26
+      cortes_temporales: 4
+      paso_cortes_semanas: 4
+      ridge_alpha: 10.0
+      bosque:
+        arboles: 50
+        profundidad_maxima: 8
+        semilla: 23
+  compras:
+    modo: simulada                      # Gahel (#32)
+    fixture_dir: tests/fixtures/pipeline/compras
+    depende_de: [pronostico]
+    salidas_obligatorias: ["*.csv", sin_correspondencia.csv]
+  reglas:
+    modo: simulada                      # Gahel (#18)
+    fixture_dir: tests/fixtures/pipeline/reglas
+    depende_de: [limpieza]
+    salidas_obligatorias: [reglas.json, metrics.json]
+    parametros:
+      min_support: 0.01
+      min_confidence: 0.2
+      min_lift: 1.0
+  abandono:
+    modo: simulada                      # Diego (#19)
+    fixture_dir: tests/fixtures/pipeline/abandono
+    depende_de: [limpieza]
+    salidas_obligatorias: [model.onnx, metrics.json]
+    parametros:
+      dias_abandono: 60
+      regla_base_dias: 45
