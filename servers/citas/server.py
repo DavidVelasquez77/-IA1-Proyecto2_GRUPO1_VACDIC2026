@@ -176,7 +176,7 @@ def crear_app(config: Config, servicio: CitasService | None = None) -> Any:
         # El lock por sucursal y día se retiene mientras se llama a Google (hasta 3 llamadas con timeout).
         espera_ms = int((config.calendar_timeout_s * 3 + 5) * 1000)
         repositorio = Repositorio(config.database_url, statement_timeout_ms=espera_ms + 10000, lock_timeout_ms=espera_ms)
-        servicio = CitasService(config, repositorio, crear_calendario(config))
+        servicio = CitasService(config, repositorio, crear_calendario(config), correos=crear_directorio(config))
     # Origin lo valida AuthOriginMiddleware contra ALLOWED_ORIGINS; el host lo fija el despliegue.
     app = crear_servidor(servicio).streamable_http_app(
         streamable_http_path="/mcp", stateless_http=True, host=config.host, transport_security=_seguridad_transporte()
@@ -197,8 +197,14 @@ def main() -> None:
         config = load_config()
     except ConfigError as error:
         raise SystemExit(f"Configuración de Citas incompleta: {error}") from None
-    print(f"MCP Citas en http://{config.host}:{config.port}/mcp (calendario: {config.calendar_mode})")
-    uvicorn.run(crear_app(config), host=config.host, port=config.port, log_level="warning")
+    try:
+        app = crear_app(config)
+    except (OSError, ValueError) as error:
+        # Archivos de credenciales o correos ausentes o mal formados; no se imprime su contenido.
+        raise SystemExit(f"No se pudo preparar Citas: {error}") from None
+    invitaciones = "con invitaciones" if config.invitaciones else "sin invitaciones"
+    print(f"MCP Citas en http://{config.host}:{config.port}/mcp (calendario: {config.calendar_mode}, {invitaciones})")
+    uvicorn.run(app, host=config.host, port=config.port, log_level="warning")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ from typing import Any
 from .auth import Identidad
 from .calendario import Calendario, CalendarioError, CalendarioTimeout, evento_id
 from .config import Config
+from .correos import DirectorioCorreos, correo_valido
 from .errores import SOLO_LECTURA_GERENTE, CitasError
 from .repositorio import Repositorio, Transaccion
 from .tiempo import NOMBRE_ZONA, ZONA, cabe_en_bloques, espacios, iso, parse_fecha, parse_inicio, rango_dia, traslapa
@@ -31,11 +32,13 @@ class CitasService:
         repositorio: Repositorio,
         calendario: Calendario,
         reloj: Callable[[], datetime] = ahora_local,
+        correos: DirectorioCorreos | None = None,
     ) -> None:
         self.config = config
         self.repo = repositorio
         self.calendario = calendario
         self.reloj = reloj
+        self.correos = correos
 
     # Validaciones comunes
     def _exigir_rol(self, identidad: Identidad, permitidos: set[str], mensaje: str | None = None) -> None:
@@ -319,7 +322,38 @@ class CitasService:
         }
         if aviso:
             respuesta["aviso"] = aviso
+        if self.config.invitaciones:
+            # Solo después del COMMIT: nunca se invita a una cita que no quedó guardada.
+            respuesta["invitacion"] = self._invitar(identidad, dueno, calendario, evento, cita_id)
         return respuesta
+
+    def _ya_invitado(self, calendario: str, evento: str, correo: str) -> bool:
+        presentes = self.calendario.invitados(calendario, evento)
+        return presentes is not None and correo.lower() in presentes
+
+    def _invitar(self, identidad: Identidad, cliente_id: int, calendario: str, evento: str, cita_id: int) -> dict[str, Any]:
+        """Invita al cliente y fija el recordatorio. Un fallo aquí no deshace la cita confirmada."""
+        correo = self.correos.correo_de(cliente_id) if self.correos else None
+        if not correo_valido(correo):
+            return {"estado": "sin_correo", "mensaje": MENSAJE_SIN_CORREO}
+        enviada = {"estado": "enviada", "recordatorio_min": self.config.recordatorio_min}
+        try:
+            if not self._ya_invitado(calendario, evento, correo):
+                self.calendario.invitar(calendario, evento, correo, self.config.recordatorio_min)
+            return enviada
+        except CalendarioTimeout:
+            # Antes de reintentar se comprueba si Google sí aplicó la invitación.
+            try:
+                if self._ya_invitado(calendario, evento, correo):
+                    return enviada
+            except CalendarioError:
+                pass
+            detalle, estado = "timeout al invitar; comprobar y reintentar", "pendiente"
+        except CalendarioError:
+            detalle, estado = "error del proveedor al invitar; reintentar", "no_enviada"
+        # El detalle nunca incluye el correo.
+        pendiente = self._reconciliar(identidad, cita_id, evento, "invitacion", detalle, calendario)
+        return {"estado": estado, "mensaje": MENSAJE_INVITACION_PENDIENTE, "reconciliacion_pendiente": pendiente}
 
     def _cita_guardada(self, identidad: Identidad, cita_id: int) -> bool | None:
         try:
@@ -419,4 +453,6 @@ class _Pendiente(Exception):
 
 
 MENSAJE_ALTA = "No se pudo crear el evento en el calendario. La cita no quedó reservada."
+MENSAJE_SIN_CORREO = "La cita quedó reservada, pero el cliente no tiene un correo válido registrado; no se envió invitación."
+MENSAJE_INVITACION_PENDIENTE = "La cita quedó reservada; la invitación por correo no se pudo confirmar y queda para reintento."
 MENSAJE_CAMBIO = "No se pudo actualizar el calendario. La cita sigue confirmada; intente de nuevo."
