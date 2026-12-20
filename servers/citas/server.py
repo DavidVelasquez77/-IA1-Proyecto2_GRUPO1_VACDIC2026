@@ -83,7 +83,11 @@ def crear_servidor(citas: CitasService) -> MCPServer:
     def agendar_cita(
         servicio: str, sucursal: str, inicio: str, ctx: Context, cliente_id: int | None = None
     ) -> CallToolResult:
-        """Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla."""
+        """Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla.
+
+        Si el servidor tiene invitaciones activas, al reservar se envía una invitación de
+        calendario al correo registrado del cliente; la confirmación debe mencionarlo.
+        """
         return _resultado(ctx, lambda i: citas.agendar_cita(i, servicio, sucursal, inicio, cliente_id))
 
     @mcp.tool(annotations=ESCRITURA)

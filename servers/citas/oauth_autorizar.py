@@ -102,7 +102,12 @@ def esperar_codigo(servidor: HTTPServer, estado: str) -> str:
     class Manejador(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 (nombre de http.server)
             consulta = parse_qs(urlparse(self.path).query)
-            if consulta.get("state", [""])[0] != estado:
+            if "state" not in consulta:
+                # Peticiones ajenas al redirect (por ejemplo, favicon): se ignoran.
+                self.send_response(404)
+                self.end_headers()
+                return
+            if consulta["state"][0] != estado:
                 recibido["error"] = "estado distinto"
             elif "code" in consulta:
                 recibido["code"] = consulta["code"][0]
@@ -117,8 +122,11 @@ def esperar_codigo(servidor: HTTPServer, estado: str) -> str:
             pass
 
     servidor.RequestHandlerClass = Manejador
-    while not recibido:
-        servidor.handle_request()
+    try:
+        while not recibido:
+            servidor.handle_request()
+    finally:
+        servidor.server_close()
     if "error" in recibido:
         raise RuntimeError(f"Autorización cancelada: {recibido['error']}")
     return recibido["code"]

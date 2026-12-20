@@ -15,6 +15,7 @@ from typing import Any
 
 import httpx
 
+from .calendario import CalendarioError
 from .calendario_google import TOKEN_URL, CalendarioGoogle
 
 # Mínimo acceso: eventos de los calendarios compartidos y consulta de ocupación.
@@ -70,6 +71,8 @@ class CalendarioGoogleOAuth(CalendarioGoogle):
                     "refresh_token": self.credenciales["refresh_token"],
                 },
             )
+            if not datos.get("access_token"):
+                raise CalendarioError("Google no devolvió un token de acceso")
             self._token = datos["access_token"]
             self._vence = time.time() + int(datos.get("expires_in", 3600))
             return self._token

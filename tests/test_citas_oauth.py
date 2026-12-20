@@ -111,6 +111,14 @@ class AdaptadorOAuthTests(unittest.TestCase):
             rechazo.invitar("cal-demo", "robotincita1", "cliente15@robotin.test", 30)
         self.assertNotIn("robotin.test", str(ctx.exception))
 
+    def test_respuesta_de_token_sin_acceso_es_error_del_proveedor(self):
+        def transporte(request):
+            return httpx.Response(200, json={"token_type": "Bearer"})
+
+        cal = CalendarioGoogleOAuth(CREDENCIALES, 8, httpx.Client(transport=httpx.MockTransport(transporte)))
+        with self.assertRaises(CalendarioError):
+            cal.invitar("cal-demo", "robotincita1", "cliente15@robotin.test", 30)
+
     def test_credenciales_incompletas(self):
         with self.assertRaises(ValueError):
             CalendarioGoogleOAuth({"client_id": "x"}, 8)
