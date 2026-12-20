@@ -325,6 +325,8 @@ class CitasService:
         if self.config.invitaciones:
             # Solo después del COMMIT: nunca se invita a una cita que no quedó guardada.
             respuesta["invitacion"] = self._invitar(identidad, dueno, calendario, evento, cita_id)
+            if respuesta["invitacion"]["estado"] != "enviada" and "aviso" not in respuesta:
+                respuesta["aviso"] = "SIN_INVITACION"  # contracts/citas.md §9
         return respuesta
 
     def _ya_invitado(self, calendario: str, evento: str, correo: str) -> bool:
