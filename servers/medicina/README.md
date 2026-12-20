@@ -38,7 +38,37 @@ Se inspeccionó el motor Prolog de *Logic Detective* (`backend/prolog/` en el re
   - conservar evidencia en `sucursales_sin_existencias` antes de filtrar `items` con `existencias > 0`,
   - distinguir `existencias_cero`, `existencias_cero_todas_sucursales`, `no_encontrado` e `INVENTORY_UNAVAILABLE`,
   - evitar fusionar `producto_id` o presentaciones distintas (`requiere_precision: true`).
-- En `#5` opera `FixtureInventoryProvider` ([fixtures/inventario_simulado.json](fixtures/inventario_simulado.json)). En `#9` solo se agrega el proveedor MCP contra `BASE_DATOS_MCP_URL` (`sub="svc-medicina"`, `rol="farmaceutico"`) sin reescribir las tools.
+- En `#5` opera `FixtureInventoryProvider` ([fixtures/inventario_simulado.json](fixtures/inventario_simulado.json)). En `#9` se integra `BaseDatosMCPInventoryProvider` contra `BASE_DATOS_MCP_URL` (`sub="svc-medicina"`, `rol="farmaceutico"`, auto-renovación de JWT HS256 antes de vencer) vía `INVENTORY_MODE=mcp`, manteniendo intacto `INVENTORY_MODE=fixture` para pruebas aisladas y CI.
+
+---
+
+## 3.1 Integración real de inventario (`#9` · `INVENTORY_MODE=mcp`)
+
+Variables de entorno configurables en `servers/medicina/.env` y `servers/medicina/compose.yaml`:
+
+- `INVENTORY_MODE`: `fixture` (pruebas aisladas/CI) o `mcp` (cliente real Streamable HTTP hacia Base de datos).
+- `BASE_DATOS_MCP_URL`: endpoint `/mcp` del servidor Base de datos (ej. `http://pc2-diego.tailnet.example:8004/mcp` por Tailscale o `http://host.docker.internal:8004/mcp` en Docker local).
+- `BASE_DATOS_TIMEOUT_MS`: timeout HTTP/MCP en milisegundos (por defecto `7000`, superior al `DB_QUERY_TIMEOUT_MS=5000` de Base de datos).
+- `MEDICINA_SERVICE_SUB`: identidad de servicio con prefijo `svc-` (por defecto `svc-medicina`, firma JWT HS256 con `iss="robotin"`, `rol="farmaceutico"` y sin `sucursal_id`, renovado automáticamente antes de expirar).
+- `MEDICINA_SERVICE_ORIGIN`: encabezado `Origin` opcional enviado en las llamadas de servicio (ej. `http://pc1-gahel.tailnet.example:8001`).
+
+### Reproducir integración contra `servers/basedatos/` (local o PC2 Tailscale)
+
+```bash
+# 1) Con Base de datos levantado (local en :8004 o en PC2 vía Tailscale),
+#    ejecutar la suite compartida de contrato contra :8004/mcp:
+docker run --rm --add-host=host.docker.internal:host-gateway \
+  -e PYTHONPATH=/app \
+  -e BASE_DATOS_TEST_MCP_URL=http://host.docker.internal:8004/mcp \
+  -e BASE_DATOS_TEST_JWT_SECRET="<mismo-secreto-hs256-compartido>" \
+  -e BASE_DATOS_TEST_ORIGIN=http://pc1-gahel.tailnet.example:8001 \
+  robotin-medicina:test pytest -v servers/medicina/tests/test_inventory_mcp_integration.py
+
+# 2) Para desarrollo aislado o CI sin Base de datos externo, conservar INVENTORY_MODE=fixture:
+docker run --rm -e PYTHONPATH=/app robotin-medicina:test pytest -v servers/medicina/tests
+```
+
+Evidencia contrastada contra `farmacia.vw_inventario_vigente` y PostgreSQL 16 en [evidencias/inventario-real-verificacion.json](evidencias/inventario-real-verificacion.json).
 
 ---
 
