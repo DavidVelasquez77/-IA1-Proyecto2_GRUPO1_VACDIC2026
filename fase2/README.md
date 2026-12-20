@@ -12,7 +12,7 @@ python -m fase2.pipeline --config fase2/config.example.yaml --validar   # solo v
 python -m fase2.pipeline --config fase2/config.example.yaml             # corre todas las etapas
 ```
 
-El ejemplo usa etapas simuladas y no necesita PostgreSQL. Cada corrida crea `salidas/fase2/run-AAAAMMDD-NNN/` con `run.json`, `logs/`, una carpeta por etapa y, si todo terminó bien, `paquete/models/` listo para Marketing.
+El ejemplo usa la limpieza real y las demás etapas simuladas, y no necesita PostgreSQL. Cada corrida crea `salidas/fase2/run-AAAAMMDD-NNN/` con `run.json`, `logs/`, una carpeta por etapa y, si todo terminó bien, `paquete/models/` listo para Marketing.
 
 ## Adaptarlo a tu computadora
 
@@ -94,6 +94,23 @@ La configuración DEMO declara, como supuestos sintéticos, el intervalo complet
 
 Promociones, eventos y reportes epidemiológicos no se incluyen como predictores porque el esquema no registra cuándo se publicaron. Se conservan como evidencia retrospectiva de los quiebres. El inventario usa la última foto fechada al corte como un mismo punto de partida para los cuatro horizontes. `nivel_servicio: 0.95`, `plazo_reposicion_semanas: 2` y el mínimo de dos errores para estimar sigma son supuestos de esta demo, no política aprobada. Sin pronóstico completo, foto disponible o dos errores históricos a un paso, `cantidad_sugerida_total_4_semanas` queda vacía y el motivo se registra en `compras_estado.csv`. El esquema no identifica moneda; confirmar con Diego antes de mostrar importes como quetzales.
 
+## Corrida integrada con módulos reales (#22)
+
+`fase2/config.integrado.example.yaml` usa la limpieza real y el pronóstico real de David (#23). Compras, reglas y abandono siguen simulados hasta que #32, #18 y #19 publiquen su comando; para activarlos basta con cambiar su etapa como en la sección anterior.
+
+```bash
+# Copia local de Farmacia (la de Diego): psql -f db/farmacia/paquete/00_crear_base.sql, luego 01 a 03 sobre la base farmacia.
+export FASE2_DATABASE_URL='postgresql://<usuario>:<clave>@127.0.0.1:<puerto>/farmacia'
+python -m fase2.pipeline --config fase2/config.integrado.example.yaml --run-id integrada-001
+```
+
+El `python` de cada `comando` se busca en el `PATH`: activa el entorno donde instalaste `requirements-fase2.txt`.
+
+* **Validación de contenido.** Cuando una etapa real termina, el runner revisa sus salidas obligatorias y también el contenido de `pronostico_compras.csv` contra el contrato de #17: columnas exactas, `fecha_corte` igual al corte de la corrida, cuatro semanas distintas que empiezan en lunes por producto y sucursal, el total sugerido repetido igual y valores no negativos o vacíos. Si no cumple, la etapa falla con código `5` y compras, que depende de ella, queda omitida.
+* **Paquete.** Además de `paquete/models/` para Marketing, se publica `paquete/reportes/` con el reporte de calidad, el CSV de compras, las métricas y el HTML del pronóstico. `indice.json` registra el `run_id`, las entradas sin secretos (huellas de los CSV de práctica, host y base) y el SHA-256 de cada reporte.
+* **Corrida local de referencia** (copia de Farmacia de `db/farmacia/paquete/`, corte `2026-11-29`): terminó con código `0` en unos 20 s. La limpieza tardó menos de 1 s, el pronóstico 19 s y se generó `pronostico_compras.csv` con 304 filas. La URL de la base no aparece en ningún archivo de la corrida.
+* Como compras, reglas y abandono siguen simulados, el paquete se publica con `es_fixture: true`. El paquete para #20 sale de una corrida con las cinco etapas reales.
+
 ## Códigos de salida
 
 `0` corrida completa · `2` configuración inválida · `3` fuente inaccesible · `4` una etapa falló · `5` falta una salida obligatoria o el paquete no valida. Con `--solo etapa1,etapa2` se ejecuta un subconjunto, pero nunca se publica paquete.
@@ -101,6 +118,6 @@ Promociones, eventos y reportes epidemiológicos no se incluyen como predictores
 ## Pruebas
 
 ```bash
-python -m unittest tests.test_pipeline_runner tests.test_pipeline_contract -v
+python -m unittest tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion -v
 python -m pytest tests/test_limpieza.py -v    # una prueba por regla R01-R25 y el comando de limpieza
 ```
