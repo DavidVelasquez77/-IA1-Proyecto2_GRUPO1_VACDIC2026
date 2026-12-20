@@ -13,11 +13,11 @@ x-mcp-environment: &mcp-environment
   ROBOTIN_JWT_SECRET: ${ROBOTIN_JWT_SECRET:?Define ROBOTIN_JWT_SECRET en el archivo de entorno local}
   ROBOTIN_ORIGIN: ${ROBOTIN_ORIGIN:-http://localhost:8501}
   ROBOTIN_MCP_TIMEOUT_SECONDS: ${ROBOTIN_MCP_TIMEOUT_SECONDS:-8}
-  MEDICINA_MCP_URL: http://medicina:8001/mcp
-  SOPORTE_MCP_URL: http://soporte:8002/mcp
-  MARKETING_MCP_URL: http://marketing:8003/mcp
-  BASE_DATOS_MCP_URL: http://base_datos:8004/mcp
-  CITAS_MCP_URL: http://citas:8005/mcp
+  MEDICINA_MCP_URL: ${MEDICINA_MCP_URL:-http://medicina:8001/mcp}
+  SOPORTE_MCP_URL: ${SOPORTE_MCP_URL:-http://soporte:8002/mcp}
+  MARKETING_MCP_URL: ${MARKETING_MCP_URL:-http://marketing:8003/mcp}
+  BASE_DATOS_MCP_URL: ${BASE_DATOS_MCP_URL:-http://base_datos:8004/mcp}
+  CITAS_MCP_URL: ${CITAS_MCP_URL:-http://citas:8005/mcp}
 
 x-mock: &mock
   <<: *image
