@@ -1,0 +1,115 @@
+# Manual de usuario de Robotín
+
+Proyecto 2 · Laboratorio de IA 1 · Grupo 1
+
+Este manual explica cómo usar Robotín según el rol de la cuenta. Todos los ejemplos usan datos ficticios. Las capturas están en [`docs/capturas/`](capturas/) y en cada paso se indica cuál corresponde. Las secciones marcadas como **pendiente** se completan con el aporte de su responsable.
+
+## Índice
+
+1. [Inicio de sesión y rol](#1-inicio-de-sesión-y-rol)
+2. [Qué puede hacer cada rol](#2-qué-puede-hacer-cada-rol)
+3. [Citas](#3-citas)
+4. [Soporte y reindexación del catálogo](#4-soporte-y-reindexación-del-catálogo)
+5. [Marketing](#5-marketing)
+6. [Pipeline de análisis](#6-pipeline-de-análisis)
+7. [Evidencias y capturas](#7-evidencias-y-capturas)
+
+## 1. Inicio de sesión y rol
+
+1. Abra Robotín en el navegador, en la dirección que publica PC4 (por ejemplo `http://<pc4>:8501`).
+2. Escriba su usuario y su contraseña. Las cuentas de demostración y sus contraseñas están en el README del paquete de datos del curso; no se copian a este repositorio.
+3. Al entrar, Robotín muestra el rol de la cuenta: **cliente**, **farmacéutico** o **gerente**. El rol define qué tarjetas y acciones aparecen.
+4. La sesión renueva su acceso de forma automática. Si la sesión vence o se cierra, Robotín vuelve a pedir el inicio de sesión.
+
+> Captura: `capturas/01-login.png` y `capturas/02-rol-visible.png` (pendiente: David).
+
+Robotín nunca pide ni muestra tokens. Si una acción no está permitida para su rol, la respuesta lo indica y no se ejecuta nada.
+
+## 2. Qué puede hacer cada rol
+
+| Tarjeta | Cliente | Farmacéutico | Gerente |
+| --- | --- | --- | --- |
+| Citas | Ver servicios y horarios, agendar, consultar y cancelar **sus** citas | Lo mismo para clientes de **su sucursal**, ver la agenda y registrar asistencia | Solo lectura: servicios, política y agenda |
+| Medicina | No disponible | Consultas de medicamentos y existencias | Igual que farmacéutico |
+| Soporte | Preguntas frecuentes y documentos | Igual que cliente | Además, reindexar el catálogo |
+| Marketing | Productos relacionados | Productos relacionados | Segmentos, abandono, reglas y reportes |
+| Base de datos | Catálogo público | Consultas de su operación | Consultas de negocio de solo lectura |
+
+Antes de cualquier cambio (agendar, cancelar, registrar asistencia o reindexar), Robotín muestra la acción con sus datos y espera su confirmación. Si responde que no, no se ejecuta nada.
+
+### Ejemplos por rol
+
+| Rol | Qué escribir en el chat | Resultado esperado |
+| --- | --- | --- |
+| Cliente (cliente 15) | «¿Qué horarios hay para toma de presión en Sucursal Demo Centro el 22 de diciembre?» | Lista de horarios libres de 15 minutos. |
+| Farmacéutico (sucursal 1) | «Muéstrame la agenda de la sucursal 1 para el 22 de diciembre.» | Citas del día con cliente, servicio, hora y estado. |
+| Gerente | «Agenda una cita de toma de presión para mañana.» | Robotín responde que el gerente tiene acceso de solo lectura a Citas. |
+
+> Capturas por rol: `capturas/03-cliente.png`, `capturas/04-farmaceutico.png` y `capturas/05-gerente-denegado.png` (pendiente: David).
+
+## 3. Citas
+
+Citas reserva servicios de la farmacia (por ejemplo, *Toma de presión arterial*, 15 minutos, o *Consulta de nutrición*, 30 minutos) en una sucursal y los refleja en el calendario de esa sucursal.
+
+### 3.1 Consultar servicios y horarios
+
+1. Pregunte qué servicios hay: Robotín muestra cada servicio con su duración, su plazo de cancelación y las sucursales que lo atienden.
+2. Pida los horarios de un servicio en una sucursal y fecha. Robotín solo ofrece espacios donde cabe el servicio completo, ya descontadas las citas existentes y los bloques ocupados del calendario.
+3. Si ese día no se atiende, la respuesta dice que no hay horario; si ya no quedan espacios, que no hay cupo.
+
+### 3.2 Agendar una cita
+
+1. Indique servicio, sucursal, fecha y hora. Ejemplo: «Agéndame toma de presión en Sucursal Demo Centro el 22 de diciembre a las 9:00».
+2. Robotín muestra la confirmación con esos datos. Responda **sí** para continuar.
+3. Si la cita queda reservada, la respuesta trae su **número de cita** (`cita_id`), la sucursal y la hora de inicio y fin. Guarde ese número: identifica la cita al consultarla o cancelarla.
+4. El farmacéutico agenda para un cliente de su sucursal y debe indicar el número de cliente. El cliente siempre agenda a su propio nombre, aunque mencione otro número.
+
+**Invitación y recordatorio.** Cuando el servidor tiene las invitaciones activas, después de reservar se envía una invitación de calendario al correo registrado del cliente, con un recordatorio antes de la cita. Si el cliente no tiene un correo válido o el envío falla, la cita igual queda reservada y Robotín lo avisa.
+
+> Captura: `capturas/10-citas-confirmacion.png` y `capturas/11-citas-reservada.png`.
+
+### 3.3 Consultar y cancelar
+
+1. El cliente pregunta «¿Qué citas tengo?» y ve sus citas futuras confirmadas.
+2. Para cancelar, indique el número de cita. Robotín pide confirmación y, si responde sí, la cita pasa a **cancelada**, el horario se libera y el evento se elimina del calendario. Si había invitación, el cliente recibe el aviso de cancelación.
+3. Cada servicio tiene un plazo de cancelación (por ejemplo, 2 horas antes para toma de presión). Después de ese plazo ya no se puede cancelar.
+
+### 3.4 Registrar asistencia (farmacéutico)
+
+Después de la cita, el farmacéutico indica si el cliente asistió. La cita pasa a **atendida** o **no asistió**.
+
+### 3.5 Mensajes que puede ver
+
+| Situación | Mensaje |
+| --- | --- |
+| El horario ya está ocupado | «El horario solicitado ya no está disponible en esa sucursal.» |
+| La sucursal no atiende a esa hora | «La sucursal no atiende ese servicio en el horario solicitado.» |
+| Venció el plazo para cancelar | «El servicio permite cancelar hasta N horas antes del inicio.» |
+| La cita no es suya o no existe | «No existe una cita con ese identificador en su alcance.» |
+| Farmacéutico de otra sucursal | «Solo puede operar citas de su sucursal.» |
+| Gerente intenta un cambio | «El rol gerente tiene acceso de solo lectura a Citas.» |
+| El calendario no responde | «No se pudo consultar el calendario. Intente de nuevo.» |
+| Reserva sin invitación | «La cita quedó reservada, pero el cliente no tiene un correo válido registrado; no se envió invitación.» |
+
+## 4. Soporte y reindexación del catálogo
+
+**Pendiente: Gahel.** Flujo de una pregunta de Soporte con su fuente, comando de reindexación y qué cambia al sustituir el catálogo.
+
+## 5. Marketing
+
+**Pendiente: Diego.** Consulta de Marketing que muestre la versión del modelo y qué cambia al sustituir el paquete de modelos.
+
+## 6. Pipeline de análisis
+
+**Pendiente: Bruce, con los tiempos medidos en #26.** Entradas, comando, cambio a otra base, ubicación de reportes y artefactos y cómo verificar el identificador de la corrida.
+
+## 7. Evidencias y capturas
+
+Las imágenes viven en [`docs/capturas/`](capturas/) con nombres estables: un número de orden y el flujo al que pertenecen. Ninguna captura muestra contraseñas, tokens, correos reales ni IDs de calendario.
+
+| Captura | Flujo | Responsable |
+| --- | --- | --- |
+| `01-login.png`, `02-rol-visible.png` | Inicio de sesión | David |
+| `03-cliente.png`, `04-farmaceutico.png`, `05-gerente-denegado.png` | Uso por rol | David |
+| `10-citas-confirmacion.png`, `11-citas-reservada.png` | Agendar cita | Bruce |
+| `12-citas-cancelada.png`, `13-citas-invitacion.png` | Cancelar e invitación | Bruce |
