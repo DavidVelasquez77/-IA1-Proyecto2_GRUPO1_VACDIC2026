@@ -1,0 +1,27 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "scope_denied",
+  "jwt_claims": {
+    "sub": "usuario-demo-27",
+    "rol": "cliente",
+    "cliente_id": 27
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "cancelar_cita",
+    "arguments": {
+      "cita_id": 70001
+    }
+  },
+  "expected": {
+    "estado": "error",
+    "error_code": "CITA_NO_ENCONTRADA",
+    "mensaje": "No existe una cita con ese identificador en su alcance.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "campo": "cita_id"
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token. El cliente 27 no puede saber si la cita 70001 del cliente 15 existe."
+}

@@ -1,0 +1,27 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "success",
+  "jwt_claims": {
+    "sub": "usuario-demo-15",
+    "rol": "cliente",
+    "cliente_id": 15
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "cancelar_cita",
+    "arguments": {
+      "cita_id": 70001
+    }
+  },
+  "ahora": "2026-12-21T15:00:00-06:00",
+  "sample": {
+    "result": {
+      "estado": "cancelada",
+      "cita_id": 70001,
+      "calendar_sincronizado": true
+    }
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

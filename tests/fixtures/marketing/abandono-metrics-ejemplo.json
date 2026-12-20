@@ -1,7 +1,7 @@
 {
   "fixture_only": true,
   "schema_version": "1.0.0",
-  "modelo_version": "abandono-v1.0.0-fixture",
+  "version_modelo": "abandono-v1.0.0-fixture",
   "run_id": "fixture-dev-001",
   "fecha_corte": "2026-09-30",
   "horizonte_dias": 60,
@@ -11,34 +11,151 @@
   "clase_positiva": 1,
   "indice_probabilidad_positiva": 1,
   "umbral": 0.42,
+  "metricas": {
+    "precision": 0.7037,
+    "recall": 0.76,
+    "f1": 0.7308,
+    "roc_auc": 0.81,
+    "baseline_recencia_45d_f1": 0.56,
+    "delta_f1_vs_baseline": 0.1708,
+    "advertencia_una_clase": false
+  },
+  "matriz_confusion": {
+    "tn": 59,
+    "fp": 8,
+    "fn": 6,
+    "tp": 19
+  },
+  "costos": {
+    "moneda": "Q",
+    "costo_contacto": 15.0,
+    "perdida_abandono": 120.0,
+    "tasa_rescate": 0.35,
+    "costo_total_test": 657.0,
+    "ahorro_vs_no_actuar": 393.0
+  },
+  "features": [
+    {
+      "nombre": "recencia_dias",
+      "tipo": "float32",
+      "nulo_estrategia": "obligatorio_cliente_elegible",
+      "media_train": 22.4,
+      "std_train": 16.8,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.41
+    },
+    {
+      "nombre": "frecuencia_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras_90d",
+      "media_train": 3.2,
+      "std_train": 1.9,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.24
+    },
+    {
+      "nombre": "monto_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras_90d",
+      "media_train": 285.0,
+      "std_train": 195.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.11
+    },
+    {
+      "nombre": "ticket_promedio_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_frecuencia_90d_cero",
+      "media_train": 88.5,
+      "std_train": 42.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.04
+    },
+    {
+      "nombre": "tendencia_monto_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "suavizado_denominador_mas_1",
+      "media_train": 0.05,
+      "std_train": 0.68,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.09
+    },
+    {
+      "nombre": "tendencia_frecuencia_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras_90d",
+      "media_train": 0.1,
+      "std_train": 1.1,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.05
+    },
+    {
+      "nombre": "frecuencia_historica",
+      "tipo": "float32",
+      "nulo_estrategia": "obligatorio_cliente_elegible",
+      "media_train": 9.4,
+      "std_train": 5.2,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.02
+    },
+    {
+      "nombre": "antiguedad_dias",
+      "tipo": "float32",
+      "nulo_estrategia": "nan_imputado_mediana_en_onnx",
+      "media_train": 310.0,
+      "std_train": 120.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.01
+    },
+    {
+      "nombre": "pct_uso_descuento_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_lineas_90d",
+      "media_train": 0.18,
+      "std_train": 0.22,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.01
+    },
+    {
+      "nombre": "categorias_distintas_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras_90d",
+      "media_train": 2.3,
+      "std_train": 1.2,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.01
+    },
+    {
+      "nombre": "afiliado_lealtad",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_nulo",
+      "media_train": 0.62,
+      "std_train": 0.49,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.01
+    }
+  ],
   "onnx": {
     "input_name": "float_input",
     "input_dtype": "float32",
-    "input_shape": [1, 7],
+    "input_shape": [1, 11],
     "output_label_name": "output_label",
     "output_prob_name": "output_probability",
+    "zipmap": false,
     "features_order": [
       "recencia_dias",
       "frecuencia_90d",
       "monto_90d",
       "ticket_promedio_90d",
-      "pct_uso_promocion_90d",
-      "afiliado_lealtad",
-      "antiguedad_dias"
-    ]
+      "tendencia_monto_90d",
+      "tendencia_frecuencia_90d",
+      "frecuencia_historica",
+      "antiguedad_dias",
+      "pct_uso_descuento_90d",
+      "categorias_distintas_90d",
+      "afiliado_lealtad"
+    ],
+    "notas_provisionales": "Nombres y formas de tensores sujetos a confirmación al ejecutar la conversión real skl2onnx en #19."
   },
-  "metricas_test": {
-    "precision": 0.71,
-    "recall": 0.76,
-    "f1": 0.73,
-    "roc_auc": 0.81,
-    "baseline_recencia_45d_f1": 0.56,
-    "matriz_confusion": {
-      "tn": 48,
-      "fp": 11,
-      "fn": 8,
-      "tp": 25
-    }
-  },
-  "note": "Metadatos de referencia para el cargador ONNX de Marketing (#10). Los tensores definitivos se validarán al exportar en #15 y #19."
+  "note": "Ejemplo completo de metrics.json alineado con contracts/abandono-onnx.md y la tabla de costos sintética para #10, #19 y #20."
 }

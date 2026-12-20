@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robotin-medicina"
+version = "0.1.0"
+description = "Servidor MCP de Medicina para Robotin (Python + SWI-Prolog/janus_swi)"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp==2.3.0",
+    "mcp-types==2.3.0",
+    "starlette==1.10.0",
+    "uvicorn==0.58.0",
+    "anyio==4.16.0",
+    "pydantic==2.14.4",
+    "httpx==0.29.0",
+    "PyJWT==2.15.1",
+    "cryptography==51.0.1",
+    "janus-swi>=1.5,<2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["../.."]
+cache_dir = "/tmp/pytest_cache"

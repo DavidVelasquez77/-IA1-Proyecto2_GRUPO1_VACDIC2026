@@ -28,3 +28,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_contracts_validator.py' -v
           python -m unittest discover -s tests -p 'test_farmacia_marketing_fixtures.py' -v
           python -m unittest discover -s tests -p 'test_medicina_soporte_contracts.py' -v
+          python -m unittest discover -s tests -p 'test_citas_contract.py' -v

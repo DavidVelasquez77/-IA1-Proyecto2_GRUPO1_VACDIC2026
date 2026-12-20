@@ -1,0 +1,252 @@
+{
+  "casos": {
+    "escritura_rechazada": {
+      "is_error": true,
+      "message": "consulta inválida: solo se permiten sentencias SELECT de solo lectura"
+    },
+    "producto_no_encontrado": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "principio_activo",
+        "presentacion",
+        "requiere_receta",
+        "sucursal_id",
+        "sucursal",
+        "region",
+        "estado_sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [],
+      "limite_aplicado": 100,
+      "sql_ejecutado": "SELECT * FROM (SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('MedicamentoInexistente')) AS _robotin_q LIMIT 100",
+      "total_filas": 0,
+      "truncado": false
+    },
+    "truncado_limite_5": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [
+        [
+          1,
+          "Aspirina",
+          "Zona 1",
+          "2026-11-30",
+          26
+        ],
+        [
+          1,
+          "Aspirina",
+          "Zona 10",
+          "2026-11-30",
+          31
+        ],
+        [
+          1,
+          "Aspirina",
+          "Quetzaltenango",
+          "2026-11-30",
+          31
+        ],
+        [
+          1,
+          "Aspirina",
+          "Escuintla",
+          "2026-11-30",
+          57
+        ],
+        [
+          2,
+          "Ácido acetilsalicílico",
+          "Zona 1",
+          "2026-11-30",
+          72
+        ]
+      ],
+      "limite_aplicado": 5,
+      "sql_ejecutado": "SELECT * FROM (SELECT producto_id, producto, sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente ORDER BY producto_id, sucursal_id) AS _robotin_q LIMIT 5",
+      "total_filas": 5,
+      "truncado": true
+    },
+    "una_sucursal": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "principio_activo",
+        "presentacion",
+        "requiere_receta",
+        "sucursal_id",
+        "sucursal",
+        "region",
+        "estado_sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [
+        [
+          3,
+          "Acetaminofén",
+          "paracetamol",
+          "tabletas 500 mg x 24",
+          false,
+          2,
+          "Zona 10",
+          "Metropolitana",
+          "abierta",
+          "2026-11-30",
+          78
+        ]
+      ],
+      "limite_aplicado": 100,
+      "sql_ejecutado": "SELECT * FROM (SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(producto) = LOWER('Acetaminofén') AND LOWER(sucursal) = LOWER('Zona 10') ORDER BY producto_id, sucursal_id) AS _robotin_q LIMIT 100",
+      "total_filas": 1,
+      "truncado": false
+    },
+    "varias_sucursales": {
+      "columnas": [
+        "producto_id",
+        "producto",
+        "principio_activo",
+        "presentacion",
+        "requiere_receta",
+        "sucursal_id",
+        "sucursal",
+        "region",
+        "estado_sucursal",
+        "fecha_vigencia",
+        "existencias"
+      ],
+      "filas": [
+        [
+          1,
+          "Aspirina",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          1,
+          "Zona 1",
+          "Metropolitana",
+          "abierta",
+          "2026-11-30",
+          26
+        ],
+        [
+          1,
+          "Aspirina",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          2,
+          "Zona 10",
+          "Metropolitana",
+          "abierta",
+          "2026-11-30",
+          31
+        ],
+        [
+          1,
+          "Aspirina",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          3,
+          "Quetzaltenango",
+          "Occidente",
+          "abierta",
+          "2026-11-30",
+          31
+        ],
+        [
+          1,
+          "Aspirina",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          4,
+          "Escuintla",
+          "Sur",
+          "abierta",
+          "2026-11-30",
+          57
+        ],
+        [
+          2,
+          "Ácido acetilsalicílico",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          1,
+          "Zona 1",
+          "Metropolitana",
+          "abierta",
+          "2026-11-30",
+          72
+        ],
+        [
+          2,
+          "Ácido acetilsalicílico",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          2,
+          "Zona 10",
+          "Metropolitana",
+          "abierta",
+          "2026-11-30",
+          76
+        ],
+        [
+          2,
+          "Ácido acetilsalicílico",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          3,
+          "Quetzaltenango",
+          "Occidente",
+          "abierta",
+          "2026-11-30",
+          85
+        ],
+        [
+          2,
+          "Ácido acetilsalicílico",
+          "ácido acetilsalicílico",
+          "tabletas 500 mg x 20",
+          false,
+          4,
+          "Escuintla",
+          "Sur",
+          "abierta",
+          "2026-11-30",
+          26
+        ]
+      ],
+      "limite_aplicado": 100,
+      "sql_ejecutado": "SELECT * FROM (SELECT producto_id, producto, principio_activo, presentacion, requiere_receta, sucursal_id, sucursal, region, estado_sucursal, fecha_vigencia, existencias FROM farmacia.vw_inventario_vigente WHERE LOWER(principio_activo) = LOWER('ácido acetilsalicílico') ORDER BY producto_id, sucursal_id) AS _robotin_q LIMIT 100",
+      "total_filas": 8,
+      "truncado": false
+    },
+    "venta_denegada": {
+      "is_error": true,
+      "message": "permiso denegado por PostgreSQL para la relación solicitada bajo el rol farmaceutico"
+    }
+  },
+  "endpoint_prueba": "http://127.0.0.1:8004/mcp",
+  "nota_cero_unidades": "En base_datos_p2, la foto más reciente (2026-11-30) no tiene filas en 0; el caso real de existencias = 0 en la última fecha vigente se verifica automáticamente en TestIntegration_InventarioMinimoYPermisos insertando y limpiando un producto temporal.",
+  "paquete": "base_datos_p2 (farmacia/)",
+  "rol": "farmaceutico",
+  "service_sub": "svc-medicina",
+  "sin_autorizacion_http": {
+    "sin_token": 401,
+    "token_alterado": 401
+  },
+  "verificado_en": "2026-12-19T18:50:16Z",
+  "vista": "farmacia.vw_inventario_vigente"
+}

@@ -1,0 +1,30 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "farmaceutico",
+  "scenario": "scope_denied",
+  "jwt_claims": {
+    "sub": "farmaceutico-demo-2",
+    "rol": "farmaceutico",
+    "sucursal_id": 2
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "agendar_cita",
+    "arguments": {
+      "servicio": "toma_presion",
+      "sucursal": "1",
+      "inicio": "2026-12-22T10:00:00-06:00",
+      "cliente_id": 27
+    }
+  },
+  "expected": {
+    "estado": "error",
+    "error_code": "FORBIDDEN_SCOPE",
+    "mensaje": "Solo puede operar citas de su sucursal.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "campo": "sucursal"
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

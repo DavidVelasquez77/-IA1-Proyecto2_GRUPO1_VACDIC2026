@@ -1,0 +1,60 @@
+name: Base de datos MCP
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-basedatos:
+    name: Probar Farmacia, roles.sql y MCP Base de datos (Go)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: farmacia
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: solo-ci-admin-password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d farmacia"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGPASSWORD: solo-ci-admin-password
+      BASEDATOS_TEST_ADMIN_URL: postgresql://postgres:solo-ci-admin-password@127.0.0.1:5433/farmacia?sslmode=disable
+      BASEDATOS_TEST_CLIENTE_URL: postgresql://robotin_cliente:solo-ci-cli-password@127.0.0.1:5433/farmacia?sslmode=disable
+      BASEDATOS_TEST_FARMACEUTICO_URL: postgresql://robotin_farmaceutico:solo-ci-farm-password@127.0.0.1:5433/farmacia?sslmode=disable
+      BASEDATOS_TEST_GERENTE_URL: postgresql://robotin_gerente:solo-ci-ger-password@127.0.0.1:5433/farmacia?sslmode=disable
+      BASEDATOS_TEST_AUTH_URL: postgresql://robotin_auth:solo-ci-auth-password@127.0.0.1:5433/farmacia?sslmode=disable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache-dependency-path: servers/basedatos/go.sum
+      - name: Instalar cliente psql
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Cargar paquete Farmacia, roles.sql y verificar
+        run: |
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5433 -U postgres -d farmacia -f db/farmacia/paquete/01_esquema.sql
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5433 -U postgres -d farmacia -f db/farmacia/paquete/02_datos_ejemplo.sql
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5433 -U postgres -d farmacia \
+            -v cliente_password='solo-ci-cli-password' \
+            -v farmaceutico_password='solo-ci-farm-password' \
+            -v gerente_password='solo-ci-ger-password' \
+            -v auth_password='solo-ci-auth-password' \
+            -f db/roles.sql
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5433 -U postgres -d farmacia -f db/farmacia/paquete/03_verificar.sql
+      - name: Ejecutar go test (unitarias + integración de los 4 roles)
+        working-directory: servers/basedatos
+        run: go test -count=1 -v ./...
+      - name: Construir imagen Docker del servidor
+        run: docker build -f servers/basedatos/Dockerfile -t robotin-basedatos:ci .

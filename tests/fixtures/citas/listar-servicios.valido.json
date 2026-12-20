@@ -1,0 +1,52 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "success",
+  "jwt_claims": {
+    "sub": "usuario-demo-15",
+    "rol": "cliente",
+    "cliente_id": 15
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "listar_servicios",
+    "arguments": {}
+  },
+  "sample": {
+    "result": {
+      "estado": "resultado_valido",
+      "servicios": [
+        {
+          "servicio_id": "toma_presion",
+          "nombre": "Toma de presión arterial",
+          "duracion_min": 15,
+          "plazo_cancelacion_horas": 2,
+          "sucursales": [
+            {
+              "sucursal_id": 1,
+              "sucursal": "Sucursal Demo Centro"
+            },
+            {
+              "sucursal_id": 2,
+              "sucursal": "Sucursal Demo Norte"
+            }
+          ]
+        },
+        {
+          "servicio_id": "consulta_nutricion",
+          "nombre": "Consulta de nutrición",
+          "duracion_min": 30,
+          "plazo_cancelacion_horas": 24,
+          "sucursales": [
+            {
+              "sucursal_id": 1,
+              "sucursal": "Sucursal Demo Centro"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

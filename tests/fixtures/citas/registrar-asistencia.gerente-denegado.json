@@ -1,0 +1,27 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "gerente",
+  "scenario": "permission_denied",
+  "jwt_claims": {
+    "sub": "gerente-demo",
+    "rol": "gerente"
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "registrar_asistencia",
+    "arguments": {
+      "cita_id": 70002,
+      "asistio": false
+    }
+  },
+  "expected": {
+    "estado": "error",
+    "error_code": "FORBIDDEN_ROLE",
+    "mensaje": "El rol gerente tiene acceso de solo lectura a Citas.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "outcome": "denied"
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

@@ -1,0 +1,28 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "validation_error",
+  "jwt_claims": {
+    "sub": "usuario-demo-15",
+    "rol": "cliente",
+    "cliente_id": 15
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "cancelar_cita",
+    "arguments": {
+      "cita_id": 70001
+    }
+  },
+  "ahora": "2026-12-22T07:30:00-06:00",
+  "expected": {
+    "estado": "error",
+    "error_code": "PLAZO_CANCELACION_VENCIDO",
+    "mensaje": "El servicio permite cancelar hasta 2 horas antes del inicio.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "campo": "cita_id"
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token. Cita 09:00 con plazo de 2 h: el límite era 07:00."
+}

@@ -8,7 +8,7 @@ import unittest
 import uuid
 from unittest.mock import patch
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from streamlit.testing.v1 import AppTest
 
 from robotin.auth import AuthenticatedSession, Identity, issue_jwt
@@ -16,6 +16,7 @@ from robotin.confirmations import PendingActionStore
 from robotin.audit import AuditLogger
 from robotin.config import load_settings
 from robotin.mcp_gateway import MCPGateway
+from robotin.memory import ConversationStore
 from robotin.mocks.server import reset_write_counts, write_call_count
 from robotin_test_support import RunningMockMCP, TEST_ORIGIN, TEST_SECRET
 
@@ -58,6 +59,27 @@ class _BoundDeterministicModel:
         return AIMessage(content="Listo, dejé la solicitud procesada por el flujo de prueba.")
 
 
+class MarkerEchoModel:
+    def __init__(self, marker: str):
+        self.marker = marker
+        self.seen_messages = []
+
+    def bind_tools(self, tools):
+        return _BoundMarkerEchoModel(self)
+
+
+class _BoundMarkerEchoModel:
+    def __init__(self, owner: MarkerEchoModel):
+        self.owner = owner
+
+    async def ainvoke(self, messages):
+        self.owner.seen_messages.append(messages)
+        content = "\n".join(str(message.content) for message in messages if hasattr(message, "content"))
+        if self.owner.marker in content:
+            return AIMessage(content=f"El resumen conserva {self.owner.marker}.")
+        return AIMessage(content="No recibí el marcador de prueba.")
+
+
 class StreamlitFlowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -69,6 +91,7 @@ class StreamlitFlowTests(unittest.TestCase):
             "ROBOTIN_JWT_SECRET": TEST_SECRET,
             "ROBOTIN_ORIGIN": TEST_ORIGIN,
             "ROBOTIN_AUDIT_LOG": os.path.join(cls.temp.name, "audit.jsonl"),
+            "ROBOTIN_MEMORY_DATASET_ID": "robotin-streamlit-test",
             "ROBOTIN_MCP_TIMEOUT_SECONDS": "5",
             "ROBOTIN_SESSION_TTL_MINUTES": "480",
             "ROBOTIN_LLM_PROVIDER": "groq",
@@ -95,6 +118,9 @@ class StreamlitFlowTests(unittest.TestCase):
 
     def setUp(self):
         reset_write_counts()
+        os.environ["ROBOTIN_MEMORY_DB_PATH"] = os.path.join(
+            self.temp.name, f"memory-{uuid.uuid4().hex}.sqlite3"
+        )
 
     def _session(self, identity: Identity | None = None, expires_at: float | None = None):
         identity = identity or Identity("27", "cliente27", "cliente", cliente_id=27)
@@ -106,13 +132,30 @@ class StreamlitFlowTests(unittest.TestCase):
         session.token, session.token_expires_at = issue_jwt(identity, TEST_SECRET)
         return session
 
-    def _app(self, model: DeterministicModel, session: AuthenticatedSession | None = None, store=None):
+    def _app(
+        self,
+        model: DeterministicModel,
+        session: AuthenticatedSession | None = None,
+        store=None,
+        memory_store: ConversationStore | None = None,
+    ):
         app = AppTest.from_file(APP_PATH, default_timeout=30)
-        app.session_state["robotin_session"] = session or self._session()
+        active_session = session or self._session()
+        app.session_state["robotin_session"] = active_session
         app.session_state["robotin_test_model"] = model
-        app.session_state["robotin_snapshot"] = {"citas": self.citas_snapshot}
+        if active_session.identity.role == "cliente":
+            snapshot = self.citas_snapshot
+        else:
+            gateway = MCPGateway(
+                load_settings(),
+                AuditLogger(os.path.join(self.temp.name, f"snapshot-{uuid.uuid4().hex}.jsonl")),
+            )
+            snapshot = asyncio.run(gateway.discover_card(active_session, "citas"))
+        app.session_state["robotin_snapshot"] = {"citas": snapshot}
         if store is not None:
             app.session_state["robotin_pending_actions"] = store
+        if memory_store is not None:
+            app.session_state["robotin_memory_store"] = memory_store
         app.run()
         self.assertFalse(app.exception, [str(error.value) for error in app.exception])
         return app
@@ -201,6 +244,122 @@ class StreamlitFlowTests(unittest.TestCase):
         expired_app = self._app(DeterministicModel(), expired_session, expired_store)
         self.assertEqual(expired_store.list_for_session(expired_session.identity, expired_session.session_id), [])
         self.assertNotIn("robotin_session", expired_app.session_state)
+
+    def test_safe_chat_history_restores_after_a_new_authenticated_session(self):
+        path = os.environ["ROBOTIN_MEMORY_DB_PATH"]
+        first_session = self._session()
+        first_store = ConversationStore(path)
+        first_app = self._app(DeterministicModel(), first_session, memory_store=first_store)
+        first_app.chat_input[0].set_value("Explica brevemente qué es un contrato")
+        first_app.run()
+        self.assertFalse(first_app.exception, [str(error.value) for error in first_app.exception])
+        self.assertEqual(len(first_store.load_turns(first_session, first_app.session_state["robotin_conversation_id"])), 1)
+        first_app.run()
+        self.assertEqual(len(first_store.load_turns(first_session, first_app.session_state["robotin_conversation_id"])), 1)
+
+        second_session = self._session(Identity("27", "cliente27", "cliente", cliente_id=27))
+        second_store = ConversationStore(path)
+        next_model = DeterministicModel()
+        second_app = self._app(next_model, second_session, memory_store=second_store)
+        restored = second_app.session_state["robotin_langchain_messages"]
+        self.assertEqual(len(restored), 2)
+        self.assertIsInstance(restored[0], HumanMessage)
+        self.assertIsInstance(restored[1], AIMessage)
+        self.assertFalse(any(isinstance(message, ToolMessage) for message in restored))
+
+        second_app.chat_input[0].set_value("Resume lo anterior")
+        second_app.run()
+        self.assertFalse(second_app.exception, [str(error.value) for error in second_app.exception])
+        prior_and_current = next_model.seen_messages[0]
+        self.assertTrue(any(isinstance(message, HumanMessage) and "contrato" in str(message.content) for message in prior_and_current))
+        self.assertTrue(any(isinstance(message, AIMessage) and "flujo de prueba" in str(message.content) for message in prior_and_current))
+        self.assertFalse(any(isinstance(message, ToolMessage) for message in prior_and_current))
+
+    def test_storage_failure_keeps_chat_available_with_safe_notice(self):
+        app = self._app(DeterministicModel())
+        with patch.object(ConversationStore, "save_turn", side_effect=OSError("fixture storage failure")):
+            app.chat_input[0].set_value("Explica brevemente qué es un contrato")
+            app.run()
+        self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+        self.assertTrue(any("No se pudo guardar el historial" in item.value for item in app.warning))
+        transcript = app.session_state["robotin_transcript"]
+        self.assertIn("flujo de prueba", transcript[-1]["content"])
+
+    def test_read_failure_keeps_chat_available_with_safe_notice(self):
+        with patch.object(ConversationStore, "load_turns", side_effect=OSError("fixture read failure")):
+            app = self._app(DeterministicModel())
+        self.assertTrue(any("El historial guardado no está disponible" in item.value for item in app.warning))
+        app.chat_input[0].set_value("Explica brevemente qué es un contrato")
+        app.run()
+        self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+        self.assertIn("flujo de prueba", app.session_state["robotin_transcript"][-1]["content"])
+        self.assertTrue(any("El historial guardado no está disponible" in item.value for item in app.warning))
+
+    def test_changed_role_does_not_restore_old_role_history_to_agent(self):
+        path = os.environ["ROBOTIN_MEMORY_DB_PATH"]
+        client = self._session(Identity("27", "cliente27", "cliente", cliente_id=27))
+        store = ConversationStore(path)
+        conversation_id = store.open_for_session(client)
+        store.save_turn(client, conversation_id, "client-turn", "Contenido de cliente", "Respuesta de cliente")
+
+        manager = self._session(Identity("27", "gerente", "gerente"))
+        model = DeterministicModel()
+        app = self._app(model, manager, memory_store=ConversationStore(path))
+        self.assertEqual(app.session_state["robotin_transcript"], [])
+        self.assertEqual(app.session_state["robotin_langchain_messages"], [])
+        manager_tools = {
+            tool.name for tool in app.session_state["robotin_snapshot"]["citas"].capabilities.tools
+        }
+        self.assertIn("agenda_sucursal", manager_tools)
+        self.assertNotIn("agendar_cita", manager_tools)
+        app.chat_input[0].set_value("Pregunta del gerente")
+        app.run()
+        self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+        delivered = "\n".join(str(message.content) for message in model.seen_messages[0])
+        self.assertNotIn("Contenido de cliente", delivered)
+        self.assertNotIn("Respuesta de cliente", delivered)
+
+    def test_prompt_context_stays_out_of_sqlite_and_relogin_history(self):
+        marker = "PROMPT_FIXTURE_MARKER_91C7"
+        path = os.environ["ROBOTIN_MEMORY_DB_PATH"]
+        session = self._session()
+        store = ConversationStore(path)
+        model = MarkerEchoModel(marker)
+        app = self._app(model, session, memory_store=store)
+
+        service = next(item for item in app.text_input if item.key == "prompt_citas_agendar_guiado_servicio")
+        service.set_value(marker)
+        next(button for button in app.button if button.label == "Cargar prompt como contexto").click().run()
+        self.assertIn(marker, app.session_state["robotin_pending_context"])
+
+        app.chat_input[0].set_value("Responde usando el prompt cargado")
+        app.run()
+        self.assertIn(marker, "\n".join(str(item.content) for item in model.seen_messages[-1]))
+        conversation_id = app.session_state["robotin_conversation_id"]
+        self.assertEqual(store.load_turns(session, conversation_id), [])
+
+        app.chat_input[0].set_value("Resume la conversación y repite el marcador")
+        app.run()
+        later_context = "\n".join(str(item.content) for item in model.seen_messages[-1])
+        self.assertIn(marker, later_context)
+        self.assertIn(marker, app.session_state["robotin_transcript"][-1]["content"])
+        self.assertEqual(store.load_turns(session, conversation_id), [])
+        self.assertNotIn(marker.encode("utf-8"), store.path.read_bytes())
+
+        new_session = self._session(Identity("27", "cliente27", "cliente", cliente_id=27))
+        reopened_store = ConversationStore(path)
+        reopened = self._app(MarkerEchoModel(marker), new_session, memory_store=reopened_store)
+        self.assertNotIn(marker, str(reopened.session_state["robotin_transcript"]))
+        self.assertNotIn(marker, "\n".join(
+            str(message.content) for message in reopened.session_state["robotin_langchain_messages"]
+        ))
+
+    def test_pending_write_turn_is_not_saved_to_cross_session_memory(self):
+        app = self._ask_to_reserve()
+        session = app.session_state["robotin_session"]
+        store = app.session_state["robotin_memory_store"]
+        conversation_id = app.session_state["robotin_conversation_id"]
+        self.assertEqual(store.load_turns(session, conversation_id), [])
 
 
 if __name__ == "__main__":

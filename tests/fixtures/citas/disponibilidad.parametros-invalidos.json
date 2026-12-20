@@ -1,0 +1,29 @@
+{
+  "fixture_only": true,
+  "card": "citas",
+  "role": "cliente",
+  "scenario": "validation_error",
+  "jwt_claims": {
+    "sub": "usuario-demo-15",
+    "rol": "cliente",
+    "cliente_id": 15
+  },
+  "operation": {
+    "kind": "tool",
+    "name": "consultar_disponibilidad",
+    "arguments": {
+      "servicio": "toma_presion",
+      "sucursal": "99",
+      "fecha": "22/12/2026"
+    }
+  },
+  "expected": {
+    "estado": "error",
+    "error_code": "VALIDATION_ERROR",
+    "mensaje": "La fecha debe tener el formato YYYY-MM-DD.",
+    "data_returned": false,
+    "datos_modificados": false,
+    "campo": "fecha"
+  },
+  "note": "Datos ficticios. Los claims representan un JWT ya verificado; no incluye token."
+}

@@ -4,7 +4,7 @@
   "card": "citas",
   "role": "cliente",
   "operation": { "kind": "tool", "name": "agendar_cita" },
-  "arguments": { "servicio": "SERVICIO-DEMO", "sucursal": "SUC-DEMO", "inicio": "FECHA-HORA-PENDIENTE-DE-ESQUEMA" },
+  "arguments": { "servicio": "SERVICIO-DEMO", "sucursal": "SUC-DEMO", "inicio": "2026-12-22T09:00:00-06:00" },
   "expected": { "confirmation": "pending", "tool_invoked": false },
-  "note": "La fecha es marcador, no ISO ejecutable. Bruce debe publicar el formato; no llamar al servidor antes de confirmar."
+  "note": "Formato de inicio según contracts/citas.md: ISO 8601 con desfase de America/Guatemala. No llamar al servidor antes de confirmar."
 }

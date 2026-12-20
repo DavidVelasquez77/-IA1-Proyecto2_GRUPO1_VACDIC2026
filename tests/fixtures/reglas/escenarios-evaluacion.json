@@ -1,0 +1,681 @@
+{
+  "fixture_only": true,
+  "schema_version": "1.0.0",
+  "fecha_corte": "2026-10-31",
+  "zona_horaria": "America/Guatemala",
+  "top_k": 5,
+  "canastas_entrenamiento": [
+    {
+      "venta_id": "T01",
+      "fecha_gt": "2026-10-01",
+      "cantidades": {
+        "107": 1,
+        "108": 1,
+        "110": 1
+      }
+    },
+    {
+      "venta_id": "T02",
+      "fecha_gt": "2026-10-02",
+      "cantidades": {
+        "107": 1,
+        "108": 1,
+        "110": 1
+      }
+    },
+    {
+      "venta_id": "T03",
+      "fecha_gt": "2026-10-03",
+      "cantidades": {
+        "107": 1,
+        "108": 1,
+        "109": 1
+      }
+    },
+    {
+      "venta_id": "T04",
+      "fecha_gt": "2026-10-04",
+      "cantidades": {
+        "107": 1,
+        "109": 1
+      }
+    },
+    {
+      "venta_id": "T05",
+      "fecha_gt": "2026-10-05",
+      "cantidades": {
+        "107": 1,
+        "109": 1
+      }
+    },
+    {
+      "venta_id": "T06",
+      "fecha_gt": "2026-10-06",
+      "cantidades": {
+        "108": 1
+      }
+    },
+    {
+      "venta_id": "T07",
+      "fecha_gt": "2026-10-06",
+      "cantidades": {
+        "108": 1
+      }
+    },
+    {
+      "venta_id": "T08",
+      "fecha_gt": "2026-10-07",
+      "cantidades": {
+        "109": 1
+      }
+    },
+    {
+      "venta_id": "T09",
+      "fecha_gt": "2026-10-08",
+      "cantidades": {
+        "110": 1
+      }
+    },
+    {
+      "venta_id": "T10",
+      "fecha_gt": "2026-10-08",
+      "cantidades": {
+        "110": 1
+      }
+    },
+    {
+      "venta_id": "T11",
+      "fecha_gt": "2026-10-09",
+      "cantidades": {
+        "102": 1,
+        "111": 1
+      }
+    },
+    {
+      "venta_id": "T12",
+      "fecha_gt": "2026-10-10",
+      "cantidades": {
+        "102": 1,
+        "111": 1
+      }
+    },
+    {
+      "venta_id": "T13",
+      "fecha_gt": "2026-10-11",
+      "cantidades": {
+        "111": 1
+      }
+    },
+    {
+      "venta_id": "T14",
+      "fecha_gt": "2026-10-12",
+      "cantidades": {
+        "101": 2,
+        "103": 2
+      }
+    },
+    {
+      "venta_id": "T15",
+      "fecha_gt": "2026-10-12",
+      "cantidades": {
+        "101": 2,
+        "103": 1
+      }
+    },
+    {
+      "venta_id": "T16",
+      "fecha_gt": "2026-10-13",
+      "cantidades": {
+        "101": 1,
+        "104": 2
+      }
+    },
+    {
+      "venta_id": "T17",
+      "fecha_gt": "2026-10-14",
+      "cantidades": {
+        "101": 1,
+        "104": 1
+      }
+    },
+    {
+      "venta_id": "T18",
+      "fecha_gt": "2026-10-15",
+      "cantidades": {
+        "101": 1,
+        "105": 2
+      }
+    },
+    {
+      "venta_id": "T19",
+      "fecha_gt": "2026-10-15",
+      "cantidades": {
+        "101": 1,
+        "105": 1
+      }
+    },
+    {
+      "venta_id": "T20",
+      "fecha_gt": "2026-10-16",
+      "cantidades": {
+        "101": 1,
+        "106": 1
+      }
+    },
+    {
+      "venta_id": "T21",
+      "fecha_gt": "2026-10-17",
+      "cantidades": {
+        "101": 1,
+        "106": 1
+      }
+    },
+    {
+      "venta_id": "T22",
+      "fecha_gt": "2026-10-18",
+      "cantidades": {
+        "101": 2
+      }
+    },
+    {
+      "venta_id": "T23",
+      "fecha_gt": "2026-10-18",
+      "cantidades": {
+        "101": 1
+      }
+    },
+    {
+      "venta_id": "T24",
+      "fecha_gt": "2026-10-19",
+      "cantidades": {
+        "102": 2,
+        "103": 2
+      }
+    },
+    {
+      "venta_id": "T25",
+      "fecha_gt": "2026-10-20",
+      "cantidades": {
+        "102": 1,
+        "103": 1
+      }
+    },
+    {
+      "venta_id": "T26",
+      "fecha_gt": "2026-10-21",
+      "cantidades": {
+        "102": 1,
+        "104": 2
+      }
+    },
+    {
+      "venta_id": "T27",
+      "fecha_gt": "2026-10-22",
+      "cantidades": {
+        "102": 1,
+        "104": 1
+      }
+    },
+    {
+      "venta_id": "T28",
+      "fecha_gt": "2026-10-23",
+      "cantidades": {
+        "102": 1,
+        "105": 1
+      }
+    },
+    {
+      "venta_id": "T29",
+      "fecha_gt": "2026-10-24",
+      "cantidades": {
+        "102": 1,
+        "105": 1
+      }
+    },
+    {
+      "venta_id": "T30",
+      "fecha_gt": "2026-10-25",
+      "cantidades": {
+        "102": 1,
+        "106": 1
+      }
+    },
+    {
+      "venta_id": "T31",
+      "fecha_gt": "2026-10-25",
+      "cantidades": {
+        "102": 1
+      }
+    },
+    {
+      "venta_id": "T32",
+      "fecha_gt": "2026-10-26",
+      "cantidades": {
+        "103": 1,
+        "106": 1
+      }
+    },
+    {
+      "venta_id": "T33",
+      "fecha_gt": "2026-10-27",
+      "cantidades": {
+        "103": 1,
+        "105": 1
+      }
+    },
+    {
+      "venta_id": "T34",
+      "fecha_gt": "2026-10-27",
+      "cantidades": {
+        "103": 1
+      }
+    },
+    {
+      "venta_id": "T35",
+      "fecha_gt": "2026-10-28",
+      "cantidades": {
+        "104": 1,
+        "105": 1
+      }
+    },
+    {
+      "venta_id": "T36",
+      "fecha_gt": "2026-10-28",
+      "cantidades": {
+        "104": 1,
+        "106": 1
+      }
+    },
+    {
+      "venta_id": "T37",
+      "fecha_gt": "2026-10-29",
+      "cantidades": {
+        "104": 1
+      }
+    },
+    {
+      "venta_id": "T38",
+      "fecha_gt": "2026-10-29",
+      "cantidades": {
+        "106": 1
+      }
+    },
+    {
+      "venta_id": "T39",
+      "fecha_gt": "2026-10-30",
+      "cantidades": {
+        "112": 1
+      }
+    },
+    {
+      "venta_id": "T40",
+      "fecha_gt": "2026-10-31",
+      "cantidades": {
+        "112": 1
+      }
+    }
+  ],
+  "respaldo_transaccional_sintetico": {
+    "total_canastas_entrenamiento": 40,
+    "min_support": 0.05,
+    "min_confidence": 0.6,
+    "min_lift": 1.0,
+    "conteos_conjuntos": {
+      "101": 10,
+      "102": 10,
+      "103": 7,
+      "104": 7,
+      "105": 6,
+      "106": 6,
+      "107": 5,
+      "108": 5,
+      "109": 4,
+      "110": 4,
+      "111": 3,
+      "112": 2,
+      "107+108": 3,
+      "107+108+110": 2,
+      "107+109": 3,
+      "102+111": 2,
+      "107+110": 2,
+      "108+110": 2,
+      "108+109": 1
+    },
+    "nota": "Conteos y reglas simples elegibles derivados exhaustivamente de canastas_entrenamiento (N=40). El trío 107+108+110 (c=2) produce conf=0.40 en simples (< 0.60) y solo activa la regla multi_antecedente [107, 108] -> [110] (conf=0.6667)."
+  },
+  "baseline_entrenamiento": [
+    {
+      "producto_id": 101,
+      "ventas_distintas": 10,
+      "unidades_vendidas": 13
+    },
+    {
+      "producto_id": 102,
+      "ventas_distintas": 10,
+      "unidades_vendidas": 11
+    },
+    {
+      "producto_id": 103,
+      "ventas_distintas": 7,
+      "unidades_vendidas": 9
+    },
+    {
+      "producto_id": 104,
+      "ventas_distintas": 7,
+      "unidades_vendidas": 9
+    },
+    {
+      "producto_id": 105,
+      "ventas_distintas": 6,
+      "unidades_vendidas": 7
+    },
+    {
+      "producto_id": 106,
+      "ventas_distintas": 6,
+      "unidades_vendidas": 6
+    },
+    {
+      "producto_id": 107,
+      "ventas_distintas": 5,
+      "unidades_vendidas": 5
+    },
+    {
+      "producto_id": 108,
+      "ventas_distintas": 5,
+      "unidades_vendidas": 5
+    },
+    {
+      "producto_id": 109,
+      "ventas_distintas": 4,
+      "unidades_vendidas": 4
+    },
+    {
+      "producto_id": 110,
+      "ventas_distintas": 4,
+      "unidades_vendidas": 4
+    },
+    {
+      "producto_id": 111,
+      "ventas_distintas": 3,
+      "unidades_vendidas": 3
+    },
+    {
+      "producto_id": 112,
+      "ventas_distintas": 2,
+      "unidades_vendidas": 2
+    }
+  ],
+  "reglas_disponibles": [
+    {
+      "antecedentes": [
+        107,
+        108
+      ],
+      "consecuentes": [
+        110
+      ],
+      "soporte": 0.05,
+      "confianza": 0.666667,
+      "lift": 6.666667,
+      "tipo_regla": "multi_antecedente"
+    },
+    {
+      "antecedentes": [
+        109
+      ],
+      "consecuentes": [
+        107
+      ],
+      "soporte": 0.075,
+      "confianza": 0.75,
+      "lift": 6.0,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        107
+      ],
+      "consecuentes": [
+        109
+      ],
+      "soporte": 0.075,
+      "confianza": 0.6,
+      "lift": 6.0,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        108
+      ],
+      "consecuentes": [
+        107
+      ],
+      "soporte": 0.075,
+      "confianza": 0.6,
+      "lift": 4.8,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        107
+      ],
+      "consecuentes": [
+        108
+      ],
+      "soporte": 0.075,
+      "confianza": 0.6,
+      "lift": 4.8,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        111
+      ],
+      "consecuentes": [
+        102
+      ],
+      "soporte": 0.05,
+      "confianza": 0.666667,
+      "lift": 2.666667,
+      "tipo_regla": "simple"
+    }
+  ],
+  "canastas_prueba": [
+    {
+      "venta_id": "V-9001",
+      "fecha_gt": "2026-11-05",
+      "items": [
+        107,
+        108,
+        109
+      ],
+      "evaluable": true,
+      "escenario": "recomendacion_valida"
+    },
+    {
+      "venta_id": "V-9002",
+      "fecha_gt": "2026-11-12",
+      "items": [
+        102,
+        111
+      ],
+      "evaluable": true,
+      "escenario": "incluye_consulta_sin_recomendacion"
+    },
+    {
+      "venta_id": "V-9003",
+      "fecha_gt": "2026-11-19",
+      "items": [
+        101
+      ],
+      "evaluable": false,
+      "escenario": "canasta_insuficiente",
+      "motivo": "Canasta de un solo producto sin segundo ítem co-comprado; excluida del denominador de acierto@5."
+    }
+  ],
+  "consultas_evaluadas": [
+    {
+      "venta_id": "V-9001",
+      "consulta_producto_id": 107,
+      "objetivos_esperados": [
+        108,
+        109
+      ],
+      "recomendaciones_reglas": [
+        109,
+        108
+      ],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ],
+      "hit_baseline": 0,
+      "escenarios_cubiertos": [
+        "recomendacion_valida",
+        "regla_multi_antecedente_no_aplicable"
+      ]
+    },
+    {
+      "venta_id": "V-9001",
+      "consulta_producto_id": 108,
+      "objetivos_esperados": [
+        107,
+        109
+      ],
+      "recomendaciones_reglas": [
+        107
+      ],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ],
+      "hit_baseline": 0
+    },
+    {
+      "venta_id": "V-9001",
+      "consulta_producto_id": 109,
+      "objetivos_esperados": [
+        107,
+        108
+      ],
+      "recomendaciones_reglas": [
+        107
+      ],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ],
+      "hit_baseline": 0
+    },
+    {
+      "venta_id": "V-9002",
+      "consulta_producto_id": 102,
+      "objetivos_esperados": [
+        111
+      ],
+      "recomendaciones_reglas": [],
+      "tiene_candidatos_reglas": false,
+      "hit_reglas": 0,
+      "recomendaciones_baseline": [
+        101,
+        103,
+        104,
+        105,
+        106
+      ],
+      "hit_baseline": 0,
+      "escenarios_cubiertos": [
+        "consulta_sin_recomendacion"
+      ]
+    },
+    {
+      "venta_id": "V-9002",
+      "consulta_producto_id": 111,
+      "objetivos_esperados": [
+        102
+      ],
+      "recomendaciones_reglas": [
+        102
+      ],
+      "tiene_candidatos_reglas": true,
+      "hit_reglas": 1,
+      "recomendaciones_baseline": [
+        101,
+        102,
+        103,
+        104,
+        105
+      ],
+      "hit_baseline": 1
+    }
+  ],
+  "escenarios_nombrados": {
+    "recomendacion_valida": {
+      "consulta_producto_id": 107,
+      "espera_interseccion": true,
+      "recomendaciones_reglas": [
+        109,
+        108
+      ],
+      "hit_reglas": 1
+    },
+    "consulta_sin_recomendacion": {
+      "consulta_producto_id": 102,
+      "tiene_candidatos_reglas": false,
+      "recomendaciones_reglas": [],
+      "hit_reglas": 0
+    },
+    "canasta_insuficiente": {
+      "venta_id": "V-9003",
+      "items": [
+        101
+      ],
+      "evaluable": false,
+      "consultas_generadas": 0
+    },
+    "regla_multi_antecedente_no_aplicable": {
+      "consulta_producto_id": 107,
+      "regla_multi_antecedente": {
+        "antecedentes": [
+          107,
+          108
+        ],
+        "consecuentes": [
+          110
+        ],
+        "tipo_regla": "multi_antecedente"
+      },
+      "aplicada_a_consulta_simple": false,
+      "producto_excluido": 110
+    }
+  },
+  "resumen_aritmetico": {
+    "total_canastas_prueba": 3,
+    "canastas_evaluables": 2,
+    "canastas_insuficientes_un_item": 1,
+    "total_consultas": 5,
+    "consultas_con_candidatos_reglas": 4,
+    "consultas_sin_candidatos_reglas": 1,
+    "cobertura_reglas": 0.8,
+    "acierto_reglas": 0.8,
+    "acierto_top_5_sobre_cubiertas": 1.0,
+    "acierto_baseline_mas_vendidos": 0.2,
+    "mejora_relativa_pct": 300.0
+  },
+  "note": "Ejemplo aritmético sintético derivado íntegramente de canastas_entrenamiento (N=40) con todas las reglas simples elegibles, pares inversos simétricos y recálculo top-5."
+}

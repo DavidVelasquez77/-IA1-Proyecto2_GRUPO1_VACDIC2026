@@ -1,0 +1,16 @@
+{
+  "fixture_only": true,
+  "run_id": "fixture-dev-001",
+  "fecha_corte": "2026-09-30",
+  "es_fixture": true,
+  "fuente_datos": "sintetico-issue-10",
+  "abandono": {
+    "model_path": "abandono/model.onnx",
+    "metrics_path": "abandono/metrics.json"
+  },
+  "reglas": {
+    "rules_path": "reglas/reglas.json",
+    "metrics_path": "reglas/metrics.json"
+  },
+  "note": "Paquete de prueba para #10. El corte real unificado de una misma corrida se valida en #20."
+}
