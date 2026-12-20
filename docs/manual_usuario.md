@@ -97,7 +97,26 @@ Después de la cita, el farmacéutico indica si el cliente asistió. La cita pas
 
 ## 5. Marketing
 
-**Pendiente: Diego.** Consulta de Marketing que muestre la versión del modelo y qué cambia al sustituir el paquete de modelos.
+Marketing atiende al gerente con segmentación, riesgo de abandono, clientes en riesgo y propuestas de campaña. Cliente y farmacéutico solo pueden pedir productos relacionados. La guía técnica está en [`servers/marketing/README.md`](../servers/marketing/README.md).
+
+### 5.1 Ver la versión del modelo en una respuesta
+
+| Rol | Qué escribir en el chat | Qué debe mostrar la respuesta |
+| --- | --- | --- |
+| Gerente | «¿Cuál es el riesgo de abandono del cliente 15?» | Probabilidad, factores explicados sin jerga y los datos del modelo: `version_modelo`, `run_id`, `fecha_corte` y `es_fixture`. |
+| Cliente o farmacéutico | «¿Qué productos se compran junto con Antigripal?» | Hasta 5 productos relacionados, con la versión de las reglas. Los productos con receta se filtran según el rol. |
+| Cliente | «¿Qué clientes están en riesgo?» | Robotín responde que su rol no tiene acceso a esa consulta. |
+
+Con los artefactos de prueba actuales, la respuesta muestra `version_modelo: "abandono-v1.0.0-fixture"`, `run_id: "fixture-dev-001"`, `fecha_corte: "2026-09-30"` y `es_fixture: true`. La evidencia real, sin tokens, está en [`servers/marketing/evidencias/inspector-roles-verificacion.json`](../servers/marketing/evidencias/inspector-roles-verificacion.json).
+
+### 5.2 Sustituir el paquete de modelos
+
+1. El pipeline (sección 6) publica `paquete/models/` con `manifest.json`, `abandono/` y `reglas/`.
+2. Se apunta `MARKETING_MODELS_DIR_HOST` a esa carpeta y se activa `MARKETING_REQUIRE_RUN_MATCH=true` en `servers/marketing/.env`.
+3. Se recrea solo el servicio de Marketing (`docker compose ... up -d --force-recreate marketing-mcp`) y se verifica `/healthz`.
+4. Se repite la consulta de 5.1: `run_id` y `fecha_corte` deben coincidir con los del pipeline y `es_fixture` debe ser `false`.
+
+> Captura: `capturas/20-marketing-version-modelo.png` (pendiente: Diego, cuando se active el modelo real en #20).
 
 ## 6. Pipeline de análisis
 
@@ -143,3 +162,4 @@ Las imágenes viven en [`docs/capturas/`](capturas/) con nombres estables: un n�
 | `03-cliente.png`, `04-farmaceutico.png`, `05-gerente-denegado.png` | Uso por rol | David |
 | `10-citas-confirmacion.png`, `11-citas-reservada.png` | Agendar cita | Bruce |
 | `12-citas-cancelada.png`, `13-citas-invitacion.png` | Cancelar e invitación | Bruce |
+| `20-marketing-version-modelo.png` | Marketing con versión del modelo | Diego |
