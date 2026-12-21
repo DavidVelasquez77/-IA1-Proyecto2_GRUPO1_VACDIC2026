@@ -288,7 +288,7 @@ class CitasService:
                         "inicio": momento,
                         "fin": fin,
                         "google_event_id": evento,
-                        "creada_por": identidad.sub,
+                        "creada_por": identidad.rol,  # el paquete solo admite cliente o farmaceutico
                     }
                 )
                 evento_creado = self._crear_evento(identidad, calendario, evento, cita_id, srv, suc, intervalo)

@@ -33,9 +33,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cita_intervalo_valido') THEN
         ALTER TABLE agenda.cita ADD CONSTRAINT cita_intervalo_valido CHECK (fin > inicio);
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cita_estado_valido') THEN
-        ALTER TABLE agenda.cita ADD CONSTRAINT cita_estado_valido
-            CHECK (estado IN ('confirmada', 'cancelada', 'atendida', 'no_asistio'));
+    -- El paquete oficial fija estado IN ('activa', 'cancelada') y guarda la asistencia en
+    -- asistio. El MCP expone confirmada/atendida/no_asistio a partir de esas dos columnas.
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cita_estado_valido') THEN
+        ALTER TABLE agenda.cita DROP CONSTRAINT cita_estado_valido;
     END IF;
     -- Dos citas activas de la misma sucursal no comparten ningún instante de [inicio, fin).
     -- Una cita cancelada deja de contar y libera el intervalo.

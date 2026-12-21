@@ -87,7 +87,7 @@ class InvitacionesTests(unittest.TestCase):
         self.assertEqual(resultado["invitacion"]["estado"], "sin_correo")
         self.assertEqual(resultado["aviso"], "SIN_INVITACION")
         self.assertIn("quedó reservada", resultado["invitacion"]["mensaje"])
-        self.assertEqual(self.estado_cita(resultado["cita_id"]), "confirmada")
+        self.assertEqual(self.estado_cita(resultado["cita_id"]), "activa")
         self.assertEqual(self.calendario.correos_enviados, [])
         self.assertNotIn("invitar", self.calendario.llamadas)
 
@@ -98,7 +98,7 @@ class InvitacionesTests(unittest.TestCase):
         self.assertEqual(resultado["invitacion"]["estado"], "no_enviada")
         self.assertEqual(resultado["aviso"], "SIN_INVITACION")
         self.assertTrue(resultado["invitacion"]["reconciliacion_pendiente"])
-        self.assertEqual(self.estado_cita(resultado["cita_id"]), "confirmada")
+        self.assertEqual(self.estado_cita(resultado["cita_id"]), "activa")
         [(operacion, detalle, resuelto)] = self.casos()
         self.assertEqual((operacion, resuelto), ("invitacion", False))
         self.assertNotIn(CORREO_15, detalle)

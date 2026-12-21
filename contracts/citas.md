@@ -47,7 +47,16 @@ La identidad del cliente viene del token; **Citas no tiene FK hacia Farmacia**. 
 | `agenda.horario_atencion` | `servicio_id` (FK), `sucursal_id`, `sucursal_nombre`, `dia_semana`, `hora_inicio`, `hora_fin`, `calendario_google` | Horarios de atención y calendario de cada sucursal. |
 | `agenda.cita` | `cita_id` (bigserial), `cliente_id`, `sucursal_id`, `servicio_id` (FK), `inicio` y `fin` (`timestamptz`), `estado`, `asistio` (boolean, nulo hasta registrar), `google_event_id` (UNIQUE), `creada_en`, `creada_por` | Reservas. |
 
-**Estados de `agenda.cita.estado`:** `confirmada` (activa), `cancelada`, `atendida` y `no_asistio`. Solo `cancelada` libera el intervalo. Si `01_esquema.sql` del paquete actualizado define otro dominio, #11 mapea los valores y actualiza esta tabla en el mismo PR.
+**Estados.** El paquete oficial (`db/citas/paquete/01_esquema.sql`) guarda `estado IN ('activa', 'cancelada')` y la asistencia en `asistio`. El MCP expone el estado de este contrato a partir de ambas columnas:
+
+| Estado MCP | `estado` en BD | `asistio` |
+| --- | --- | --- |
+| `confirmada` | `activa` | nulo |
+| `atendida` | `activa` | `true` |
+| `no_asistio` | `activa` | `false` |
+| `cancelada` | `cancelada` | nulo |
+
+Solo `cancelada` libera el intervalo. `creada_por` guarda el rol que reservó (`cliente` o `farmaceutico`), como exige el paquete.
 
 ## 4. Fechas, zona horaria e intervalos
 

@@ -15,7 +15,7 @@ Implementa [contracts/citas.md](../../contracts/citas.md): 7 tools, 3 recursos o
 
 ## 1. Levantar en PC3 con Docker
 
-Requisitos: Docker, la carpeta `citas/` del paquete `base_datos_robotin_Calificación` y el secreto JWT compartido por el grupo.
+Requisitos: Docker y el secreto JWT compartido por el grupo. Los scripts oficiales de Citas están en `db/citas/paquete/` y se cargan por defecto.
 
 ```bash
 cp servers/citas/.env.example servers/citas/.env      # completar valores locales; .env no se versiona
@@ -25,7 +25,8 @@ docker compose -f servers/citas/compose.yaml --env-file servers/citas/.env logs 
 
 * En el primer arranque del volumen se aplican `01_esquema.sql` y `02_datos_ejemplo.sql` del paquete, después `db/citas.sql` y la clave de `robotin_citas`. Si existe `03_verificar.sql`, también se ejecuta.
 * PostgreSQL queda en `127.0.0.1:5434`. Para recargar desde cero: `docker compose ... down -v` (borra el volumen de Citas).
-* Si el paquete trae otro dominio de `agenda.cita.estado` o columnas distintas, ajustar `db/citas.sql` y el contrato en el mismo PR.
+* El paquete fija `estado IN ('activa', 'cancelada')`, guarda la asistencia en `asistio` y solo admite `creada_por` = `cliente` o `farmaceutico`. El MCP traduce: `confirmada` = activa sin asistencia, `atendida` = activa con `asistio=true`, `no_asistio` = activa con `asistio=false`.
+* Los horarios del paquete traen `REEMPLAZAR_calendario_<id>@group.calendar.google.com`; en modo `google` u `oauth` hay que poner los IDs reales (sección 2).
 
 ## 2. Calendarios de prueba
 
@@ -103,6 +104,7 @@ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8005/mcp --transport 
 
 * `Origin` debe ser uno de `ALLOWED_ORIGINS`; si no, la respuesta es 403. Sin token o con un token vencido, 401. El token dura 5 minutos.
 * Para la interfaz gráfica: `npx @modelcontextprotocol/inspector`, transporte *Streamable HTTP*, URL `http://127.0.0.1:8005/mcp` y los dos encabezados anteriores.
+* Evidencia generada con este recorrido: [`evidencias/inspector-cli-salida.txt`](evidencias/inspector-cli-salida.txt) (calendario simulado, tokens omitidos). Incluye listas de tools, recursos y prompts por rol, llamadas válidas, fecha inválida (`VALIDATION_ERROR`), traslape (`HORARIO_NO_DISPONIBLE`), cita ajena (`CITA_NO_ENCONTRADA`), otra sucursal (`FORBIDDEN_SCOPE`), escritura del gerente (`FORBIDDEN_ROLE`), 401 sin token y 403 con `Origin` no permitido. La prueba con Google real está en [`evidencias/oauth-prueba-real.md`](evidencias/oauth-prueba-real.md).
 * Recorrido sugerido para la evidencia: `listar_servicios` → `consultar_disponibilidad` → `agendar_cita` → `mis_citas` → `cancelar_cita` con el cliente 15. Repetir con un token de farmacéutico de otra sucursal (`FORBIDDEN_SCOPE`) y de gerente (`FORBIDDEN_ROLE` al escribir). En las capturas, ocultar el token, los IDs de calendario y los correos.
 
 ## 6. Pruebas
