@@ -1,0 +1,1021 @@
+=== MCP Inspector CLI · http://127.0.0.1:8005/mcp (tokens omitidos, calendario simulado) ===
+--- cliente 15: tools/list ---
+{
+  "tools": [
+    {
+      "name": "listar_servicios",
+      "description": "Lista los servicios con duración, plazo de cancelación y sucursales que los atienden.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "listar_serviciosArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "consultar_disponibilidad",
+      "description": "Espacios libres de un servicio en una sucursal y fecha (YYYY-MM-DD). No reserva.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "fecha"
+        ],
+        "title": "consultar_disponibilidadArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "mis_citas",
+      "description": "Citas futuras confirmadas del cliente autenticado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "mis_citasArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agenda_sucursal",
+      "description": "Agenda del día de una sucursal, sin nombre ni correo de clientes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sucursal",
+          "fecha"
+        ],
+        "title": "agenda_sucursalArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agendar_cita",
+      "description": "Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla.\n\n        Si el servidor tiene invitaciones activas, al reservar se envía una invitación de\n        calendario al correo registrado del cliente; la confirmación debe mencionarlo.\n        ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "inicio": {
+            "title": "Inicio",
+            "type": "string"
+          },
+          "cliente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cliente Id"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "inicio"
+        ],
+        "title": "agendar_citaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "cancelar_cita",
+      "description": "Cancela una cita confirmada dentro del plazo del servicio. Requiere confirmación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "title": "Cita Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cita_id"
+        ],
+        "title": "cancelar_citaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "registrar_asistencia",
+      "description": "Registra si el cliente asistió a una cita ya iniciada de su sucursal. Requiere confirmación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "title": "Cita Id",
+            "type": "integer"
+          },
+          "asistio": {
+            "title": "Asistio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cita_id",
+          "asistio"
+        ],
+        "title": "registrar_asistenciaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ]
+}
+--- cliente 15: resources/list ---
+{
+  "resources": [
+    {
+      "name": "recurso_servicios",
+      "uri": "citas://servicios",
+      "description": "Catálogo de servicios con horarios por sucursal y día ISO.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "recurso_politica",
+      "uri": "citas://politica-cancelacion",
+      "description": "Regla de cancelación y plazos por servicio.",
+      "mimeType": "text/markdown"
+    }
+  ]
+}
+--- cliente 15: resources/templates/list ---
+{
+  "resourceTemplates": [
+    {
+      "name": "recurso_agenda",
+      "uriTemplate": "citas://agenda/{sucursal}/{fecha}",
+      "description": "Mismo contenido y alcance que agenda_sucursal.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+--- cliente 15: prompts/list ---
+{
+  "prompts": [
+    {
+      "name": "agendar_guiado",
+      "description": "Guía para reservar una cita paso a paso.",
+      "arguments": [
+        {
+          "name": "servicio",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "resumen_agenda",
+      "description": "Guía para resumir la agenda de una sucursal en una fecha.",
+      "arguments": [
+        {
+          "name": "sucursal",
+          "required": true
+        },
+        {
+          "name": "fecha",
+          "required": true
+        }
+      ]
+    }
+  ]
+}
+--- cliente 15: resources/read citas://servicios ---
+{
+  "contents": [
+    {
+      "uri": "citas://servicios",
+      "mimeType": "application/json",
+      "text": "{\"estado\": \"resultado_valido\", \"servicios\": [{\"servicio_id\": \"consulta_nutricion\", \"nombre\": \"Consulta de nutrición\", \"duracion_min\": 30, \"plazo_cancelacion_horas\": 24, \"sucursales\": [{\"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\"}]}, {\"servicio_id\": \"toma_presion\", \"nombre\": \"Toma de presión arterial\", \"duracion_min\": 15, \"plazo_cancelacion_horas\": 2, \"sucursales\": [{\"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\"}, {\"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\"}]}], \"zona_horaria\": \"America/Guatemala\", \"horarios\": [{\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 1, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 1, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 2, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 2, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 3, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 3, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 4, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 4, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 5, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 5, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 6, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"consulta_nutricion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 6, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 1, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 1, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 2, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 2, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 3, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 3, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 4, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 4, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 5, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 5, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 6, \"hora_inicio\": \"08:00\", \"hora_fin\": \"12:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"dia_semana\": 6, \"hora_inicio\": \"14:00\", \"hora_fin\": \"17:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\", \"dia_semana\": 1, \"hora_inicio\": \"09:00\", \"hora_fin\": \"13:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\", \"dia_semana\": 2, \"hora_inicio\": \"09:00\", \"hora_fin\": \"13:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\", \"dia_semana\": 3, \"hora_inicio\": \"09:00\", \"hora_fin\": \"13:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\", \"dia_semana\": 4, \"hora_inicio\": \"09:00\", \"hora_fin\": \"13:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\", \"dia_semana\": 5, \"hora_inicio\": \"09:00\", \"hora_fin\": \"13:00\"}, {\"servicio_id\": \"toma_presion\", \"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\", \"dia_semana\": 6, \"hora_inicio\": \"09:00\", \"hora_fin\": \"13:00\"}]}"
+    }
+  ]
+}
+--- cliente 15: prompts/get agendar_guiado ---
+{
+  "description": "Guía para reservar una cita paso a paso.",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Ayuda a reservar el servicio «toma_presion». Pasos: 1) llama a listar_servicios para confirmar el servicio; 2) pide la sucursal y la fecha; 3) llama a consultar_disponibilidad; 4) propone hasta tres espacios devueltos por la herramienta; 5) muestra un resumen y pide confirmación explícita; 6) solo entonces llama a agendar_cita. Nunca inventes horarios. A un cliente nunca le pidas su cliente_id: viene de su sesión."
+      }
+    }
+  ]
+}
+--- cliente 15: tools/call listar_servicios ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"resultado_valido\", \"servicios\": [{\"servicio_id\": \"consulta_nutricion\", \"nombre\": \"Consulta de nutrición\", \"duracion_min\": 30, \"plazo_cancelacion_horas\": 24, \"sucursales\": [{\"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\"}]}, {\"servicio_id\": \"toma_presion\", \"nombre\": \"Toma de presión arterial\", \"duracion_min\": 15, \"plazo_cancelacion_horas\": 2, \"sucursales\": [{\"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\"}, {\"sucursal_id\": 2, \"sucursal\": \"Sucursal Demo Norte\"}]}]}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "resultado_valido",
+    "servicios": [
+      {
+        "servicio_id": "consulta_nutricion",
+        "nombre": "Consulta de nutrición",
+        "duracion_min": 30,
+        "plazo_cancelacion_horas": 24,
+        "sucursales": [
+          {
+            "sucursal_id": 1,
+            "sucursal": "Sucursal Demo Centro"
+          }
+        ]
+      },
+      {
+        "servicio_id": "toma_presion",
+        "nombre": "Toma de presión arterial",
+        "duracion_min": 15,
+        "plazo_cancelacion_horas": 2,
+        "sucursales": [
+          {
+            "sucursal_id": 1,
+            "sucursal": "Sucursal Demo Centro"
+          },
+          {
+            "sucursal_id": 2,
+            "sucursal": "Sucursal Demo Norte"
+          }
+        ]
+      }
+    ]
+  },
+  "isError": false
+}
+--- cliente 15: tools/call consultar_disponibilidad ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"resultado_valido\", \"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"fecha\": \"2026-12-22\", \"duracion_min\": 15, \"zona_horaria\": \"America/Guatemala\", \"espacios\": [{\"inicio\": \"2026-12-22T08:00:00-06:00\", \"fin\": \"2026-12-22T08:15:00-06:00\"}, {\"inicio\": \"2026-12-22T08:15:00-06:00\", \"fin\": \"2026-12-22T08:30:00-06:00\"}, {\"inicio\": \"2026-12-22T08:30:00-06:00\", \"fin\": \"2026-12-22T08:45:00-06:00\"}, {\"inicio\": \"2026-12-22T08:45:00-06:00\", \"fin\": \"2026-12-22T09:00:00-06:00\"}, {\"inicio\": \"2026-12-22T09:00:00-06:00\", \"fin\": \"2026-12-22T09:15:00-06:00\"}, {\"inicio\": \"2026-12-22T09:15:00-06:00\", \"fin\": \"2026-12-22T09:30:00-06:00\"}, {\"inicio\": \"2026-12-22T09:30:00-06:00\", \"fin\": \"2026-12-22T09:45:00-06:00\"}, {\"inicio\": \"2026-12-22T09:45:00-06:00\", \"fin\": \"2026-12-22T10:00:00-06:00\"}, {\"inicio\": \"2026-12-22T10:00:00-06:00\", \"fin\": \"2026-12-22T10:15:00-06:00\"}, {\"inicio\": \"2026-12-22T10:15:00-06:00\", \"fin\": \"2026-12-22T10:30:00-06:00\"}, {\"inicio\": \"2026-12-22T10:30:00-06:00\", \"fin\": \"2026-12-22T10:45:00-06:00\"}, {\"inicio\": \"2026-12-22T10:45:00-06:00\", \"fin\": \"2026-12-22T11:00:00-06:00\"}, {\"inicio\": \"2026-12-22T11:00:00-06:00\", \"fin\": \"2026-12-22T11:15:00-06:00\"}, {\"inicio\": \"2026-12-22T11:15:00-06:00\", \"fin\": \"2026-12-22T11:30:00-06:00\"}, {\"inicio\": \"2026-12-22T11:30:00-06:00\", \"fin\": \"2026-12-22T11:45:00-06:00\"}, {\"inicio\": \"2026-12-22T11:45:00-06:00\", \"fin\": \"2026-12-22T12:00:00-06:00\"}, {\"inicio\": \"2026-12-22T14:00:00-06:00\", \"fin\": \"2026-12-22T14:15:00-06:00\"}, {\"inicio\": \"2026-12-22T14:15:00-06:00\", \"fin\": \"2026-12-22T14:30:00-06:00\"}, {\"inicio\": \"2026-12-22T14:30:00-06:00\", \"fin\": \"2026-12-22T14:45:00-06:00\"}, {\"inicio\": \"2026-12-22T14:45:00-06:00\", \"fin\": \"2026-12-22T15:00:00-06:00\"}, {\"inicio\": \"2026-12-22T15:00:00-06:00\", \"fin\": \"2026-12-22T15:15:00-06:00\"}, {\"inicio\": \"2026-12-22T15:15:00-06:00\", \"fin\": \"2026-12-22T15:30:00-06:00\"}, {\"inicio\": \"2026-12-22T15:30:00-06:00\", \"fin\": \"2026-12-22T15:45:00-06:00\"}, {\"inicio\": \"2026-12-22T15:45:00-06:00\", \"fin\": \"2026-12-22T16:00:00-06:00\"}, {\"inicio\": \"2026-12-22T16:00:00-06:00\", \"fin\": \"2026-12-22T16:15:00-06:00\"}, {\"inicio\": \"2026-12-22T16:15:00-06:00\", \"fin\": \"2026-12-22T16:30:00-06:00\"}, {\"inicio\": \"2026-12-22T16:30:00-06:00\", \"fin\": \"2026-12-22T16:45:00-06:00\"}, {\"inicio\": \"2026-12-22T16:45:00-06:00\", \"fin\": \"2026-12-22T17:00:00-06:00\"}], \"ocupado_por_calendar\": []}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "resultado_valido",
+    "servicio_id": "toma_presion",
+    "sucursal_id": 1,
+    "sucursal": "Sucursal Demo Centro",
+    "fecha": "2026-12-22",
+    "duracion_min": 15,
+    "zona_horaria": "America/Guatemala",
+    "espacios": [
+      {
+        "inicio": "2026-12-22T08:00:00-06:00",
+        "fin": "2026-12-22T08:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T08:15:00-06:00",
+        "fin": "2026-12-22T08:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T08:30:00-06:00",
+        "fin": "2026-12-22T08:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T08:45:00-06:00",
+        "fin": "2026-12-22T09:00:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T09:00:00-06:00",
+        "fin": "2026-12-22T09:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T09:15:00-06:00",
+        "fin": "2026-12-22T09:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T09:30:00-06:00",
+        "fin": "2026-12-22T09:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T09:45:00-06:00",
+        "fin": "2026-12-22T10:00:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T10:00:00-06:00",
+        "fin": "2026-12-22T10:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T10:15:00-06:00",
+        "fin": "2026-12-22T10:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T10:30:00-06:00",
+        "fin": "2026-12-22T10:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T10:45:00-06:00",
+        "fin": "2026-12-22T11:00:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T11:00:00-06:00",
+        "fin": "2026-12-22T11:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T11:15:00-06:00",
+        "fin": "2026-12-22T11:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T11:30:00-06:00",
+        "fin": "2026-12-22T11:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T11:45:00-06:00",
+        "fin": "2026-12-22T12:00:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T14:00:00-06:00",
+        "fin": "2026-12-22T14:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T14:15:00-06:00",
+        "fin": "2026-12-22T14:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T14:30:00-06:00",
+        "fin": "2026-12-22T14:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T14:45:00-06:00",
+        "fin": "2026-12-22T15:00:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T15:00:00-06:00",
+        "fin": "2026-12-22T15:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T15:15:00-06:00",
+        "fin": "2026-12-22T15:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T15:30:00-06:00",
+        "fin": "2026-12-22T15:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T15:45:00-06:00",
+        "fin": "2026-12-22T16:00:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T16:00:00-06:00",
+        "fin": "2026-12-22T16:15:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T16:15:00-06:00",
+        "fin": "2026-12-22T16:30:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T16:30:00-06:00",
+        "fin": "2026-12-22T16:45:00-06:00"
+      },
+      {
+        "inicio": "2026-12-22T16:45:00-06:00",
+        "fin": "2026-12-22T17:00:00-06:00"
+      }
+    ],
+    "ocupado_por_calendar": []
+  },
+  "isError": false
+}
+--- cliente 15: tools/call consultar_disponibilidad (fecha inválida) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"error\", \"error_code\": \"VALIDATION_ERROR\", \"mensaje\": \"La fecha debe tener el formato YYYY-MM-DD.\", \"campo\": \"fecha\", \"data_returned\": false}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "error",
+    "error_code": "VALIDATION_ERROR",
+    "mensaje": "La fecha debe tener el formato YYYY-MM-DD.",
+    "campo": "fecha",
+    "data_returned": false
+  },
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'consultar_disponibilidad' returned isError:true."}}
+(código de salida 5)
+--- cliente 15: tools/call agendar_cita ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"confirmada\", \"cita_id\": 1, \"cliente_id\": 15, \"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"inicio\": \"2026-12-22T08:00:00-06:00\", \"fin\": \"2026-12-22T08:15:00-06:00\", \"calendar_sincronizado\": true}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "confirmada",
+    "cita_id": 1,
+    "cliente_id": 15,
+    "servicio_id": "toma_presion",
+    "sucursal_id": 1,
+    "sucursal": "Sucursal Demo Centro",
+    "inicio": "2026-12-22T08:00:00-06:00",
+    "fin": "2026-12-22T08:15:00-06:00",
+    "calendar_sincronizado": true
+  },
+  "isError": false
+}
+--- cliente 15: tools/call agendar_cita (mismo horario, traslape) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"error\", \"error_code\": \"HORARIO_NO_DISPONIBLE\", \"mensaje\": \"El horario solicitado ya no está disponible en esa sucursal.\", \"campo\": \"inicio\", \"data_returned\": false}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "error",
+    "error_code": "HORARIO_NO_DISPONIBLE",
+    "mensaje": "El horario solicitado ya no está disponible en esa sucursal.",
+    "campo": "inicio",
+    "data_returned": false
+  },
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'agendar_cita' returned isError:true."}}
+(código de salida 5)
+--- cliente 15: tools/call mis_citas ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"resultado_valido\", \"citas\": [{\"cita_id\": 1, \"servicio_id\": \"toma_presion\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"inicio\": \"2026-12-22T08:00:00-06:00\", \"fin\": \"2026-12-22T08:15:00-06:00\", \"estado\": \"confirmada\"}]}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "resultado_valido",
+    "citas": [
+      {
+        "cita_id": 1,
+        "servicio_id": "toma_presion",
+        "sucursal_id": 1,
+        "sucursal": "Sucursal Demo Centro",
+        "inicio": "2026-12-22T08:00:00-06:00",
+        "fin": "2026-12-22T08:15:00-06:00",
+        "estado": "confirmada"
+      }
+    ]
+  },
+  "isError": false
+}
+--- cliente 16: tools/call cancelar_cita 1 (cita ajena) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"error\", \"error_code\": \"CITA_NO_ENCONTRADA\", \"mensaje\": \"No existe una cita con ese identificador en su alcance.\", \"campo\": \"cita_id\", \"data_returned\": false}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "error",
+    "error_code": "CITA_NO_ENCONTRADA",
+    "mensaje": "No existe una cita con ese identificador en su alcance.",
+    "campo": "cita_id",
+    "data_returned": false
+  },
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'cancelar_cita' returned isError:true."}}
+(código de salida 5)
+--- farmacéutico sucursal 2: tools/list ---
+{
+  "tools": [
+    {
+      "name": "listar_servicios",
+      "description": "Lista los servicios con duración, plazo de cancelación y sucursales que los atienden.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "listar_serviciosArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "consultar_disponibilidad",
+      "description": "Espacios libres de un servicio en una sucursal y fecha (YYYY-MM-DD). No reserva.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "fecha"
+        ],
+        "title": "consultar_disponibilidadArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "mis_citas",
+      "description": "Citas futuras confirmadas del cliente autenticado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "mis_citasArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agenda_sucursal",
+      "description": "Agenda del día de una sucursal, sin nombre ni correo de clientes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sucursal",
+          "fecha"
+        ],
+        "title": "agenda_sucursalArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agendar_cita",
+      "description": "Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla.\n\n        Si el servidor tiene invitaciones activas, al reservar se envía una invitación de\n        calendario al correo registrado del cliente; la confirmación debe mencionarlo.\n        ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "inicio": {
+            "title": "Inicio",
+            "type": "string"
+          },
+          "cliente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cliente Id"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "inicio"
+        ],
+        "title": "agendar_citaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "cancelar_cita",
+      "description": "Cancela una cita confirmada dentro del plazo del servicio. Requiere confirmación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "title": "Cita Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cita_id"
+        ],
+        "title": "cancelar_citaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "registrar_asistencia",
+      "description": "Registra si el cliente asistió a una cita ya iniciada de su sucursal. Requiere confirmación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "title": "Cita Id",
+            "type": "integer"
+          },
+          "asistio": {
+            "title": "Asistio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cita_id",
+          "asistio"
+        ],
+        "title": "registrar_asistenciaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ]
+}
+--- farmacéutico sucursal 2: tools/call agenda_sucursal sucursal=1 (otra sucursal) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"error\", \"error_code\": \"FORBIDDEN_SCOPE\", \"mensaje\": \"Solo puede consultar la agenda de su sucursal.\", \"campo\": \"sucursal\", \"data_returned\": false}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "error",
+    "error_code": "FORBIDDEN_SCOPE",
+    "mensaje": "Solo puede consultar la agenda de su sucursal.",
+    "campo": "sucursal",
+    "data_returned": false
+  },
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'agenda_sucursal' returned isError:true."}}
+(código de salida 5)
+--- farmacéutico sucursal 1: tools/call agenda_sucursal ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"resultado_valido\", \"sucursal_id\": 1, \"sucursal\": \"Sucursal Demo Centro\", \"fecha\": \"2026-12-22\", \"citas\": [{\"cita_id\": 1, \"cliente_id\": 15, \"servicio_id\": \"toma_presion\", \"inicio\": \"2026-12-22T08:00:00-06:00\", \"fin\": \"2026-12-22T08:15:00-06:00\", \"estado\": \"confirmada\", \"asistio\": null}]}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "resultado_valido",
+    "sucursal_id": 1,
+    "sucursal": "Sucursal Demo Centro",
+    "fecha": "2026-12-22",
+    "citas": [
+      {
+        "cita_id": 1,
+        "cliente_id": 15,
+        "servicio_id": "toma_presion",
+        "inicio": "2026-12-22T08:00:00-06:00",
+        "fin": "2026-12-22T08:15:00-06:00",
+        "estado": "confirmada",
+        "asistio": null
+      }
+    ]
+  },
+  "isError": false
+}
+--- gerente: tools/list ---
+{
+  "tools": [
+    {
+      "name": "listar_servicios",
+      "description": "Lista los servicios con duración, plazo de cancelación y sucursales que los atienden.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "listar_serviciosArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "consultar_disponibilidad",
+      "description": "Espacios libres de un servicio en una sucursal y fecha (YYYY-MM-DD). No reserva.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "fecha"
+        ],
+        "title": "consultar_disponibilidadArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "mis_citas",
+      "description": "Citas futuras confirmadas del cliente autenticado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "mis_citasArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agenda_sucursal",
+      "description": "Agenda del día de una sucursal, sin nombre ni correo de clientes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "fecha": {
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sucursal",
+          "fecha"
+        ],
+        "title": "agenda_sucursalArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "agendar_cita",
+      "description": "Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla.\n\n        Si el servidor tiene invitaciones activas, al reservar se envía una invitación de\n        calendario al correo registrado del cliente; la confirmación debe mencionarlo.\n        ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "inicio": {
+            "title": "Inicio",
+            "type": "string"
+          },
+          "cliente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cliente Id"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "inicio"
+        ],
+        "title": "agendar_citaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "cancelar_cita",
+      "description": "Cancela una cita confirmada dentro del plazo del servicio. Requiere confirmación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "title": "Cita Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cita_id"
+        ],
+        "title": "cancelar_citaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "registrar_asistencia",
+      "description": "Registra si el cliente asistió a una cita ya iniciada de su sucursal. Requiere confirmación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "title": "Cita Id",
+            "type": "integer"
+          },
+          "asistio": {
+            "title": "Asistio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cita_id",
+          "asistio"
+        ],
+        "title": "registrar_asistenciaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ]
+}
+--- gerente: tools/call agendar_cita (escritura no permitida) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"error\", \"error_code\": \"FORBIDDEN_ROLE\", \"mensaje\": \"El rol gerente tiene acceso de solo lectura a Citas.\", \"data_returned\": false}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "error",
+    "error_code": "FORBIDDEN_ROLE",
+    "mensaje": "El rol gerente tiene acceso de solo lectura a Citas.",
+    "data_returned": false
+  },
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'agendar_cita' returned isError:true."}}
+(código de salida 5)
+--- cliente 15: tools/call cancelar_cita 1 ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"cancelada\", \"cita_id\": 1, \"calendar_sincronizado\": true}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "cancelada",
+    "cita_id": 1,
+    "calendar_sincronizado": true
+  },
+  "isError": false
+}
+--- cliente 15: tools/call mis_citas (después de cancelar) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"sin_resultados\", \"citas\": []}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "sin_resultados",
+    "citas": []
+  },
+  "isError": false
+}
+--- HTTP sin token ---
+HTTP 401
+--- HTTP con Origin no permitido ---
+HTTP 403
