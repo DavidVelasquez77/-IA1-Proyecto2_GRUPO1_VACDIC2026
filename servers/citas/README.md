@@ -103,6 +103,7 @@ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8005/mcp --transport 
 
 * `Origin` debe ser uno de `ALLOWED_ORIGINS`; si no, la respuesta es 403. Sin token o con un token vencido, 401. El token dura 5 minutos.
 * Para la interfaz gráfica: `npx @modelcontextprotocol/inspector`, transporte *Streamable HTTP*, URL `http://127.0.0.1:8005/mcp` y los dos encabezados anteriores.
+* Evidencia generada con este recorrido: [`evidencias/inspector-cli-salida.txt`](evidencias/inspector-cli-salida.txt) (calendario simulado, tokens omitidos). Incluye listas de tools, recursos y prompts por rol, llamadas válidas, fecha inválida (`VALIDATION_ERROR`), traslape (`HORARIO_NO_DISPONIBLE`), cita ajena (`CITA_NO_ENCONTRADA`), otra sucursal (`FORBIDDEN_SCOPE`), escritura del gerente (`FORBIDDEN_ROLE`), 401 sin token y 403 con `Origin` no permitido. La prueba con Google real está en [`evidencias/oauth-prueba-real.md`](evidencias/oauth-prueba-real.md).
 * Recorrido sugerido para la evidencia: `listar_servicios` → `consultar_disponibilidad` → `agendar_cita` → `mis_citas` → `cancelar_cita` con el cliente 15. Repetir con un token de farmacéutico de otra sucursal (`FORBIDDEN_SCOPE`) y de gerente (`FORBIDDEN_ROLE` al escribir). En las capturas, ocultar el token, los IDs de calendario y los correos.
 
 ## 6. Pruebas
