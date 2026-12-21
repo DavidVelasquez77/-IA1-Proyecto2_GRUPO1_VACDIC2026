@@ -1,0 +1,527 @@
+{
+  "schema_version": "1.0.0",
+  "version_modelo": "abandono-v1.0.0-p2",
+  "modelo_version": "abandono-v1.0.0-p2",
+  "run_id": "abandono-p2-20261130-001",
+  "fecha_corte": "2026-11-30",
+  "horizonte_dias": 60,
+  "ventana_features_dias": 90,
+  "es_fixture": false,
+  "clasificador": "RandomForestClassifier",
+  "hiperparametros": {
+    "n_estimators": 100,
+    "max_depth": 5,
+    "min_samples_leaf": 5
+  },
+  "razon_seleccion_modelo": "Mayor ROC-AUC (desempate por F1) en el corte de validación.",
+  "clase_positiva": 1,
+  "clases": [
+    0,
+    1
+  ],
+  "indice_probabilidad_positiva": 1,
+  "umbral": 0.55,
+  "razon_umbral": "Umbral óptimo por costo en validación: theta*=0.55 (costo=Q696.00, ahorro vs no actuar=Q858.00).",
+  "nivel_rubrica": "Bajo meta (reportado sin alterar)",
+  "metricas": {
+    "precision": 0.8837,
+    "recall": 0.9048,
+    "f1": 0.8941,
+    "roc_auc": 0.9441,
+    "advertencia_una_clase": false,
+    "baseline_recencia_45d_f1": 0.925,
+    "baseline_recencia_dias": 45,
+    "delta_f1_vs_baseline": -0.0309
+  },
+  "matriz_confusion": {
+    "tn": 73,
+    "fp": 5,
+    "fn": 4,
+    "tp": 38
+  },
+  "costos": {
+    "moneda": "Q",
+    "costo_contacto": 15.0,
+    "perdida_abandono": 120.0,
+    "tasa_rescate": 0.35,
+    "perdida_evitable_fn": 42.0,
+    "costo_total_test": 813.0,
+    "ahorro_vs_no_actuar": 951.0,
+    "costo_total_baseline_test": 780.0,
+    "ahorro_vs_no_actuar_baseline_test": 984.0,
+    "costo_total_val": 696.0,
+    "ahorro_vs_no_actuar_val": 858.0
+  },
+  "escenarios_costo": [
+    {
+      "nombre": "Base (configurado)",
+      "costo_contacto": 15.0,
+      "perdida_abandono": 120.0,
+      "tasa_rescate": 0.35,
+      "perdida_evitable_fn": 42.0,
+      "umbral_optimo": 0.55,
+      "precision_val": 0.8947,
+      "recall_val": 0.9189,
+      "f1_val": 0.9067,
+      "contactados_val": 38,
+      "costo_total_val": 696.0,
+      "ahorro_vs_no_actuar_val": 858.0
+    },
+    {
+      "nombre": "Campaña económica (bajo costo contacto)",
+      "costo_contacto": 7.5,
+      "perdida_abandono": 120.0,
+      "tasa_rescate": 0.35,
+      "perdida_evitable_fn": 42.0,
+      "umbral_optimo": 0.55,
+      "precision_val": 0.8947,
+      "recall_val": 0.9189,
+      "f1_val": 0.9067,
+      "contactados_val": 38,
+      "costo_total_val": 411.0,
+      "ahorro_vs_no_actuar_val": 1143.0
+    },
+    {
+      "nombre": "Retención alto margen (escenario optimista)",
+      "costo_contacto": 22.5,
+      "perdida_abandono": 180.0,
+      "tasa_rescate": 0.7,
+      "perdida_evitable_fn": 126.0,
+      "umbral_optimo": 0.55,
+      "precision_val": 0.8947,
+      "recall_val": 0.9189,
+      "f1_val": 0.9067,
+      "contactados_val": 38,
+      "costo_total_val": 1233.0,
+      "ahorro_vs_no_actuar_val": 3429.0
+    }
+  ],
+  "comparacion_modelos": [
+    {
+      "modelo": "Baseline recencia > 45d",
+      "umbral": ">45d",
+      "val_roc_auc": 0.9635,
+      "val_f1": 0.8732,
+      "test_precision": 0.9737,
+      "test_recall": 0.881,
+      "test_f1": 0.925,
+      "test_roc_auc": 0.9666,
+      "test_tp": 37,
+      "test_fp": 1,
+      "test_fn": 5,
+      "test_tn": 77,
+      "elegido": false
+    },
+    {
+      "modelo": "LogisticRegression",
+      "umbral": 0.5,
+      "val_roc_auc": 0.9163,
+      "val_f1": 0.8205,
+      "test_precision": 0.7018,
+      "test_recall": 0.9524,
+      "test_f1": 0.8081,
+      "test_roc_auc": 0.9621,
+      "test_tp": 40,
+      "test_fp": 17,
+      "test_fn": 2,
+      "test_tn": 61,
+      "elegido": false
+    },
+    {
+      "modelo": "DecisionTreeClassifier",
+      "umbral": 0.5,
+      "val_roc_auc": 0.9344,
+      "val_f1": 0.85,
+      "test_precision": 0.7872,
+      "test_recall": 0.881,
+      "test_f1": 0.8315,
+      "test_roc_auc": 0.9522,
+      "test_tp": 37,
+      "test_fp": 10,
+      "test_fn": 5,
+      "test_tn": 68,
+      "elegido": false
+    },
+    {
+      "modelo": "RandomForestClassifier",
+      "umbral": 0.55,
+      "val_roc_auc": 0.9599,
+      "val_f1": 0.9067,
+      "test_precision": 0.8837,
+      "test_recall": 0.9048,
+      "test_f1": 0.8941,
+      "test_roc_auc": 0.9441,
+      "test_tp": 38,
+      "test_fp": 5,
+      "test_fn": 4,
+      "test_tn": 73,
+      "elegido": true
+    }
+  ],
+  "resumen_cortes": [
+    {
+      "particion": "train",
+      "fecha_corte": "2025-09-06",
+      "fin_ventana_etiqueta": "2025-11-05",
+      "clientes_elegibles": 71,
+      "clientes_sin_compra_previa": 7,
+      "clientes_no_registrados": 42,
+      "abandonos": 1,
+      "activos": 70,
+      "tasa_abandono": 0.0141
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2025-10-06",
+      "fin_ventana_etiqueta": "2025-12-05",
+      "clientes_elegibles": 89,
+      "clientes_sin_compra_previa": 13,
+      "clientes_no_registrados": 18,
+      "abandonos": 6,
+      "activos": 83,
+      "tasa_abandono": 0.0674
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2025-11-05",
+      "fin_ventana_etiqueta": "2026-01-04",
+      "clientes_elegibles": 112,
+      "clientes_sin_compra_previa": 8,
+      "clientes_no_registrados": 0,
+      "abandonos": 8,
+      "activos": 104,
+      "tasa_abandono": 0.0714
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2025-12-05",
+      "fin_ventana_etiqueta": "2026-02-03",
+      "clientes_elegibles": 117,
+      "clientes_sin_compra_previa": 3,
+      "clientes_no_registrados": 0,
+      "abandonos": 11,
+      "activos": 106,
+      "tasa_abandono": 0.094
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2026-01-04",
+      "fin_ventana_etiqueta": "2026-03-05",
+      "clientes_elegibles": 119,
+      "clientes_sin_compra_previa": 1,
+      "clientes_no_registrados": 0,
+      "abandonos": 12,
+      "activos": 107,
+      "tasa_abandono": 0.1008
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2026-02-03",
+      "fin_ventana_etiqueta": "2026-04-04",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 15,
+      "activos": 105,
+      "tasa_abandono": 0.125
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2026-03-05",
+      "fin_ventana_etiqueta": "2026-05-04",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 21,
+      "activos": 99,
+      "tasa_abandono": 0.175
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2026-04-04",
+      "fin_ventana_etiqueta": "2026-06-03",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 23,
+      "activos": 97,
+      "tasa_abandono": 0.1917
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2026-05-04",
+      "fin_ventana_etiqueta": "2026-07-03",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 26,
+      "activos": 94,
+      "tasa_abandono": 0.2167
+    },
+    {
+      "particion": "train",
+      "fecha_corte": "2026-06-03",
+      "fin_ventana_etiqueta": "2026-08-02",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 27,
+      "activos": 93,
+      "tasa_abandono": 0.225
+    },
+    {
+      "particion": "val",
+      "fecha_corte": "2026-08-02",
+      "fin_ventana_etiqueta": "2026-10-01",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 37,
+      "activos": 83,
+      "tasa_abandono": 0.3083
+    },
+    {
+      "particion": "test",
+      "fecha_corte": "2026-10-01",
+      "fin_ventana_etiqueta": "2026-11-30",
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": 42,
+      "activos": 78,
+      "tasa_abandono": 0.35
+    },
+    {
+      "particion": "produccion",
+      "fecha_corte": "2026-11-30",
+      "fin_ventana_etiqueta": null,
+      "clientes_elegibles": 120,
+      "clientes_sin_compra_previa": 0,
+      "clientes_no_registrados": 0,
+      "abandonos": null,
+      "activos": null,
+      "tasa_abandono": null
+    }
+  ],
+  "auditoria_datos": {
+    "total_ventas": 6100,
+    "ventas_anonimas_excluidas": 2292,
+    "ventas_identificadas": 3808,
+    "clientes_catalogo": 120,
+    "clientes_con_compra_identificada": 120,
+    "fecha_min_venta": "2025-06-01",
+    "fecha_max_venta": "2026-11-30",
+    "cortes_descartados_incompletos": [
+      "2026-11-30 (etiqueta futura incompleta; solo elegible para inferencia operativa)"
+    ],
+    "train_rows": 1108,
+    "train_tasa_abandono": 0.1354,
+    "val_rows": 120,
+    "val_tasa_abandono": 0.3083,
+    "test_rows": 120,
+    "test_tasa_abandono": 0.35,
+    "prod_rows": 120,
+    "clientes_sin_compra_previa_en_prod": 0
+  },
+  "interpretabilidad_global": {
+    "metodo": "permutation_importance",
+    "valores_brutos": {
+      "recencia_dias": 0.0896,
+      "frecuencia_90d": 0.0077,
+      "monto_90d": 0.0025,
+      "ticket_promedio_90d": 0.0042,
+      "tendencia_monto_90d": 0.0012,
+      "tendencia_frecuencia_90d": 0.0023,
+      "frecuencia_historica": -0.0007,
+      "antiguedad_dias": 0.0008,
+      "pct_uso_descuento_90d": 0.0,
+      "categorias_distintas_90d": 0.0011,
+      "afiliado_lealtad": 0.0007
+    }
+  },
+  "features": [
+    {
+      "nombre": "recencia_dias",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 22.5514,
+      "std_train": 32.2384,
+      "mediana_train": 11.0,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.814
+    },
+    {
+      "nombre": "frecuencia_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 5.7437,
+      "std_train": 4.0229,
+      "mediana_train": 5.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0698
+    },
+    {
+      "nombre": "monto_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 426.7607,
+      "std_train": 370.0775,
+      "mediana_train": 346.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0229
+    },
+    {
+      "nombre": "ticket_promedio_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 71.7465,
+      "std_train": 50.8873,
+      "mediana_train": 61.5,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0379
+    },
+    {
+      "nombre": "tendencia_monto_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 37.8305,
+      "std_train": 136.0838,
+      "mediana_train": 0.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.011
+    },
+    {
+      "nombre": "tendencia_frecuencia_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 0.056,
+      "std_train": 3.0217,
+      "mediana_train": 0.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0207
+    },
+    {
+      "nombre": "frecuencia_historica",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 14.2924,
+      "std_train": 10.6053,
+      "mediana_train": 12.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0
+    },
+    {
+      "nombre": "antiguedad_dias",
+      "tipo": "float32",
+      "nulo_estrategia": "nan_imputado_mediana_en_onnx",
+      "media_train": 169.0686,
+      "std_train": 87.0655,
+      "mediana_train": 167.5,
+      "direccion_riesgo": "mayor_aumenta_riesgo",
+      "importancia_global": 0.0073
+    },
+    {
+      "nombre": "pct_uso_descuento_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 0.0006,
+      "std_train": 0.0092,
+      "mediana_train": 0.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0
+    },
+    {
+      "nombre": "categorias_distintas_90d",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 4.1399,
+      "std_train": 1.9994,
+      "mediana_train": 4.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0101
+    },
+    {
+      "nombre": "afiliado_lealtad",
+      "tipo": "float32",
+      "nulo_estrategia": "cero_si_sin_compras",
+      "media_train": 0.5153,
+      "std_train": 0.4998,
+      "mediana_train": 1.0,
+      "direccion_riesgo": "menor_aumenta_riesgo",
+      "importancia_global": 0.0063
+    }
+  ],
+  "onnx": {
+    "input_name": "float_input",
+    "input_dtype": "float32",
+    "input_shape": [
+      1,
+      11
+    ],
+    "output_label_name": "label",
+    "output_prob_name": "probabilities",
+    "output_prob_shape": [
+      1,
+      2
+    ],
+    "zipmap": false,
+    "opset": 26,
+    "features_order": [
+      "recencia_dias",
+      "frecuencia_90d",
+      "monto_90d",
+      "ticket_promedio_90d",
+      "tendencia_monto_90d",
+      "tendencia_frecuencia_90d",
+      "frecuencia_historica",
+      "antiguedad_dias",
+      "pct_uso_descuento_90d",
+      "categorias_distintas_90d",
+      "afiliado_lealtad"
+    ]
+  },
+  "paridad_python": {
+    "tolerancia": 1e-05,
+    "vector_completo": {
+      "values": [
+        206.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        25.0,
+        448.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "prob_sklearn": 0.99375059,
+      "prob_onnx_py": 0.99375039,
+      "diff_abs": 1.977e-07,
+      "en_riesgo": true
+    },
+    "vector_con_nan_antiguedad": {
+      "values": [
+        1.0,
+        11.0,
+        845.0,
+        76.81818389892578,
+        2.091787338256836,
+        1.0,
+        57.0,
+        null,
+        0.0,
+        6.0,
+        1.0
+      ],
+      "prob_sklearn": 0.1070193,
+      "prob_onnx_py": 0.10701931,
+      "diff_abs": 8.131e-09,
+      "en_riesgo": false
+    }
+  },
+  "advertencias": [
+    "Cortes descartados por ventana futura incompleta: 2026-11-30 (etiqueta futura incompleta; solo elegible para inferencia operativa)."
+  ]
+}
