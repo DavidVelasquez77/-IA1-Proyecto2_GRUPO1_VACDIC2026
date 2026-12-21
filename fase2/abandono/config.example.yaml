@@ -1,0 +1,41 @@
+# Configuración parametrizada de ejemplo para fase2/abandono (#19).
+# NO colocar contraseñas ni cadenas de conexión en este archivo.
+# La conexión se lee de la variable de entorno indicada en origen.postgres.url_env.
+version: 1
+
+origen:
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+
+salida:
+  directorio: models/abandono
+
+fecha_corte: "2026-11-30"
+zona_horaria: America/Guatemala
+
+abandono:
+  run_id: "abandono-p2-20261130-001"
+  version_modelo: "abandono-v1.0.0-p2"
+  es_fixture: false
+  horizonte_dias: 60
+  ventana_features_dias: 90
+  regla_base_dias: 45
+  clasificador: auto          # auto | logistic_regression | decision_tree | random_forest | gradient_boosting
+  umbral: auto                # auto (optimiza costo en validación) | valor flotante en (0, 1)
+  semilla: 19
+  tolerancia_paridad: 0.00001
+  segmentos_retencion_k: 3
+  output_models_dir: models/abandono
+  output_reports_dir: docs/fase-2/resultados/abandono
+  cortes:
+    modo: auto                # auto (calcula cortes estrictamente separados hacia atrás) | explicit
+    paso_dias: 30
+  costos:
+    moneda: "Q"
+    costo_contacto: 15.0      # Costo por cliente contactado (TP + FP)
+    perdida_abandono: 120.0   # Margen perdido si abandona
+    tasa_rescate: 0.35        # Fracción rescatada al contactar (L_FN = tasa_rescate * perdida_abandono)
