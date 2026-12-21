@@ -29,6 +29,7 @@ from psycopg.rows import dict_row
 
 from .calendario import Calendario, CalendarioError
 from .correos import DirectorioCorreos
+from .repositorio import ESTADO_API
 
 
 @dataclass
@@ -73,7 +74,7 @@ class Reconciliador:
         cita = None
         if caso["cita_id"] is not None:
             cita = conn.execute(
-                "SELECT c.cita_id, c.cliente_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, c.estado, c.google_event_id, s.nombre"
+                "SELECT c.cita_id, c.cliente_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, " + ESTADO_API + ", c.google_event_id, s.nombre"
                 " FROM agenda.cita c JOIN agenda.servicio s USING (servicio_id) WHERE c.cita_id = %s FOR UPDATE OF c",
                 (caso["cita_id"],),
             ).fetchone()
