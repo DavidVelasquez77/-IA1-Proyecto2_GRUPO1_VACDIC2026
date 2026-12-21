@@ -51,4 +51,4 @@ jobs:
         working-directory: servers/marketing
         run: npm ci --no-audit --no-fund && npm run build
       - name: Ejecutar pruebas pytest de abandono y paridad
-        run: pytest -v tests/test_fase2_abandono.py
+        run: python -m pytest -v tests/test_fase2_abandono.py

@@ -79,7 +79,7 @@ La evidencia generada compara `sklearn`, `onnxruntime` (Python) y `onnxruntime-n
 ## 4. Pruebas automatizadas
 
 ```bash
-pytest -v tests/test_fase2_abandono.py
+python -m pytest -v tests/test_fase2_abandono.py
 ```
 
 Las pruebas verifican:
