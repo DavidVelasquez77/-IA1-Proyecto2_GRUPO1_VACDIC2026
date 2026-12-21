@@ -14,8 +14,8 @@ services:
       - "${CITAS_DB_BIND:-127.0.0.1}:5434:5432"
     volumes:
       - citas-data:/var/lib/postgresql/data
-      # Carpeta citas/ del paquete base_datos_robotin_Calificación (fuera del repositorio).
-      - ${CITAS_PAQUETE_DIR:?Defina CITAS_PAQUETE_DIR}:/paquete:ro
+      # Scripts oficiales de Citas; por defecto la copia versionada en db/citas/paquete.
+      - ${CITAS_PAQUETE_DIR:-../../db/citas/paquete}:/paquete:ro
       - ../../db/citas.sql:/robotin/citas.sql:ro
       - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:

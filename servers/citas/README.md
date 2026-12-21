@@ -15,7 +15,7 @@ Implementa [contracts/citas.md](../../contracts/citas.md): 7 tools, 3 recursos o
 
 ## 1. Levantar en PC3 con Docker
 
-Requisitos: Docker, la carpeta `citas/` del paquete `base_datos_robotin_Calificación` y el secreto JWT compartido por el grupo.
+Requisitos: Docker y el secreto JWT compartido por el grupo. Los scripts oficiales de Citas están en `db/citas/paquete/` y se cargan por defecto.
 
 ```bash
 cp servers/citas/.env.example servers/citas/.env      # completar valores locales; .env no se versiona
@@ -25,7 +25,8 @@ docker compose -f servers/citas/compose.yaml --env-file servers/citas/.env logs 
 
 * En el primer arranque del volumen se aplican `01_esquema.sql` y `02_datos_ejemplo.sql` del paquete, después `db/citas.sql` y la clave de `robotin_citas`. Si existe `03_verificar.sql`, también se ejecuta.
 * PostgreSQL queda en `127.0.0.1:5434`. Para recargar desde cero: `docker compose ... down -v` (borra el volumen de Citas).
-* Si el paquete trae otro dominio de `agenda.cita.estado` o columnas distintas, ajustar `db/citas.sql` y el contrato en el mismo PR.
+* El paquete fija `estado IN ('activa', 'cancelada')`, guarda la asistencia en `asistio` y solo admite `creada_por` = `cliente` o `farmaceutico`. El MCP traduce: `confirmada` = activa sin asistencia, `atendida` = activa con `asistio=true`, `no_asistio` = activa con `asistio=false`.
+* Los horarios del paquete traen `REEMPLAZAR_calendario_<id>@group.calendar.google.com`; en modo `google` u `oauth` hay que poner los IDs reales (sección 2).
 
 ## 2. Calendarios de prueba
 
