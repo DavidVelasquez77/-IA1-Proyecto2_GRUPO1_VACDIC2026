@@ -30,11 +30,12 @@ CREATE TABLE agenda.cita (
     servicio_id text NOT NULL REFERENCES agenda.servicio (servicio_id),
     inicio timestamptz NOT NULL,
     fin timestamptz NOT NULL,
-    estado text NOT NULL,
+    estado text NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa', 'cancelada')),
     asistio boolean,
     google_event_id text UNIQUE,
     creada_en timestamptz NOT NULL DEFAULT now(),
-    creada_por text NOT NULL
+    creada_por text NOT NULL CHECK (creada_por IN ('cliente', 'farmaceutico')),
+    CHECK (fin > inicio)
 );
 
 INSERT INTO agenda.servicio VALUES

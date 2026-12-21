@@ -20,6 +20,7 @@ from citas_mcp_support import TEST_ORIGIN, ServidorCitas, crear_servicio, insert
 from servers.citas.auth import Identidad
 from servers.citas.calendario import evento_id
 from servers.citas.errores import CitasError
+from servers.citas.repositorio import estado_db
 from servers.citas.reconciliar import Reconciliador
 from servers.citas.repositorio import Repositorio
 
@@ -92,7 +93,7 @@ class EscriturasTests(unittest.TestCase):
         for campo in ("estado", "cliente_id", "servicio_id", "sucursal_id", "inicio", "fin", "calendar_sincronizado"):
             self.assertEqual(resultado[campo], esperado[campo])
         cita_id = resultado["cita_id"]
-        self.assertEqual(self.filas(), [(cita_id, 15, "confirmada", None, evento_id(cita_id))])
+        self.assertEqual(self.filas(), [(cita_id, 15, "activa", None, evento_id(cita_id))])
         evento = self.calendario.eventos[(CAL_1, evento_id(cita_id))]
         self.assertEqual(evento["privado"]["cita_id"], str(cita_id))
         self.assertNotIn("15", evento["titulo"])
@@ -152,7 +153,7 @@ class EscriturasTests(unittest.TestCase):
         confirmadas = [r for r in resultados if isinstance(r, dict)]
         self.assertEqual(len(confirmadas), 1)
         self.assertEqual(sorted(r for r in resultados if isinstance(r, str)), ["HORARIO_NO_DISPONIBLE"] * 3)
-        self.assertEqual(len([f for f in self.filas() if f[2] == "confirmada"]), 1)
+        self.assertEqual(len([f for f in self.filas() if f[2] == "activa"]), 1)
         self.assertEqual(len(self.calendario.eventos), 1)
 
     # Reversos por Calendar
@@ -169,7 +170,7 @@ class EscriturasTests(unittest.TestCase):
         resultado = self.agendar_base()
         self.assertEqual(resultado["estado"], "confirmada")
         self.assertIn("obtener", self.calendario.llamadas)
-        self.assertEqual(self.filas()[0][2], "confirmada")
+        self.assertEqual(self.filas()[0][2], "activa")
 
     def test_timeout_del_alta_sin_evento_revierte_y_vigila_el_evento(self):
         self.calendario.timeouts.add("insertar")
@@ -217,7 +218,7 @@ class EscriturasTests(unittest.TestCase):
         self.calendario.fallas.add("eliminar")
         error = self.assertError("CALENDAR_UNAVAILABLE", self.servicio.cancelar_cita, CLIENTE_15, cita)
         self.assertNotIn("reconciliacion_pendiente", error.respuesta())
-        self.assertEqual(self.filas()[0][2], "confirmada")
+        self.assertEqual(self.filas()[0][2], "activa")
 
     def test_timeout_al_cancelar_deja_caso_de_reconciliacion(self):
         cita = self.agendar_base()["cita_id"]
@@ -226,7 +227,7 @@ class EscriturasTests(unittest.TestCase):
         esperado = fixture("cancelar.calendar-falla")["expected"]
         self.assertEqual(error.mensaje, esperado["mensaje"])
         self.assertTrue(error.respuesta()["reconciliacion_pendiente"])
-        self.assertEqual(self.filas()[0][2], esperado["estado_cita"])
+        self.assertEqual(self.filas()[0][2], estado_db(esperado["estado_cita"]))
         self.assertEqual(self.casos(), [(cita, "cancelacion")])
 
     # Asistencia
@@ -251,7 +252,7 @@ class EscriturasTests(unittest.TestCase):
         self.calendario.fallas.add("actualizar")
         resultado = self.servicio.registrar_asistencia(FARMA_1, cita, True)
         self.assertFalse(resultado["calendar_sincronizado"])
-        self.assertEqual(self.filas()[0][2:4], ("atendida", True))
+        self.assertEqual(self.filas()[0][2:4], ("activa", True))
         self.assertEqual(self.casos(), [(cita, "asistencia")])
 
     def test_asistencia_de_cita_cancelada_se_rechaza(self):
@@ -306,7 +307,7 @@ class FallosDeCommitYReconciliacionTests(unittest.TestCase):
             self.servicio.cancelar_cita(CLIENTE_15, cita)
         self.assertEqual(ctx.exception.code, "DB_UNAVAILABLE")
         self.assertTrue(ctx.exception.respuesta()["reconciliacion_pendiente"])
-        self.assertEqual(self.filas(), [(cita, "confirmada")])
+        self.assertEqual(self.filas(), [(cita, "activa")])
         self.assertEqual(self.calendario.eventos, {})
         resumen = self.reconciliador.ejecutar()
         self.assertEqual((resumen.resueltos, resumen.abiertos), (1, 0))
@@ -329,7 +330,7 @@ class FallosDeCommitYReconciliacionTests(unittest.TestCase):
             self.servicio.cancelar_cita(CLIENTE_15, cita)
         self.calendario.timeouts.clear()
         self.reconciliador.ejecutar()
-        self.assertEqual(self.filas(), [(cita, "confirmada")])
+        self.assertEqual(self.filas(), [(cita, "activa")])
         self.assertEqual(len(self.calendario.eventos), 1)
 
     def test_evento_que_aparece_tras_un_timeout_del_alta_se_elimina(self):
@@ -409,7 +410,7 @@ class EscriturasPorMcpTests(unittest.TestCase):
         propia = self.llamar(cliente_15, "cancelar_cita", {"cita_id": cita})
         self.assertEqual(propia.structured_content, {"estado": "cancelada", "cita_id": cita, "calendar_sincronizado": True})
         with self.db.admin() as conn:
-            self.assertEqual(conn.execute("SELECT cliente_id, estado, creada_por FROM agenda.cita").fetchall(), [(15, "cancelada", "usuario-demo-15")])
+            self.assertEqual(conn.execute("SELECT cliente_id, estado, creada_por FROM agenda.cita").fetchall(), [(15, "cancelada", "cliente")])
 
 
 if __name__ == "__main__":
