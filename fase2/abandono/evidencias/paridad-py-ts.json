@@ -1,0 +1,34 @@
+{
+  "models_dir": "models/abandono",
+  "version_modelo": "abandono-v1.0.0-p2",
+  "run_id": "abandono-p2-20261130-001",
+  "fecha_corte": "2026-11-30",
+  "clasificador": "RandomForestClassifier",
+  "indice_probabilidad_positiva": 1,
+  "input_name": "float_input",
+  "output_prob_name": "probabilities",
+  "tolerancia": 0.00001,
+  "todos_ok": true,
+  "casos": [
+    {
+      "caso": "vector_completo",
+      "prob_onnx_py": 0.99375039,
+      "prob_onnx_ts": 0.99375039,
+      "diff_abs": 3.391e-9,
+      "umbral": 0.55,
+      "en_riesgo_py": true,
+      "en_riesgo_ts": true,
+      "paridad_ok": true
+    },
+    {
+      "caso": "vector_con_nan_antiguedad",
+      "prob_onnx_py": 0.10701931,
+      "prob_onnx_ts": 0.10701931,
+      "diff_abs": 4.771e-9,
+      "umbral": 0.55,
+      "en_riesgo_py": false,
+      "en_riesgo_ts": false,
+      "paridad_ok": true
+    }
+  ]
+}
