@@ -96,7 +96,7 @@ Promociones, eventos y reportes epidemiológicos no se incluyen como predictores
 
 ## Corrida integrada con módulos reales (#22)
 
-`fase2/config.integrado.example.yaml` usa la limpieza real y el pronóstico real de David (#23). Compras, reglas y abandono siguen simulados hasta que #32, #18 y #19 publiquen su comando; para activarlos basta con cambiar su etapa como en la sección anterior.
+`fase2/config.integrado.example.yaml` usa la limpieza real, el pronóstico real de David (#23) y el abandono real de Diego (#19, instalar antes `pip install -r requirements-abandono.txt`). Compras y reglas siguen simulados hasta que #32 y #18 publiquen su comando; para activarlos basta con cambiar su etapa como en la sección anterior.
 
 ```bash
 # Copia local de Farmacia (la de Diego): psql -f db/farmacia/paquete/00_crear_base.sql, luego 01 a 03 sobre la base farmacia.

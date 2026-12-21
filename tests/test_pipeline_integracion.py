@@ -98,7 +98,7 @@ class IntegracionRunnerTests(RunnerTestCase):
     def test_configuracion_integrada_de_ejemplo_es_valida(self) -> None:
         config = load_config(ROOT / "fase2" / "config.integrado.example.yaml")
         reales = {e.nombre for e in config.etapas if e.modo == "real"}
-        self.assertEqual(reales, {"limpieza", "pronostico"})
+        self.assertEqual(reales, {"limpieza", "pronostico", "abandono"})
         self.assertTrue(config.usa_postgres)
 
     def test_pronostico_fuera_de_contrato_detiene_la_corrida(self) -> None:
