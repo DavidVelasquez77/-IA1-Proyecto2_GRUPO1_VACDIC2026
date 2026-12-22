@@ -16,6 +16,7 @@ from langchain_core.tools import BaseTool, StructuredTool
 from robotin.audit import AuditLogger
 from robotin.auth import AuthenticatedSession
 from robotin.confirmations import ConfirmationError, PendingAction, PendingActionStore
+from robotin.security import tool_data, trusted_catalog, validate_tool_arguments
 from robotin.permissions import (
     CapabilityDenied,
     FilteredCapabilities,
@@ -318,22 +319,24 @@ class MCPGateway:
                     continue
                 require_allowed(self.settings.roles, session.identity.role, card, "tool", original_name)
 
-                async def invoke(
-                    _card: str = card,
-                    _name: str = original_name,
-                    **arguments: Any,
-                ) -> Any:
-                    return await self.invoke_tool(session, _card, _name, arguments, writes)
+                contract = trusted_catalog().get(card, {}).get(original_name)
+                if contract is None:
+                    continue
+
+                def bind_tool(bound_card: str, bound_name: str, schema: dict[str, Any]):
+                    async def invoke(**arguments: Any) -> str:
+                        # La identidad de la herramienta queda fijada en el servidor.
+                        validate_tool_arguments(schema, arguments)
+                        value = await self.invoke_tool(session, bound_card, bound_name, arguments, writes)
+                        return tool_data(bound_card, bound_name, value)
+                    return invoke
 
                 tools.append(
                     StructuredTool(
                         name=f"{card}__{original_name}",
-                        description=(
-                            f"Tarjeta MCP {card}. Capacidad MCP original {original_name}; "
-                            f"{_attribute(discovered, 'description', default='')}"
-                        ).strip(),
-                        args_schema=discovered.args_schema,
-                        coroutine=invoke,
+                        description=f"Tarjeta {card}. {contract['description']}",
+                        args_schema=contract["schema"],
+                        coroutine=bind_tool(card, original_name, contract["schema"]),
                     )
                 )
         return tools

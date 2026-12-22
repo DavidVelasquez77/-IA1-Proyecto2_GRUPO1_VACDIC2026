@@ -168,6 +168,38 @@ class StreamlitFlowTests(unittest.TestCase):
         self.assertTrue(any(button.label == "Confirmar acción" for button in app.button))
         return app
 
+    def test_model_selector_keeps_choice_for_session(self):
+        with patch.dict(os.environ, {
+            "ROBOTIN_LLM_PROVIDER": "claude",
+            "ANTHROPIC_API_KEY": "test-only-claude-key",
+            "OLLAMA_MODEL": "qwen2.5:7b",
+        }):
+            app = self._app(DeterministicModel())
+            selector = next(item for item in app.selectbox if item.label == "Modelo de IA")
+            self.assertEqual(selector.value, "claude")
+            selector.select("ollama").run()
+            self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+            self.assertEqual(app.session_state["robotin_selected_provider"], "ollama")
+            app.run()
+            self.assertEqual(app.session_state["robotin_selected_provider"], "ollama")
+
+    def test_service_panel_hides_team_names_and_shows_status(self):
+        app = self._app(DeterministicModel())
+        sidebar = "\n".join(item.value for item in app.sidebar.markdown)
+        self.assertIn("Citas", sidebar)
+        self.assertIn("En línea", sidebar)
+        for name in ("Gahel", "Diego", "Bruce"):
+            self.assertNotIn(name, sidebar)
+
+    def test_chat_suggestion_starts_a_turn(self):
+        model = DeterministicModel()
+        app = self._app(model)
+        next(button for button in app.button if button.label == "Ver servicios").click().run()
+        self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+        self.assertTrue(model.seen_messages)
+        self.assertIn("¿Qué servicios de citas están disponibles?",
+                      [entry["content"] for entry in app.session_state["robotin_transcript"]])
+
     def test_cancel_from_ui_keeps_write_counter_at_zero_across_reruns(self):
         app = self._ask_to_reserve()
         session = app.session_state["robotin_session"]

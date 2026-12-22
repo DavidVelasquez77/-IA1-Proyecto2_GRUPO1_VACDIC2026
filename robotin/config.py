@@ -22,6 +22,7 @@ class Settings:
     origin: str
     session_ttl_minutes: int
     mcp_timeout_seconds: float
+    turn_timeout_seconds: float
     audit_log: Path
     memory_db_path: Path
     memory_dataset_id: str
@@ -30,6 +31,8 @@ class Settings:
     llm_provider: str
     llm_model: str
     groq_api_key: str | None
+    anthropic_api_key: str | None
+    anthropic_model: str
     ollama_base_url: str
     ollama_model: str
     servers: dict[str, dict[str, Any]]
@@ -72,6 +75,7 @@ def load_settings() -> Settings:
 
     session_ttl = int(os.environ.get("ROBOTIN_SESSION_TTL_MINUTES", "480"))
     timeout_seconds = float(os.environ.get("ROBOTIN_MCP_TIMEOUT_SECONDS", "8"))
+    turn_timeout_seconds = float(os.environ.get("ROBOTIN_TURN_TIMEOUT_SECONDS", "1200"))
     memory_retention_days = int(os.environ.get("ROBOTIN_MEMORY_RETENTION_DAYS", "30"))
     memory_max_turns = int(os.environ.get("ROBOTIN_MEMORY_MAX_TURNS", "50"))
     memory_dataset_id = os.environ.get(
@@ -82,6 +86,8 @@ def load_settings() -> Settings:
         raise ValueError("ROBOTIN_SESSION_TTL_MINUTES debe ser positivo")
     if timeout_seconds <= 0:
         raise ValueError("ROBOTIN_MCP_TIMEOUT_SECONDS debe ser positivo")
+    if turn_timeout_seconds <= 0:
+        raise ValueError("ROBOTIN_TURN_TIMEOUT_SECONDS debe ser positivo")
     if memory_retention_days < 1:
         raise ValueError("ROBOTIN_MEMORY_RETENTION_DAYS debe ser positivo")
     if memory_max_turns < 1:
@@ -97,6 +103,7 @@ def load_settings() -> Settings:
         origin=os.environ.get("ROBOTIN_ORIGIN", ""),
         session_ttl_minutes=session_ttl,
         mcp_timeout_seconds=timeout_seconds,
+        turn_timeout_seconds=turn_timeout_seconds,
         audit_log=Path(os.environ.get("ROBOTIN_AUDIT_LOG", str(default_audit))),
         memory_db_path=Path(os.environ.get("ROBOTIN_MEMORY_DB_PATH", str(default_memory))),
         memory_dataset_id=memory_dataset_id,
@@ -105,6 +112,8 @@ def load_settings() -> Settings:
         llm_provider=os.environ.get("ROBOTIN_LLM_PROVIDER", "groq").strip().lower(),
         llm_model=os.environ.get("ROBOTIN_LLM_MODEL", "llama-3.3-70b-versatile"),
         groq_api_key=os.environ.get("GROQ_API_KEY"),
+        anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY"),
+        anthropic_model=os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-6"),
         ollama_base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434"),
         ollama_model=os.environ.get("OLLAMA_MODEL", "qwen2.5:7b"),
         servers=servers,

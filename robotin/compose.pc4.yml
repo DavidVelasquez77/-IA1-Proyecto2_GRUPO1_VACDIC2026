@@ -42,6 +42,7 @@ services:
       <<: *mcp-environment
       ROBOTIN_AUTH_DSN: ${ROBOTIN_AUTH_DSN:?Define ROBOTIN_AUTH_DSN para la copia aislada de Farmacia}
       ROBOTIN_SESSION_TTL_MINUTES: ${ROBOTIN_SESSION_TTL_MINUTES:-480}
+      ROBOTIN_TURN_TIMEOUT_SECONDS: ${ROBOTIN_TURN_TIMEOUT_SECONDS:-1200}
       ROBOTIN_MEMORY_DB_PATH: /var/lib/robotin/memory.sqlite3
       ROBOTIN_MEMORY_DATASET_ID: ${ROBOTIN_MEMORY_DATASET_ID:?Define an ID estable y distinto para cada base de autenticacion}
       ROBOTIN_MEMORY_RETENTION_DAYS: ${ROBOTIN_MEMORY_RETENTION_DAYS:-30}
@@ -49,6 +50,8 @@ services:
       ROBOTIN_LLM_PROVIDER: ${ROBOTIN_LLM_PROVIDER:-groq}
       ROBOTIN_LLM_MODEL: ${ROBOTIN_LLM_MODEL:-llama-3.3-70b-versatile}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-6}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
       ROBOTIN_AUDIT_LOG: /var/log/robotin/audit.jsonl
