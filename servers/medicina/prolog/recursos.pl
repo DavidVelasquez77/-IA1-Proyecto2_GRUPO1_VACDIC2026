@@ -73,19 +73,21 @@ recurso_ficha_medicamento(PrincipioRaw, Payload) :-
             atom_string(Regla, ReglaStr),
             InterDict = _{con: OtroStr, gravedad: GravStr, regla_id: ReglaStr, explicacion: Exp}
         ), Interacciones),
-        (   reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, ContextoStr)
+        (   reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, UrlStr, ContextoStr)
         ->  Dosis = _{
                 disponible: true,
                 valor: ValorStr,
                 fuente_oficial: FuenteStr,
+                url_fuente: UrlStr,
                 contexto: ContextoStr,
                 motivo: "Dosis de referencia respaldada por fuente oficial verificable."
             },
-            AvisoPendientes = "Ficha clínica con dosis de referencia verificable y reglas académicas de seguridad; verificar juicio clínico e historia completa del paciente."
+            AvisoPendientes = "Ficha clínica con dosis de referencia verificable y reglas académicas de seguridad; validar edad, peso y juicio clínico antes de administrar."
         ;   Dosis = _{
                 disponible: false,
                 valor: @(none),
                 fuente_oficial: @(none),
+                url_fuente: @(none),
                 contexto: @(none),
                 motivo: "Dosis de referencia sin documentar: pendiente de ficha verificable o concentración específica del producto."
             },
@@ -98,7 +100,10 @@ recurso_ficha_medicamento(PrincipioRaw, Payload) :-
             EMaxOut = @(none)
         ),
         (   reglas_academicas:medicamento_limite_embarazo(Principio, EmbSeg, _)
-        ->  (EmbSeg == si -> EmbOut = "documentado_compatible_academico" ; EmbOut = "no_recomendado_o_contraindicado")
+        ->  (   EmbSeg == si -> EmbOut = "documentado_compatible_academico"
+            ;   EmbSeg == evaluacion_medica -> EmbOut = "requiere_evaluacion_medica"
+            ;   EmbOut = "no_recomendado_o_contraindicado"
+            )
         ;   EmbOut = "pendiente_fuente_oficial"
         ),
         atom_string(Principio, PStr),

@@ -12,6 +12,8 @@
     interaccion_documentada/5,
     principio_conocido_interacciones/1,
     dosis_oficial_ficha/4,
+    dosis_oficial_ficha/5,
+    dosis_contexto_regla/5,
     alias_medicamento/2
 ]).
 
@@ -20,12 +22,12 @@
 /** <module> Reglas y fixtures académicos (adaptación de Logic Detective).
 
 Mantiene separación estricta entre:
-  - hechos del paquete del auxiliar (`origen_dato = auxiliar_paquete`), y
+  - hechos del paquete del auxiliar (`origen_dato = auxiliar_paquete`),
+  - fichas clínicas verificables (`dosis_oficial_ficha/5` con fuente y URL directa), y
   - reglas sintéticas académicas para pruebas y trazabilidad (`origen_dato = academico_fixture`).
 
-Ninguna dosis oficial ni fuente clínica verificable se inventa aquí:
-`dosis_oficial_ficha/4` permanece vacío hasta contar con ficha oficial en el
-paquete de calificación (`disponible: false, fuente_oficial: null`).
+Los compuestos simulados, las entidades ficticias y los productos reales sin concentración
+específica en el catálogo permanecen sin dosis oficial (`disponible: false, fuente_oficial: null`).
 */
 
 % --- 1. Signos de alarma (adaptado de alarmas.pl de Logic Detective) ---
@@ -202,12 +204,12 @@ medicamento_limite_edad(omeprazol, 18, no_aplica, r_desc_edad_omeprazol_pediatri
 medicamento_limite_edad(metformina, 18, no_aplica, r_desc_edad_metformina_pediatria).
 medicamento_limite_edad(dimenhidrinato, 12, no_aplica, r_desc_edad_dimenhidrinato_pediatria).
 
-% Límites de embarazo: medicamento_limite_embarazo(Principio, SeguroEnEmbarazo, ReglaId)
-% Nota: solo se marca `si` o `no` en reglas académicas de prueba; lo no documentado se trata como falta de fuente oficial.
+% Límites de embarazo: medicamento_limite_embarazo(Principio, EstadoEmbarazo, ReglaId)
+% Estados posibles: `si`, `no` (contraindicado/no recomendado) o `evaluacion_medica` (no es contraindicación absoluta; requiere valoración clínica individualizada).
 medicamento_limite_embarazo(ibuprofeno, no, r_desc_embarazo_ibuprofeno).
 medicamento_limite_embarazo(acido_acetilsalicilico, no, r_desc_embarazo_aas).
 medicamento_limite_embarazo(paracetamol_fenilefrina, no, r_desc_embarazo_antigripal).
-medicamento_limite_embarazo(metformina, no, r_desc_embarazo_metformina).
+medicamento_limite_embarazo(metformina, evaluacion_medica, r_emb_metformina_evaluacion).
 medicamento_limite_embarazo(compuesto_analgesico_demo, si, r_seguro_embarazo_compuesto_demo).
 medicamento_limite_embarazo(paracetamol, si, r_seguro_embarazo_paracetamol).
 medicamento_limite_embarazo(sales_de_rehidratacion, si, r_seguro_embarazo_suero).
@@ -252,64 +254,86 @@ interaccion_documentada(dimenhidrinato, dextrometorfano, moderada, r_inter_dimen
 interaccion_documentada(paracetamol_fenilefrina, paracetamol, alta, r_inter_antigripal_duplicidad_paracetamol, "Duplicidad de principio activo con riesgo de sobredosis hepática por paracetamol.").
 interaccion_documentada(paracetamol_fenilefrina, alcohol, alta, r_inter_antigripal_alcohol, "Mayor riesgo de hepatotoxicidad por el componente paracetamol.").
 
-% --- 8. Dosis oficial verificable por presentación documentada ---
-% dosis_oficial_ficha(Principio, ValorStr, FuenteOficialStr, ContextoStr)
+% --- 8. Dosis oficial verificable por presentación documentada y validación de contexto ---
+% dosis_oficial_ficha(Principio, ValorStr, FuenteOficialStr, UrlFuenteStr, ContextoStr)
 % Solo se incluyen formulaciones con concentración definida en el catálogo del paquete auxiliar y respaldo oficial verificable.
 % Los fármacos sin concentración definida (p. ej. dextrometorfano jarabe sin mg/5 mL, antigripal sobres, vitamina C sin mg/tab),
 % los compuestos simulados (*_demo) y las especialidades ficticias permanecen sin hecho de dosis (disponible: false).
-:- dynamic dosis_oficial_ficha/4.
+:- dynamic dosis_oficial_ficha/5.
+
+dosis_oficial_ficha(Principio, ValorStr, FuenteStr, ContextoStr) :-
+    dosis_oficial_ficha(Principio, ValorStr, FuenteStr, _UrlStr, ContextoStr).
 
 dosis_oficial_ficha(
     paracetamol,
     "Adultos (tabletas 500 mg): 500 mg a 1,000 mg (1 a 2 tabletas) vía oral cada 4 a 6 horas según necesidad; máximo 4,000 mg (8 tabletas) en 24 horas sumando todas las fuentes de acetaminofén.",
     "MedlinePlus / U.S. FDA OTC Acetaminophen Monograph (consulta 2026-12-21)",
-    "Referencia para adultos sobre presentación tabletas 500 mg; reducir límite en hepatopatía o consumo diario de alcohol (>=3 bebidas). En pediatría requiere presentación y dosificación por peso."
+    "https://medlineplus.gov/druginfo/meds/a681004.html",
+    "Referencia para adultos y >=12 años sobre presentación tabletas 500 mg; reducir límite en hepatopatía o consumo diario de alcohol (>=3 bebidas). En pediatría (<12 años) requiere presentación y dosificación por peso."
 ).
 dosis_oficial_ficha(
     ibuprofeno,
     "Adultos y >=12 años (tabletas 400 mg): 400 mg (1 tableta) vía oral cada 4 a 6 horas mientras persistan los síntomas; tope máximo bajo prescripción 3,200 mg/día (respetar tope OTC de empaque, usualmente 1,200 mg/día).",
-    "DailyMed / U.S. FDA Ibuprofen Prescribing Information & OTC Labeling (consulta 2026-12-21)",
-    "Tomar con alimento o leche si ocasiona malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
+    "MedlinePlus / DailyMed U.S. FDA Ibuprofen Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a682035.html",
+    "Aplicable a adultos y >=12 años; tomar con alimento o leche si ocasiona malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
 ).
 dosis_oficial_ficha(
     acido_acetilsalicilico,
     "Adultos (tabletas 500 mg): 500 mg (1 tableta) cada 3 a 4 horas o 1,000 mg (2 tabletas) cada 6 horas vía oral con un vaso completo de agua; máximo 4,000 mg (4 g) en 24 horas.",
-    "DailyMed / U.S. FDA Aspirin Label (consulta 2026-12-21)",
-    "Contraindicado en menores de edad por riesgo de síndrome de Reye, así como en gastritis, sospecha de dengue, úlcera activa o embarazo."
+    "MedlinePlus / DailyMed U.S. FDA Aspirin Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a682878.html",
+    "Solo adultos (>=18 años); contraindicado en menores de edad por riesgo de síndrome de Reye, así como en gastritis, sospecha de dengue, úlcera activa o embarazo."
 ).
 dosis_oficial_ficha(
     omeprazol,
     "Adultos >=18 años (cápsulas 20 mg): 20 mg (1 cápsula) vía oral una vez al día antes de comer (esquema OTC de 14 días para pirosis frecuente; 4 a 8 semanas según indicación médica).",
-    "DailyMed / U.S. FDA Omeprazole Delayed-Release Capsules Label (consulta 2026-12-21)",
-    "Tragar la cápsula entera con agua sin triturar ni masticar."
+    "MedlinePlus / DailyMed U.S. FDA Omeprazole Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a693050.html",
+    "Solo adultos (>=18 años); tragar la cápsula entera con agua sin triturar ni masticar."
 ).
 dosis_oficial_ficha(
     loratadina,
     "Adultos y >=12 años (tabletas 10 mg): 10 mg (1 tableta) vía oral una vez al día; máximo 1 tableta (10 mg) en 24 horas.",
-    "DailyMed / U.S. FDA & MedlinePlus Loratadine Label (consulta 2026-12-21)",
-    "Menores de 12 años requieren valoración médica y presentación pediátrica; consultar profesional de salud en embarazo o lactancia."
+    "MedlinePlus / DailyMed U.S. FDA Loratadine Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a697038.html",
+    "Aplicable a adultos y >=12 años; menores de 12 años requieren valoración médica y presentación pediátrica."
 ).
 dosis_oficial_ficha(
     amoxicilina,
-    "Adultos bajo prescripción médica (cápsulas 500 mg): 500 mg vía oral cada 8 horas (o 250 mg cada 8 horas / 875 mg cada 12 horas según foco e intensidad clínica indicada en receta).",
-    "DailyMed / U.S. FDA Amoxicillin Label (consulta 2026-12-21)",
-    "Medicamento con receta médica obligatoria; completar el esquema prescrito y descartar alergia previa a penicilinas o betalactámicos."
+    "Adultos y >=40 kg bajo prescripción médica (cápsulas 500 mg): 500 mg vía oral cada 8 horas (o 250 mg cada 8 horas / 875 mg cada 12 horas según foco e intensidad clínica indicada en receta).",
+    "MedlinePlus / DailyMed U.S. FDA Amoxicillin Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a685001.html",
+    "Medicamento con receta médica obligatoria para adultos y >=12 años con peso >=40 kg; menor edad o peso requiere cálculo pediátrico en mg/kg/día."
 ).
 dosis_oficial_ficha(
     metformina,
     "Adultos con diabetes tipo 2 bajo prescripción médica (tabletas 850 mg): dosis inicial habitual de 850 mg vía oral una vez al día con las comidas, con ajuste progresivo médico hasta máximo 2,550 mg/día.",
-    "DailyMed / U.S. FDA Metformin Hydrochloride Tablets Label (consulta 2026-12-21)",
-    "Requiere receta médica y verificación de función renal (contraindicada con eGFR < 30 mL/min/1.73 m2); suspender ante contraste yodado."
+    "MedlinePlus / DailyMed U.S. FDA Metformin Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a696005.html",
+    "Solo adultos (>=18 años); requiere receta médica y verificación de función renal (contraindicada con eGFR < 30 mL/min/1.73 m2). En embarazo requiere valoración médica individualizada."
 ).
 dosis_oficial_ficha(
     sales_de_rehidratacion,
     "Sobre para preparar 1 litro (OMS/UNICEF): disolver 1 sobre completo en exactamente 1 L de agua segura. Sin deshidratación tras cada evacuación líquida: >=10 años/adultos a demanda (hasta ~2 L/día); 2 a 9 años: 100 a 200 mL; <2 años: 50 a 100 mL. Deshidratación leve-moderada: 75 mL/kg en las primeras 4 horas.",
-    "OMS / UNICEF Manual de Tratamiento de la Diarrea & Sales de Rehidratación Oral (consulta 2026-12-21)",
-    "Desechar la solución preparada que no se utilice después de 24 horas; referir a urgencias ante deshidratación grave o vómitos incoercibles."
+    "OMS / UNICEF The Treatment of Diarrhoea (4th rev., WHO/FCH/CAH/05.1)",
+    "https://iris.who.int/handle/10665/43209",
+    "Válido para población pediátrica y adulta siguiendo el volumen correspondiente a la edad; desechar la solución preparada después de 24 horas."
 ).
 dosis_oficial_ficha(
     dimenhidrinato,
     "Adultos y >=12 años en indicaciones reales de cinetosis o vértigo (tabletas 50 mg): 50 mg a 100 mg (1 a 2 tabletas) vía oral cada 4 a 6 horas; máximo 400 mg (8 tabletas) en 24 horas.",
-    "DailyMed / U.S. FDA & MedlinePlus Dimenhydrinate Label (consulta 2026-12-21)",
-    "Dosis referida exclusivamente al principio real dimenhidrinato en cinetosis (si es preventivo, 30-60 min antes del viaje); no constituye respaldo clínico para el cuadro ficticio 'mareo_multiversal'."
+    "MedlinePlus / DailyMed U.S. FDA Dimenhydrinate Labeling (consulta 2026-12-21)",
+    "https://medlineplus.gov/druginfo/meds/a607046.html",
+    "Aplica exclusivamente al principio real dimenhidrinato en cinetosis/vértigo (>=12 años); no constituye respaldo clínico para el cuadro ficticio 'mareo_multiversal'."
 ).
+
+% dosis_contexto_regla(Principio, EdadMinOrNoAplica, PesoMinKgOrNoAplica, DiagExcluidoOrNoAplica, MotivoFueraContextoStr)
+dosis_contexto_regla(paracetamol, 12, no_aplica, no_aplica, "La dosis de referencia cargada corresponde a tabletas de 500 mg para adultos y >=12 años; en pacientes pediátricos (<12 años) requiere ajuste por peso y presentación pediátrica.").
+dosis_contexto_regla(ibuprofeno, 12, no_aplica, no_aplica, "La dosis de referencia de tabletas 400 mg aplica solo a adultos y >=12 años; en menores requiere presentación pediátrica.").
+dosis_contexto_regla(acido_acetilsalicilico, 18, no_aplica, no_aplica, "La dosis de referencia aplica solo a adultos (>=18 años).").
+dosis_contexto_regla(omeprazol, 18, no_aplica, no_aplica, "La dosis de referencia de cápsulas 20 mg aplica solo a adultos (>=18 años).").
+dosis_contexto_regla(loratadina, 12, no_aplica, no_aplica, "La dosis de referencia de tabletas 10 mg aplica solo a adultos y >=12 años; menores requieren presentación pediátrica.").
+dosis_contexto_regla(amoxicilina, 12, 40.0, no_aplica, "La dosis de referencia de cápsulas 500 mg aplica solo a adultos y pacientes >=12 años con peso >=40 kg; menor edad o peso requiere cálculo por kg/día.").
+dosis_contexto_regla(metformina, 18, no_aplica, no_aplica, "La dosis de referencia de tabletas 850 mg aplica solo a adultos (>=18 años).").
+dosis_contexto_regla(dimenhidrinato, 12, no_aplica, mareo_multiversal, "La dosis oficial de dimenhidrinato 50 mg aplica solo a cinetosis/vértigo real en >=12 años y no respalda el escenario ficticio 'mareo_multiversal'.").

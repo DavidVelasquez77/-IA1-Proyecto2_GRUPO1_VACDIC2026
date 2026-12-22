@@ -272,6 +272,7 @@ async def test_mcp_streamable_http_capacidades_completas_farmaceutico_y_gerente(
                     assert med_payload["encontrado"] is True
                     assert med_payload["dosis_referencia"]["disponible"] is True
                     assert med_payload["dosis_referencia"]["fuente_oficial"]
+                    assert med_payload["dosis_referencia"]["url_fuente"].startswith("https://")
 
                     r_vit = await session.read_resource("medicina://medicamentos/vitamina_c")
                     vit_payload = json.loads(r_vit.contents[0].text)

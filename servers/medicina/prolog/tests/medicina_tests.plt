@@ -135,6 +135,8 @@ test(dosis_verificables_vs_pendientes_y_vitamina_c) :-
             assertion(get_dict(disponible, Dosis, true)),
             get_dict(fuente_oficial, Dosis, Fuente),
             assertion((string(Fuente), Fuente \= "")),
+            get_dict(url_fuente, Dosis, Url),
+            assertion((string(Url), sub_string(Url, 0, 8, _, "https://"))),
             get_dict(contexto, Dosis, Ctx),
             assertion((string(Ctx), Ctx \= ""))
         )
@@ -146,7 +148,8 @@ test(dosis_verificables_vs_pendientes_y_vitamina_c) :-
             assertion(get_dict(encontrado, FichaP, true)),
             get_dict(dosis_referencia, FichaP, DosisP),
             assertion(get_dict(disponible, DosisP, false)),
-            assertion(get_dict(fuente_oficial, DosisP, @(none)))
+            assertion(get_dict(fuente_oficial, DosisP, @(none))),
+            assertion(get_dict(url_fuente, DosisP, @(none)))
         )
     ),
     motor:recurso_medicamento_json(vitamina_c, FichaVitC),
@@ -167,9 +170,66 @@ test(contraindicaciones_interacciones_y_alergia_cruzada_ampliadas) :-
     motor:recomendar_medicamento_json(gripe, 30, 70.0, false, [paracetamol], [], RGripe),
     get_dict(descartados, RGripe, DescGripe),
     assertion((member(DA, DescGripe), get_dict(principio_activo, DA, "paracetamol_fenilefrina"), get_dict(categoria_descarte, DA, "alergia"))),
-    motor:recomendar_medicamento_json(hipertension_arterial, 45, 75.0, false, [], [], _),
     motor:recurso_medicamento_json(metformina, FMet),
     get_dict(contraindicaciones, FMet, ContraMet),
     assertion(ContraMet \= []).
+
+test(contexto_edad_pediatrica_no_devuelve_dosis_adulta) :-
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 8, 28.0, false, [], [], RespPed),
+    assertion(get_dict(estado, RespPed, "resultado_valido")),
+    get_dict(recomendaciones, RespPed, RecsPed),
+    assertion((
+        member(RPed, RecsPed),
+        get_dict(principio_activo, RPed, "paracetamol"),
+        get_dict(dosis_referencia, RPed, DosisPed),
+        get_dict(disponible, DosisPed, false),
+        get_dict(valor, DosisPed, @(none)),
+        get_dict(fuente_oficial, DosisPed, @(none)),
+        get_dict(url_fuente, DosisPed, @(none))
+    )),
+    motor:candidatos_alternativa_json(aspirina, dolor_fiebre_demo, 8, 28.0, false, [], [], AltPed),
+    get_dict(candidatos_seguros, AltPed, CandsPed),
+    assertion((
+        member(CPed, CandsPed),
+        get_dict(principio_activo, CPed, "paracetamol"),
+        get_dict(dosis_referencia, CPed, AltDosisPed),
+        get_dict(disponible, AltDosisPed, false)
+    )),
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 28, 70.0, false, [], [], RespAd),
+    get_dict(recomendaciones, RespAd, RecsAd),
+    assertion((
+        member(RAd, RecsAd),
+        get_dict(principio_activo, RAd, "paracetamol"),
+        get_dict(dosis_referencia, RAd, DosisAd),
+        get_dict(disponible, DosisAd, true),
+        get_dict(url_fuente, DosisAd, "https://medlineplus.gov/druginfo/meds/a681004.html")
+    )),
+    motor:recomendar_medicamento_json(diarrea_aguda, 8, 28.0, false, [], [], RespSro),
+    get_dict(recomendaciones, RespSro, RecsSro),
+    assertion((
+        member(RSro, RecsSro),
+        get_dict(principio_activo, RSro, "sales_de_rehidratacion"),
+        get_dict(dosis_referencia, RSro, DosisSro),
+        get_dict(disponible, DosisSro, true)
+    )),
+    motor:recomendar_medicamento_json(mareo_multiversal, 30, 70.0, false, [], [], RespFic),
+    get_dict(recomendaciones, RespFic, RecsFic),
+    assertion((
+        member(RFicItem, RecsFic),
+        get_dict(principio_activo, RFicItem, "dimenhidrinato"),
+        get_dict(dosis_referencia, RFicItem, DosisFic),
+        get_dict(disponible, DosisFic, false)
+    )).
+
+test(metformina_embarazo_requiere_evaluacion_no_descarte_absoluto) :-
+    motor:recomendar_medicamento_json(diabetes_tipo_2, 30, 70.0, true, [], [], RespEmb),
+    assertion(get_dict(estado, RespEmb, "informacion_insuficiente")),
+    assertion(get_dict(descartados, RespEmb, [])),
+    assertion(get_dict(recomendaciones, RespEmb, [])),
+    get_dict(datos_faltantes, RespEmb, Falt),
+    assertion(member("evaluacion_medica_embarazo_metformina", Falt)),
+    motor:recurso_medicamento_json(metformina, FMet),
+    get_dict(restricciones, FMet, Rest),
+    assertion(get_dict(embarazo, Rest, "requiere_evaluacion_medica")).
 
 :- end_tests(medicina_motor).

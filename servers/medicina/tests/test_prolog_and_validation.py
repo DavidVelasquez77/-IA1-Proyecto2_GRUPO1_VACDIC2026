@@ -349,6 +349,7 @@ def test_cobertura_fichas_y_dosis_verificables_vs_pendientes(prolog_engine: Prol
         assert dosis["disponible"] is True
         assert isinstance(dosis["valor"], str) and len(dosis["valor"]) > 10
         assert isinstance(dosis["fuente_oficial"], str) and len(dosis["fuente_oficial"]) > 5
+        assert isinstance(dosis["url_fuente"], str) and dosis["url_fuente"].startswith("https://")
         assert isinstance(dosis["contexto"], str) and len(dosis["contexto"]) > 5
 
     sin_dosis_verificable = [
@@ -367,6 +368,7 @@ def test_cobertura_fichas_y_dosis_verificables_vs_pendientes(prolog_engine: Prol
         assert ficha["encontrado"] is True
         assert ficha["dosis_referencia"]["disponible"] is False
         assert ficha["dosis_referencia"]["fuente_oficial"] is None
+        assert ficha["dosis_referencia"]["url_fuente"] is None
 
     vit_c = prolog_engine.recurso_medicamento("Vitamina C")
     assert vit_c["encontrado"] is True
@@ -433,3 +435,91 @@ def test_regresion_contraindicaciones_interacciones_y_alergia_antigripal(
     )
     desc_ped = {d["principio_activo"]: d["categoria_descarte"] for d in ped_alergia["descartados"]}
     assert desc_ped["loratadina"] == "edad"
+
+
+def test_regresion_contexto_edad_pediatrica_y_metformina_embarazo(
+    prolog_engine: PrologEngine,
+) -> None:
+    # Edad 8 años: paracetamol sigue compatible, pero NO recibe dosis de adulto (500 mg tabletas)
+    rec_ped = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "dolor_fiebre_demo",
+                "edad": 8,
+                "peso_kg": 27.0,
+                "embarazo": False,
+                "alergias": [],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    assert rec_ped["estado"] == "resultado_valido"
+    item_par = next(r for r in rec_ped["recomendaciones"] if r["principio_activo"] == "paracetamol")
+    assert item_par["dosis_referencia"]["disponible"] is False
+    assert item_par["dosis_referencia"]["valor"] is None
+    assert item_par["dosis_referencia"]["fuente_oficial"] is None
+    assert item_par["dosis_referencia"]["url_fuente"] is None
+    assert "pediátricos" in item_par["dosis_referencia"]["motivo"]
+
+    # También en alternativas para edad 8 años se valida el contexto antes de devolver dosis
+    alt_ped = prolog_engine.candidatos_alternativa(
+        validate_input(
+            SugerirAlternativaInput,
+            {
+                "medicamento": "Aspirina",
+                "sucursal": "Zona 10",
+                "datos_del_paciente": {
+                    "diagnostico": "dolor_fiebre_demo",
+                    "edad": 8,
+                    "peso_kg": 27.0,
+                    "embarazo": False,
+                    "alergias": [],
+                    "medicamentos_actuales": [],
+                },
+            },
+        )
+    )
+    alt_par = next(c for c in alt_ped["candidatos_seguros"] if c["principio_activo"] == "paracetamol")
+    assert alt_par["dosis_referencia"]["disponible"] is False
+    assert alt_par["dosis_referencia"]["valor"] is None
+
+    # Edad 30 años sí recibe dosis adulta verificable con enlace oficial directo
+    rec_ad = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "dolor_fiebre_demo",
+                "edad": 30,
+                "peso_kg": 70.0,
+                "embarazo": False,
+                "alergias": [],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    ad_par = next(r for r in rec_ad["recomendaciones"] if r["principio_activo"] == "paracetamol")
+    assert ad_par["dosis_referencia"]["disponible"] is True
+    assert ad_par["dosis_referencia"]["url_fuente"] == "https://medlineplus.gov/druginfo/meds/a681004.html"
+
+    # Metformina en embarazo: NO se descarta de forma absoluta; exige evaluación médica
+    met_emb = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "diabetes_tipo_2",
+                "edad": 30,
+                "peso_kg": 70.0,
+                "embarazo": True,
+                "alergias": [],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    assert met_emb["descartados"] == []
+    assert met_emb["estado"] == "informacion_insuficiente"
+    assert "evaluacion_medica_embarazo_metformina" in met_emb["datos_faltantes"]
+
+    ficha_met = prolog_engine.recurso_medicamento("metformina")
+    assert ficha_met["restricciones"]["embarazo"] == "requiere_evaluacion_medica"
+    assert ficha_met["dosis_referencia"]["url_fuente"] == "https://medlineplus.gov/druginfo/meds/a696005.html"

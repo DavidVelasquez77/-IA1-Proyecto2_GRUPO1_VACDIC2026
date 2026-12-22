@@ -28,7 +28,7 @@ normalizar_booleano(@(false), false) :- !.
 normalizar_booleano(false, false) :- !.
 
 %! recomendar_para_diagnostico(+DiagRaw, +Edad, +PesoKg, +EmbRaw, +AlergiasRaw, +MedsRaw, -RespuestaDict) is det.
-recomendar_para_diagnostico(DiagRaw, Edad, _PesoKg, EmbRaw, AlergiasRaw, MedsRaw, RespuestaDict) :-
+recomendar_para_diagnostico(DiagRaw, Edad, PesoKg, EmbRaw, AlergiasRaw, MedsRaw, RespuestaDict) :-
     hechos_auxiliar:normalizar_termino_aux(DiagRaw, DiagAtom),
     normalizar_booleano(EmbRaw, Embarazo),
     maplist(interacciones:resolver_principio_canonico, AlergiasRaw, AlergiasNorm),
@@ -40,7 +40,7 @@ recomendar_para_diagnostico(DiagRaw, Edad, _PesoKg, EmbRaw, AlergiasRaw, MedsRaw
         ->  resolver_sin_candidatos(DiagAtom, Embarazo, MedsNorm, RespuestaDict)
         ;   evaluar_candidatos(Candidatos, DiagAtom, Edad, Embarazo, AlergiasNorm, MedsNorm,
                                Aptos, Descartados, DatosFaltantes),
-            resolver_salida_recomendacion(DiagAtom, Aptos, Descartados, DatosFaltantes, RespuestaDict)
+            resolver_salida_recomendacion(DiagAtom, Edad, PesoKg, Aptos, Descartados, DatosFaltantes, RespuestaDict)
         )
     ).
 
@@ -222,6 +222,11 @@ filtro_embarazo(Principio, true, [], []) :-
     reglas_academicas:medicamento_limite_embarazo(Principio, si, _ReglaId),
     !.
 filtro_embarazo(Principio, true, [], [FaltanteStr]) :-
+    reglas_academicas:medicamento_limite_embarazo(Principio, evaluacion_medica, _ReglaId),
+    !,
+    atom_string(Principio, PStr),
+    string_concat("evaluacion_medica_embarazo_", PStr, FaltanteStr).
+filtro_embarazo(Principio, true, [], [FaltanteStr]) :-
     !,
     atom_string(Principio, PStr),
     string_concat("seguridad_embarazo_", PStr, FaltanteStr).
@@ -264,7 +269,7 @@ filtro_interacciones_paciente(Principio, MedsNorm, Descartes, Faltantes) :-
     ),
     list_to_set(FaltBrutos, Faltantes).
 
-resolver_salida_recomendacion(DiagAtom, [], Descartados, Faltantes, RespuestaDict) :-
+resolver_salida_recomendacion(DiagAtom, _Edad, _PesoKg, [], Descartados, Faltantes, RespuestaDict) :-
     Faltantes \= [],
     !,
     atom_string(DiagAtom, DiagStr),
@@ -276,10 +281,10 @@ resolver_salida_recomendacion(DiagAtom, [], Descartados, Faltantes, RespuestaDic
         recomendaciones: [],
         descartados: Descartados,
         datos_faltantes: Faltantes,
-        motivo: "Faltan datos clínicos oficiales verificables (embarazo, dosis o interacciones) para recomendar de forma segura.",
+        motivo: "Faltan datos clínicos oficiales verificables o se requiere valoración médica individualizada (embarazo, dosis o interacciones) para recomendar de forma segura.",
         aviso_academico: "Ausencia de información clínica nunca equivale a seguridad ni autorización."
     }.
-resolver_salida_recomendacion(DiagAtom, [], Descartados, [], RespuestaDict) :-
+resolver_salida_recomendacion(DiagAtom, _Edad, _PesoKg, [], Descartados, [], RespuestaDict) :-
     !,
     atom_string(DiagAtom, DiagStr),
     RespuestaDict = _{
@@ -292,9 +297,9 @@ resolver_salida_recomendacion(DiagAtom, [], Descartados, [], RespuestaDict) :-
         descartados: Descartados,
         aviso_academico: "Todas las opciones evaluadas fueron descartadas por seguridad clínica; se sugiere valoración médica."
     }.
-resolver_salida_recomendacion(DiagAtom, Aptos, Descartados, _Faltantes, RespuestaDict) :-
+resolver_salida_recomendacion(DiagAtom, Edad, PesoKg, Aptos, Descartados, _Faltantes, RespuestaDict) :-
     atom_string(DiagAtom, DiagStr),
-    maplist(construir_item_recomendacion(DiagAtom), Aptos, RecDicts),
+    maplist(construir_item_recomendacion(DiagAtom, Edad, PesoKg), Aptos, RecDicts),
     (   exists_simulated(RecDicts)
     ->  EsSimulado = true,
         AvisoStr = "Simulación académica con medicamento ficticio; no sustituye criterio médico."
@@ -328,13 +333,13 @@ all_have_verified_dose([R | Rest]) :-
     )).
 all_have_verified_dose([]) :- fail.
 
-construir_item_recomendacion(DiagAtom, Principio, Dict) :-
+construir_item_recomendacion(DiagAtom, Edad, PesoKg, Principio, Dict) :-
     reglas_academicas:medicamento_ficha(Principio, NombreRef, _Clase, _Rec, EsSimulado, OrigenDato, ReglaBase),
     (   reglas_academicas:medicamento_indicado(DiagAtom, Principio, ReglaInd)
     ->  ReglaFinal = ReglaInd
     ;   ReglaFinal = ReglaBase
     ),
-    dosis_para_principio(Principio, DosisDict),
+    dosis_para_principio(Principio, DiagAtom, Edad, PesoKg, DosisDict),
     atom_string(Principio, PStr),
     atom_string(ReglaFinal, ReglaStr),
     atom_string(OrigenDato, OrigenStr),
@@ -352,19 +357,40 @@ construir_item_recomendacion(DiagAtom, Principio, Dict) :-
         justificacion: Justif
     }.
 
-dosis_para_principio(Principio, _{
-    disponible: true,
-    valor: ValorStr,
-    fuente_oficial: FuenteStr,
-    contexto: ContextoStr,
-    motivo: "Dosis de referencia respaldada por fuente oficial verificable."
-}) :-
-    reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, ContextoStr),
+dosis_fuera_de_contexto(Principio, DiagAtom, Edad, PesoKg, MotivoNoAplica) :-
+    reglas_academicas:dosis_contexto_regla(Principio, EdadMin, PesoMin, DiagExcl, MotivoNoAplica),
+    (   (EdadMin \== no_aplica, Edad < EdadMin)
+    ;   (PesoMin \== no_aplica, PesoKg < PesoMin)
+    ;   (DiagExcl \== no_aplica, DiagAtom == DiagExcl)
+    ),
     !.
-dosis_para_principio(_, _{
+
+dosis_para_principio(Principio, DiagAtom, Edad, PesoKg, _{
     disponible: false,
     valor: @(none),
     fuente_oficial: @(none),
+    url_fuente: @(none),
+    contexto: ContextoStr,
+    motivo: MotivoNoAplica
+}) :-
+    reglas_academicas:dosis_oficial_ficha(Principio, _ValorStr, _FuenteStr, _UrlStr, ContextoStr),
+    dosis_fuera_de_contexto(Principio, DiagAtom, Edad, PesoKg, MotivoNoAplica),
+    !.
+dosis_para_principio(Principio, _DiagAtom, _Edad, _PesoKg, _{
+    disponible: true,
+    valor: ValorStr,
+    fuente_oficial: FuenteStr,
+    url_fuente: UrlStr,
+    contexto: ContextoStr,
+    motivo: "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente."
+}) :-
+    reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, UrlStr, ContextoStr),
+    !.
+dosis_para_principio(_, _DiagAtom, _Edad, _PesoKg, _{
+    disponible: false,
+    valor: @(none),
+    fuente_oficial: @(none),
+    url_fuente: @(none),
     contexto: @(none),
     motivo: "Dosis de referencia sin documentar: pendiente de ficha verificable o concentración específica del producto."
 }).
@@ -374,7 +400,7 @@ dosis_para_principio(_, _{
 %  Evalúa en Prolog qué principios alternativos seguros (incluyendo el mismo
 %  principio activo solo si NO está contraindicado para el paciente) pueden
 %  verificarse luego contra el inventario de la sucursal solicitada.
-candidatos_alternativa_segura(MedRaw, DiagRaw, Edad, _PesoKg, EmbRaw, AlergiasRaw, MedsRaw, RespuestaProlog) :-
+candidatos_alternativa_segura(MedRaw, DiagRaw, Edad, PesoKg, EmbRaw, AlergiasRaw, MedsRaw, RespuestaProlog) :-
     interacciones:resolver_principio_canonico(MedRaw, MedOrigPrincipio),
     hechos_auxiliar:normalizar_termino_aux(DiagRaw, DiagAtom),
     normalizar_booleano(EmbRaw, Embarazo),
@@ -402,7 +428,7 @@ candidatos_alternativa_segura(MedRaw, DiagRaw, Edad, _PesoKg, EmbRaw, AlergiasRa
         ->  EstadoStr = "sin_resultados"
         ;   EstadoStr = "resultado_valido"
         ),
-        maplist(construir_item_recomendacion(DiagAtom), CandidatosAptos, CandidatoDicts),
+        maplist(construir_item_recomendacion(DiagAtom, Edad, PesoKg), CandidatosAptos, CandidatoDicts),
         atom_string(MedOrigPrincipio, MedOrigStr),
         atom_string(DiagAtom, DiagStr),
         RespuestaProlog = _{
