@@ -138,6 +138,7 @@ export interface ChurnFeatureMeta {
 export interface ChurnMetrics {
   schema_version: string;
   version_modelo: string;
+  modelo_version?: string;
   run_id: string;
   fecha_corte: string;
   horizonte_dias: number;
@@ -145,6 +146,7 @@ export interface ChurnMetrics {
   es_fixture: boolean;
   clasificador: string;
   clase_positiva: number;
+  clases?: number[];
   indice_probabilidad_positiva: number;
   umbral: number;
   metricas: {
@@ -165,8 +167,25 @@ export interface ChurnMetrics {
     input_shape: [number | null, number];
     output_label_name: string;
     output_prob_name: string;
+    output_prob_shape?: [number | null, number];
     zipmap?: boolean;
+    opset?: number | null;
     features_order: string[];
+  };
+  paridad_python?: {
+    tolerancia?: number;
+    vector_completo?: {
+      values: Array<number | null>;
+      prob_onnx_py: number;
+      prob_sklearn?: number;
+      en_riesgo?: boolean;
+    };
+    vector_con_nan_antiguedad?: {
+      values: Array<number | null>;
+      prob_onnx_py: number;
+      prob_sklearn?: number;
+      en_riesgo?: boolean;
+    };
   };
 }
 
@@ -208,4 +227,26 @@ export interface RulesMetrics {
   evaluacion_top_5?: Record<string, number>;
   resumen_reglas?: Record<string, number>;
   datos?: Record<string, number>;
+  propuestas_comerciales?: Array<Record<string, unknown>>;
+}
+
+export interface ParsedPackageManifest {
+  schema_version: string | null;
+  run_id: string | null;
+  fecha_corte: string | null;
+  es_fixture: boolean | null;
+  generado_en: string | null;
+  format: "pipeline_v1" | "legacy_fixture";
+  abandono: {
+    modelRel: string;
+    metricsRel: string;
+    expectedVersion: string | null;
+    sha256: Record<string, string>;
+  };
+  reglas: {
+    rulesRel: string;
+    metricsRel: string;
+    expectedVersion: string | null;
+    sha256: Record<string, string>;
+  };
 }

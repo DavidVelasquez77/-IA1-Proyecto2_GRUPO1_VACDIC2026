@@ -1,0 +1,48 @@
+{
+  "pruebas": [
+    {
+      "caso": "activar_pc2_final_002_valido",
+      "rc": 0,
+      "active_run_id": "pc2-final-002"
+    },
+    {
+      "caso": "paquete_incompleto_sin_reglas_metrics",
+      "rc": 1,
+      "rechazado": true,
+      "active_run_id_preservado": "pc2-final-002",
+      "detalle": []
+    },
+    {
+      "caso": "paquete_corridas_mezcladas",
+      "rc": 1,
+      "rechazado": true,
+      "active_run_id_preservado": "pc2-final-002",
+      "detalle": []
+    },
+    {
+      "caso": "paquete_schema_version_incompatible",
+      "rc": 1,
+      "rechazado": true,
+      "active_run_id_preservado": "pc2-final-002",
+      "detalle": [
+        "[activar-paquete] Validando paquete candidato: /tmp/tmpm30gf127/paquete_schema_version_incompatible"
+      ]
+    },
+    {
+      "caso": "paquete_sha256_corrompido",
+      "rc": 1,
+      "rechazado": true,
+      "active_run_id_preservado": "pc2-final-002",
+      "detalle": []
+    },
+    {
+      "caso": "rollback_a_version_anterior",
+      "rc": 0,
+      "env_restaurado": [
+        "MARKETING_MODELS_DIR_HOST=./fixtures/models",
+        "MARKETING_REQUIRE_RUN_MATCH=false"
+      ]
+    }
+  ],
+  "todas_ok": true
+}

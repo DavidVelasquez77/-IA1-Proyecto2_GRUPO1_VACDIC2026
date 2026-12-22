@@ -1,0 +1,159 @@
+{
+  "endpoint": "http://dadev-ideapad-flex-5-14iau7.taile87106.ts.net:8003/mcp",
+  "antes_fixture": {
+    "status": "ok",
+    "service": "marketing-mcp",
+    "version": "1.0.0",
+    "artifacts": {
+      "abandono_ready": true,
+      "abandono_version": "abandono-v1.0.0-fixture",
+      "abandono_es_fixture": true,
+      "reglas_ready": true,
+      "reglas_version": "reglas-v1.0.0-fixture",
+      "reglas_es_fixture": true
+    }
+  },
+  "despues_pc2_final_002": {
+    "status": "ok",
+    "service": "marketing-mcp",
+    "version": "1.0.0",
+    "artifacts": {
+      "manifest_format": "pipeline_v1",
+      "manifest_run_id": "pc2-final-002",
+      "manifest_fecha_corte": "2026-11-29",
+      "manifest_es_fixture": false,
+      "require_run_match": true,
+      "sha256_verified": true,
+      "abandono_ready": true,
+      "abandono_version": "abandono-v1.0.0-20261129",
+      "abandono_run_id": "pc2-final-002",
+      "abandono_fecha_corte": "2026-11-29",
+      "abandono_es_fixture": false,
+      "abandono_error": null,
+      "reglas_ready": true,
+      "reglas_version": "reglas-v1.0.0",
+      "reglas_run_id": "pc2-final-002",
+      "reglas_fecha_corte": "2026-11-29",
+      "reglas_es_fixture": false,
+      "reglas_error": null
+    }
+  },
+  "validador_paquete": {
+    "valid": true,
+    "modelsDir": "/home/dadev/Escritorio/-IA1-Proyecto2_GRUPO1_VACDIC2026/fase2/docs/evidencias/corrida-pc2/paquete/models",
+    "strictManifest": true,
+    "manifestFormat": "pipeline_v1",
+    "run_id": "pc2-final-002",
+    "fecha_corte": "2026-11-29",
+    "es_fixture": false,
+    "abandono": {
+      "version_modelo": "abandono-v1.0.0-20261129",
+      "clasificador": "RandomForestClassifier",
+      "umbral": 0.55,
+      "input_name": "float_input",
+      "output_prob_name": "probabilities",
+      "indice_probabilidad_positiva": 1
+    },
+    "reglas": {
+      "reglas_version": "reglas-v1.0.0",
+      "total_reglas": 8,
+      "con_propuestas_margen": true
+    },
+    "sha256_verificados": {
+      "abandono/model.onnx": {
+        "esperado": "aa477086ac6e8048c1fb326d9d477d6851dc575b98f08ac5587f1a12e98b83f2",
+        "obtenido": "aa477086ac6e8048c1fb326d9d477d6851dc575b98f08ac5587f1a12e98b83f2",
+        "ok": true
+      },
+      "abandono/metrics.json": {
+        "esperado": "2528ae845bae05ff4bdd14b8a5148dfb4a3f5096f6cdb45530c887420547537b",
+        "obtenido": "2528ae845bae05ff4bdd14b8a5148dfb4a3f5096f6cdb45530c887420547537b",
+        "ok": true
+      },
+      "reglas/reglas.json": {
+        "esperado": "0a28829e9a56b30220e3a5c59c760131b250d7bc9ed62852d250f4731c830cdb",
+        "obtenido": "0a28829e9a56b30220e3a5c59c760131b250d7bc9ed62852d250f4731c830cdb",
+        "ok": true
+      },
+      "reglas/metrics.json": {
+        "esperado": "6a31d3a35d7596e8e635b724e4994621cc4ee05ea3f4e04df66d78a8d9c52629",
+        "obtenido": "6a31d3a35d7596e8e635b724e4994621cc4ee05ea3f4e04df66d78a8d9c52629",
+        "ok": true
+      }
+    },
+    "paridad_onnx": [
+      {
+        "caso": "vector_completo",
+        "prob_onnx_py": 0.99375069,
+        "prob_onnx_ts": 0.99375039,
+        "diff_abs": 2.966e-7,
+        "en_riesgo_py": true,
+        "en_riesgo_ts": true,
+        "ok": true
+      },
+      {
+        "caso": "vector_con_nan_antiguedad",
+        "prob_onnx_py": 0.1070193,
+        "prob_onnx_ts": 0.10701931,
+        "diff_abs": 5.229e-9,
+        "en_riesgo_py": false,
+        "en_riesgo_ts": false,
+        "ok": true
+      }
+    ],
+    "errors": [],
+    "warnings": []
+  },
+  "recursos_gerente": {
+    "marketing://modelos/abandono": {
+      "manifest_run_id": "pc2-final-002",
+      "manifest_fecha_corte": "2026-11-29",
+      "sha256_verificado": true,
+      "version_modelo": "abandono-v1.0.0-20261129",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "clasificador": "RandomForestClassifier",
+      "umbral": 0.55,
+      "indice_probabilidad_positiva": 1,
+      "metricas": {
+        "precision": 0.8837,
+        "recall": 0.9048,
+        "f1": 0.8941,
+        "roc_auc": 0.9441,
+        "advertencia_una_clase": false,
+        "baseline_recencia_45d_f1": 0.925,
+        "baseline_recencia_dias": 45,
+        "delta_f1_vs_baseline": -0.0309
+      },
+      "matriz_confusion": {
+        "tn": 73,
+        "fp": 5,
+        "fn": 4,
+        "tp": 38
+      }
+    },
+    "marketing://reglas-asociacion": {
+      "manifest_run_id": "pc2-final-002",
+      "manifest_fecha_corte": "2026-11-29",
+      "sha256_verificado": true,
+      "reglas_version": "reglas-v1.0.0",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "total_reglas": 8,
+      "propuestas_con_margen": 3,
+      "evaluacion_top_5": {
+        "top_k": 5,
+        "acierto_reglas": 1,
+        "acierto_top_5_sobre_cubiertas": 1,
+        "acierto_baseline_mas_vendidos": 0.833333,
+        "mejora_relativa_pct": 20,
+        "cobertura_reglas": 1,
+        "consultas_con_candidatos_reglas": 6,
+        "consultas_sin_candidatos_reglas": 0
+      }
+    }
+  },
+  "verificacion_sin_token_http": 401
+}

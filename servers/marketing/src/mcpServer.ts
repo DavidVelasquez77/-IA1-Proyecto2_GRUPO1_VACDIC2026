@@ -458,7 +458,14 @@ export class MarketingService {
       async (uri) => {
         let payload: unknown;
         try {
-          payload = this.artifacts.getChurnMetrics();
+          const rep = this.artifacts.getLoadReport();
+          const m = this.artifacts.getChurnMetrics();
+          payload = {
+            manifest_run_id: rep.manifestRunId,
+            manifest_fecha_corte: rep.manifestCorte,
+            sha256_verificado: rep.abandono.sha256_ok,
+            ...m,
+          };
         } catch (err) {
           payload = { disponible: false, error: (err as Error).message };
         }
@@ -479,15 +486,21 @@ export class MarketingService {
       async (uri) => {
         let payload: unknown;
         try {
+          const rep = this.artifacts.getLoadReport();
           const pkg = this.artifacts.getRulesPackage();
           const metrics = this.artifacts.getRulesMetrics();
           payload = {
+            manifest_run_id: rep.manifestRunId,
+            manifest_fecha_corte: rep.manifestCorte,
+            sha256_verificado: rep.reglas.sha256_ok,
             reglas_version: pkg.reglas_version,
             run_id: pkg.run_id,
             fecha_corte: pkg.fecha_corte,
             es_fixture: Boolean(pkg.es_fixture),
             parametros: pkg.parametros,
             evaluacion_top_5: metrics?.evaluacion_top_5 ?? null,
+            resumen_reglas: metrics?.resumen_reglas ?? null,
+            propuestas_comerciales: metrics?.propuestas_comerciales ?? null,
             reglas_principales: pkg.reglas.slice(0, 20),
           };
         } catch (err) {
@@ -594,12 +607,24 @@ export function createHttpServer(
           service: "marketing-mcp",
           version: "1.0.0",
           artifacts: {
+            manifest_format: rep.manifestFormat,
+            manifest_run_id: rep.manifestRunId,
+            manifest_fecha_corte: rep.manifestCorte,
+            manifest_es_fixture: rep.manifestEsFixture,
+            require_run_match: rep.requireRunMatch,
+            sha256_verified: rep.sha256Verified,
             abandono_ready: rep.abandono.ready,
             abandono_version: rep.abandono.version,
+            abandono_run_id: rep.abandono.run_id,
+            abandono_fecha_corte: rep.abandono.fecha_corte,
             abandono_es_fixture: rep.abandono.es_fixture,
+            abandono_error: rep.abandono.error,
             reglas_ready: rep.reglas.ready,
             reglas_version: rep.reglas.version,
+            reglas_run_id: rep.reglas.run_id,
+            reglas_fecha_corte: rep.reglas.fecha_corte,
             reglas_es_fixture: rep.reglas.es_fixture,
+            reglas_error: rep.reglas.error,
           },
         });
         return;
