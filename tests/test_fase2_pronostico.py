@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from fase2.pronostico.config import ForecastConfig, load_config
-from fase2.pronostico.data import build_panel, context_join_audits
+from fase2.pronostico.data import _laboratory_dimension, build_panel, context_join_audits, read_tables
 from fase2.pronostico.decisions import _normalize_active, build_decisions
 from fase2.pronostico.report import _monthly_break_ticks
 from fase2.pronostico.modeling import (
@@ -71,6 +73,105 @@ def synthetic_panel(weeks: int = 40) -> pd.DataFrame:
 
 
 class PronosticoDataTests(unittest.TestCase):
+    def test_read_tables_uses_authorized_views_and_preserves_source_grains(self) -> None:
+        columns = {
+            "vw_ventas_resumen": ["venta_id", "fecha", "sucursal_id", "total"],
+            "vw_detalle_ventas": ["detalle_id", "venta_id", "producto_id", "cantidad", "precio_unitario", "descuento"],
+            "vw_catalogo_farmaceutico": ["producto_id", "nombre", "principio_activo", "categoria", "laboratorio_id", "laboratorio", "tipo_laboratorio"],
+            "vw_sucursales_publicas": ["sucursal_id", "nombre", "region", "estado"],
+            "vw_inventario_historico": ["inventario_id", "producto_id", "sucursal_id", "fecha", "existencias"],
+            "vw_promociones": ["promocion_id", "producto_id", "categoria", "sucursal_id", "fecha_inicio", "fecha_fin", "descuento_pct"],
+            "vw_abastecimiento": ["abastecimiento_id", "laboratorio_id", "producto_id", "sucursal_id", "fecha_pedido", "fecha_entrega", "cantidad_pedida", "cantidad_entregada", "estado"],
+            "vw_eventos_sucursal": ["evento_id", "sucursal_id", "tipo", "fecha_inicio", "fecha_fin"],
+            "vw_reporte_epidemiologico": ["reporte_id", "region", "semana_inicio", "casos_ira"],
+        }
+        rows = {
+            "vw_ventas_resumen": [{"venta_id": 7, "fecha": date(2026, 1, 8), "sucursal_id": 2, "total": 30.0}],
+            "vw_detalle_ventas": [
+                {"detalle_id": 70, "venta_id": 7, "producto_id": 900001, "cantidad": 2, "precio_unitario": 10.0, "descuento": 0.0},
+                {"detalle_id": 71, "venta_id": 7, "producto_id": 900002, "cantidad": 1, "precio_unitario": 10.0, "descuento": 0.0},
+            ],
+            "vw_catalogo_farmaceutico": [
+                {"producto_id": 900001, "nombre": "Producto A", "principio_activo": "Activo A", "categoria": "Demo", "laboratorio_id": 80, "laboratorio": "Lab Demo", "tipo_laboratorio": "marca"},
+                {"producto_id": 900002, "nombre": "Producto B", "principio_activo": "Activo B", "categoria": "Demo", "laboratorio_id": 80, "laboratorio": "Lab Demo", "tipo_laboratorio": "marca"},
+            ],
+            "vw_sucursales_publicas": [{"sucursal_id": 2, "nombre": "Sucursal Demo", "region": "Centro", "estado": "abierta"}],
+            "vw_inventario_historico": [{"inventario_id": 1, "producto_id": 900001, "sucursal_id": 2, "fecha": date(2026, 1, 4), "existencias": 15}],
+            "vw_promociones": [],
+            "vw_abastecimiento": [],
+            "vw_eventos_sucursal": [],
+            "vw_reporte_epidemiologico": [],
+        }
+
+        class FakeCursor:
+            def __init__(self) -> None:
+                self.queries: list[str] = []
+                self.description = None
+                self.result: list[dict[str, object]] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return None
+
+            def execute(self, sql: str) -> None:
+                self.queries.append(sql)
+                if sql == "SET TRANSACTION READ ONLY":
+                    return
+                view = next((name for name in rows if f'"farmacia".{name}' in sql), None)
+                if view is None:
+                    raise AssertionError(f"Consulta fuera del conjunto de vistas autorizadas: {sql}")
+                self.result = rows[view]
+                self.description = [SimpleNamespace(name=name) for name in columns[view]]
+
+            def fetchall(self):
+                return self.result
+
+        class FakeConnection:
+            def __init__(self) -> None:
+                self.fake_cursor = FakeCursor()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return None
+
+            def cursor(self):
+                return self.fake_cursor
+
+        connection = FakeConnection()
+        with patch.dict("os.environ", {"FASE2_DATABASE_URL": "postgresql://fixture/readonly"}), \
+             patch("fase2.pronostico.data.psycopg.connect", return_value=connection):
+            tables = read_tables(config())
+
+        expected_views = set(columns)
+        queried_views = {name for name in expected_views if any(f'"farmacia".{name}' in sql for sql in connection.fake_cursor.queries)}
+        self.assertEqual(queried_views, expected_views)
+        self.assertEqual(len(tables["ventas"]), 1)
+        self.assertEqual(float(tables["ventas"]["total"].sum()), 30.0)
+        self.assertEqual(len(tables["detalle"]), 2)
+        self.assertNotIn("total_venta", tables["detalle"].columns)
+        self.assertEqual(len(tables["laboratorio"]), 1)
+        self.assertFalse(tables["producto"].columns.isin(["costo"]).any())
+        self.assertFalse(tables["sucursal"].columns.isin(["fecha_apertura"]).any())
+        self.assertIn("promocion_id", tables["promocion"].columns)
+
+        rows["vw_ventas_resumen"] = rows["vw_ventas_resumen"] * 2
+        duplicate_connection = FakeConnection()
+        with patch.dict("os.environ", {"FASE2_DATABASE_URL": "postgresql://fixture/readonly"}), \
+             patch("fase2.pronostico.data.psycopg.connect", return_value=duplicate_connection):
+            with self.assertRaisesRegex(ValueError, "una sola fila por venta_id"):
+                read_tables(config())
+
+        inconsistent = pd.DataFrame([
+            {"laboratorio_id": 80, "laboratorio": "Lab Demo", "tipo_laboratorio": "marca"},
+            {"laboratorio_id": 80, "laboratorio": "Lab Demo", "tipo_laboratorio": "generico"},
+        ])
+        with self.assertRaisesRegex(ValueError, "laboratorio_id no determina"):
+            _laboratory_dimension(inconsistent)
+
     def test_no_aplica_products_use_volume_fallback_not_brand_generic_pair(self) -> None:
         for placeholder in (None, "", "  ", "no aplica", "desconocido"):
             self.assertIsNone(_normalize_active(placeholder))
