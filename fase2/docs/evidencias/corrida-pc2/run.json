@@ -1,12 +1,12 @@
 {
-  "run_id": "pc2-final-001",
+  "run_id": "pc2-final-002",
   "estado": "completada",
   "etapa_fallida": null,
   "fecha_corte": "2026-11-29",
   "zona_horaria": "America/Guatemala",
-  "inicio": "2026-12-22T13:43:01-06:00",
-  "fin": "2026-12-22T13:43:34-06:00",
-  "duracion_s": 33.78,
+  "inicio": "2026-12-22T14:22:25-06:00",
+  "fin": "2026-12-22T14:23:00-06:00",
+  "duracion_s": 34.59,
   "parcial": false,
   "origen": {
     "practica": {
@@ -42,7 +42,7 @@
     "postgres": {
       "host": "127.0.0.1",
       "base": "farmacia",
-      "leido_en": "2026-12-22T13:43:01-06:00",
+      "leido_en": "2026-12-22T14:22:25-06:00",
       "tablas": {}
     }
   },
@@ -52,7 +52,7 @@
       "modo": "real",
       "estado": "completada",
       "codigo_salida": 0,
-      "duracion_s": 1.42,
+      "duracion_s": 1.45,
       "archivos": [
         "limpieza/cuarentena/detalle_venta.csv",
         "limpieza/cuarentena/venta.csv",
@@ -70,7 +70,7 @@
       "modo": "real",
       "estado": "completada",
       "codigo_salida": 0,
-      "duracion_s": 22.11,
+      "duracion_s": 22.71,
       "archivos": [
         "pronostico/calidad_datos.json",
         "pronostico/candidatos_estacionalidad.csv",
@@ -97,7 +97,7 @@
       "modo": "real",
       "estado": "completada",
       "codigo_salida": 0,
-      "duracion_s": 0.3,
+      "duracion_s": 0.29,
       "archivos": [
         "compras/resumen_compras.json",
         "compras/resumen_compras.md",
@@ -109,7 +109,7 @@
       "modo": "real",
       "estado": "completada",
       "codigo_salida": 0,
-      "duracion_s": 2.53,
+      "duracion_s": 2.54,
       "archivos": [
         "reglas/metrics.json",
         "reglas/reglas.json",
@@ -122,7 +122,7 @@
       "modo": "real",
       "estado": "completada",
       "codigo_salida": 0,
-      "duracion_s": 7.4,
+      "duracion_s": 7.58,
       "archivos": [
         "abandono/metrics.json",
         "abandono/model.onnx",

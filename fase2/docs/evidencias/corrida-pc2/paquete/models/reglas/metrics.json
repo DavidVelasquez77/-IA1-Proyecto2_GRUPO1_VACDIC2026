@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "reglas_version": "reglas-v1.0.0",
-  "run_id": "pc2-final-001",
+  "run_id": "pc2-final-002",
   "fecha_corte": "2026-11-29",
   "es_fixture": false,
   "parametros": {
@@ -134,9 +134,9 @@
           "presentacion": "sobre 1 L",
           "categoria": "gastrointestinal",
           "precio_venta": 9.0,
-          "costo": null,
-          "margen_unitario": null,
-          "margen_disponible": false,
+          "costo": 3.5,
+          "margen_unitario": 5.5,
+          "margen_disponible": true,
           "requiere_receta": false
         },
         {
@@ -145,9 +145,9 @@
           "presentacion": "tabletas 50 mg x 12",
           "categoria": "gastrointestinal",
           "precio_venta": 25.0,
-          "costo": null,
-          "margen_unitario": null,
-          "margen_disponible": false,
+          "costo": 9.0,
+          "margen_unitario": 16.0,
+          "margen_disponible": true,
           "requiere_receta": false
         }
       ],
@@ -170,10 +170,10 @@
         }
       ],
       "precio_conjunto_q": 34.0,
-      "costo_conjunto_q": null,
-      "margen_unitario_conjunto_q": null,
-      "margen_pct": null,
-      "margen_disponible": false,
+      "costo_conjunto_q": 12.5,
+      "margen_unitario_conjunto_q": 21.5,
+      "margen_pct": 63.24,
+      "margen_disponible": true,
       "requiere_receta_alguno": false
     },
     {
@@ -187,9 +187,9 @@
           "presentacion": "tabletas efervescentes x 10",
           "categoria": "vitaminas",
           "precio_venta": 38.0,
-          "costo": null,
-          "margen_unitario": null,
-          "margen_disponible": false,
+          "costo": 17.0,
+          "margen_unitario": 21.0,
+          "margen_disponible": true,
           "requiere_receta": false
         },
         {
@@ -198,9 +198,9 @@
           "presentacion": "tabletas efervescentes x 10",
           "categoria": "vitaminas",
           "precio_venta": 45.0,
-          "costo": null,
-          "margen_unitario": null,
-          "margen_disponible": false,
+          "costo": 20.0,
+          "margen_unitario": 25.0,
+          "margen_disponible": true,
           "requiere_receta": false
         }
       ],
@@ -223,10 +223,10 @@
         }
       ],
       "precio_conjunto_q": 83.0,
-      "costo_conjunto_q": null,
-      "margen_unitario_conjunto_q": null,
-      "margen_pct": null,
-      "margen_disponible": false,
+      "costo_conjunto_q": 37.0,
+      "margen_unitario_conjunto_q": 46.0,
+      "margen_pct": 55.42,
+      "margen_disponible": true,
       "requiere_receta_alguno": false
     },
     {
@@ -240,9 +240,9 @@
           "presentacion": "sobres x 10",
           "categoria": "antigripal",
           "precio_venta": 35.0,
-          "costo": null,
-          "margen_unitario": null,
-          "margen_disponible": false,
+          "costo": 16.0,
+          "margen_unitario": 19.0,
+          "margen_disponible": true,
           "requiere_receta": false
         },
         {
@@ -251,9 +251,9 @@
           "presentacion": "caja x 100",
           "categoria": "cuidado personal",
           "precio_venta": 14.0,
-          "costo": null,
-          "margen_unitario": null,
-          "margen_disponible": false,
+          "costo": 6.0,
+          "margen_unitario": 8.0,
+          "margen_disponible": true,
           "requiere_receta": false
         }
       ],
@@ -276,10 +276,10 @@
         }
       ],
       "precio_conjunto_q": 49.0,
-      "costo_conjunto_q": null,
-      "margen_unitario_conjunto_q": null,
-      "margen_pct": null,
-      "margen_disponible": false,
+      "costo_conjunto_q": 22.0,
+      "margen_unitario_conjunto_q": 27.0,
+      "margen_pct": 55.1,
+      "margen_disponible": true,
       "requiere_receta_alguno": false
     }
   ]

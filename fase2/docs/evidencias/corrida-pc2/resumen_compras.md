@@ -1,4 +1,4 @@
-# Resumen de órdenes de compra (`pc2-final-001`)
+# Resumen de órdenes de compra (`pc2-final-002`)
 
 - **Versión:** `compras-v1.0.0`
 - **Fecha de corte:** `2026-11-29`

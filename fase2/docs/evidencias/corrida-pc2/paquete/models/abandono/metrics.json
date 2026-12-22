@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "version_modelo": "abandono-v1.0.0-20261129",
   "modelo_version": "abandono-v1.0.0-20261129",
-  "run_id": "pc2-final-001",
+  "run_id": "pc2-final-002",
   "fecha_corte": "2026-11-29",
   "horizonte_dias": 60,
   "ventana_features_dias": 90,

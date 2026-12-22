@@ -1,4 +1,4 @@
-# Reporte de calidad · pc2-final-001
+# Reporte de calidad · pc2-final-002
 
 Corte `2026-11-29` · datos de prueba: no · idempotencia verificada: sí.
 

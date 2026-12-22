@@ -1,5 +1,5 @@
 {
-  "run_id": "pc2-final-001",
+  "run_id": "pc2-final-002",
   "origen": {
     "practica": {
       "directorio": "db/practica",
@@ -34,15 +34,15 @@
     "postgres": {
       "host": "127.0.0.1",
       "base": "farmacia",
-      "leido_en": "2026-12-22T13:43:01-06:00",
+      "leido_en": "2026-12-22T14:22:25-06:00",
       "tablas": {}
     }
   },
   "archivos": {
-    "limpieza/reporte_calidad.json": "b41b0507caf59918267f04a44fb124e6e5ddb4e3676bab520dbe9f12c278d41b",
-    "limpieza/reporte_calidad.md": "d164248c39c6aa918b65b996f6210e361c8d9d97db9135007f42c7646375a33b",
-    "pronostico/reporte-quiebres-pronostico.html": "8d3e8393097ef83106fb898935a1a2eba1c08fc39338c0981735ec154262cbb7",
-    "pronostico/metricas_pronostico.csv": "8cb2cf9c2ddb28b1d86d9b36421f25177124f27d3778b5fc812e81c383c928d1",
+    "limpieza/reporte_calidad.json": "6529b90a7721c11a188febbf621f528583e91a188b905f2d93c518f26d624dbf",
+    "limpieza/reporte_calidad.md": "af32930a566d44f1eb2806159f758973c6be3cc2a3d8528b63d26a3d65f24c19",
+    "pronostico/reporte-quiebres-pronostico.html": "c8cb55f2d9509bf706443114a3480ef3d8a5118d33e11ce49a465857ebd7cdef",
+    "pronostico/metricas_pronostico.csv": "3a2518c2b84e2230c795458b51958af708304112bbf30c67d5ee79a368422237",
     "pronostico/pronostico_compras.csv": "a3b8091f0918a4c99b2d5cd65391c14627ee44aca89251c4b5c92ab5debcb3c5"
   }
 }
