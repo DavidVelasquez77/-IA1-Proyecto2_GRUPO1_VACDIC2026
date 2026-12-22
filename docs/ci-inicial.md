@@ -1,5 +1,7 @@
 # CI inicial de Robotín
 
+Este documento conserva el diseño inicial. La ejecución actual está descrita en [Integración continua](ci.md).
+
 El workflow [contracts.yml](../.github/workflows/contracts.yml) corre en cada pull request cuyo destino es `main`. Este primer job configura Python 3.12 e instala PyYAML para leer YAML real.
 
 ## Comprobaciones incluidas

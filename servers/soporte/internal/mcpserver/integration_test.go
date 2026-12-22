@@ -170,6 +170,17 @@ func TestIntegration_SoporteStreamableHTTPAndRoles(t *testing.T) {
 		t.Fatalf("esperaba 401 sin token, obtuvo %d", respNoTok.StatusCode)
 	}
 
+	reqBadTok, _ := http.NewRequestWithContext(ctx, http.MethodPost, httpSrv.URL+"/mcp", strings.NewReader(`{}`))
+	reqBadTok.Header.Set("Authorization", "Bearer token.alterado.invalido")
+	respBadTok, err := http.DefaultClient.Do(reqBadTok)
+	if err != nil {
+		t.Fatalf("peticion con token alterado: %v", err)
+	}
+	respBadTok.Body.Close()
+	if respBadTok.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("esperaba 401 con token alterado, obtuvo %d", respBadTok.StatusCode)
+	}
+
 	cliTok := makeTestJWT(t, secret, "15", "cliente", 15)
 	reqBadOrig, _ := http.NewRequestWithContext(ctx, http.MethodPost, httpSrv.URL+"/mcp", strings.NewReader(`{}`))
 	reqBadOrig.Header.Set("Authorization", "Bearer "+cliTok)
@@ -358,9 +369,9 @@ func TestIntegration_SoporteStreamableHTTPAndRoles(t *testing.T) {
 			"fixture_only": true,
 			"endpoint":     "http://127.0.0.1:8002/mcp",
 			"seguridad_http": map[string]any{
-				"sin_token_status":    respNoTok.StatusCode,
-				"origin_invalido":     respBadOrig.StatusCode,
-				"cliente_reindex":     decodeToolText(t, resCliReindex),
+				"sin_token_status":     respNoTok.StatusCode,
+				"origin_invalido":      respBadOrig.StatusCode,
+				"cliente_reindex":      decodeToolText(t, resCliReindex),
 				"farmaceutico_reindex": decodeToolText(t, resFarmReindex),
 			},
 			"capacidades_por_rol": map[string]any{

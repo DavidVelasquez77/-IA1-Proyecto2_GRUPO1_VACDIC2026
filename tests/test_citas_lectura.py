@@ -151,6 +151,16 @@ class LecturasHttpTests(unittest.TestCase):
         self.assertEqual(respuesta.status_code, 401)
         self.assertNotIn("Traceback", respuesta.text)
 
+    def test_token_alterado_responde_401(self):
+        alterado = token("cliente", cliente_id=15) + "x"
+        respuesta = httpx.post(
+            self.servidor.url,
+            headers={"Origin": TEST_ORIGIN, "Authorization": f"Bearer {alterado}"},
+            json={},
+        )
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertNotIn("Traceback", respuesta.text)
+
     def test_origin_no_permitido_responde_403(self):
         respuesta = httpx.post(self.servidor.url, headers={"Origin": "http://otro.test", "Authorization": f"Bearer {token('gerente')}"}, json={})
         self.assertEqual(respuesta.status_code, 403)

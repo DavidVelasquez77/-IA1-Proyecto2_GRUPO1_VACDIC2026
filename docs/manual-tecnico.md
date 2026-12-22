@@ -54,7 +54,7 @@ El modelo adjunto muestra las tablas de Farmacia y las tablas del esquema `agend
 
 ## 6. Integración continua y despliegue
 
-El [workflow de contratos](../.github/workflows/contracts.yml) se activa en los PR hacia `main`. Valida el YAML y los fixtures, ejecuta las pruebas de regresión y permite revisar el resultado desde el PR. La imagen conserva el estado de diseño en que se preparó el workflow. El resultado de cada ejecución se consulta en GitHub Actions.
+El [workflow de CI](../.github/workflows/ci.yml) se activa en los PR hacia `main` y en los pushes a `main`. Agrupa contratos, pruebas de Fase 1 y pruebas de Fase 2. **CI Check** reúne sus resultados. La [guía de integración continua](ci.md) describe las comprobaciones.
 
 ![Pipeline desde la rama por issue hasta el despliegue manual previsto](diagramas/04-pipeline-ci-cd.png)
 

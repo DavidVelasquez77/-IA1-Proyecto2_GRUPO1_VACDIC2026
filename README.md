@@ -6,7 +6,7 @@ Documentación inicial del issue #4:
 - [Arquitectura distribuida y guía Tailscale](docs/arquitectura-distribuida.md)
 - [JWT, matriz de capacidades y pendientes](contracts/jwt-y-capacidades.md)
 - [URLs MCP de ejemplo](contracts/servers.yaml) y [roles/capacidades](contracts/roles.yaml)
-- [CI inicial y comandos locales](docs/ci-inicial.md)
+- [Integración continua por fases](docs/ci.md) · [CI inicial](docs/ci-inicial.md)
 
 Validar contratos y fixtures desde la raíz:
 
