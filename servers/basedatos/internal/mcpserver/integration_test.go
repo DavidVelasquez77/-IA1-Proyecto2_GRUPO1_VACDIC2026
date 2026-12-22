@@ -299,6 +299,10 @@ func TestIntegration_RolesCapacidadesLimitesYErrores(t *testing.T) {
 	if !resDeniedV.IsError {
 		t.Fatal("cliente no debe consultar vw_ventas_resumen")
 	}
+	resDeniedCost, _ := cliSession.CallTool(ctx, &mcp.CallToolParams{Name: "consultar", Arguments: map[string]any{"sql": "SELECT * FROM farmacia.vw_producto_costo"}})
+	if !resDeniedCost.IsError {
+		t.Fatal("cliente no debe consultar vw_producto_costo")
+	}
 	if txt := resDeniedV.Content[0].(*mcp.TextContent).Text; strings.Contains(txt, "postgresql://") || strings.Contains(txt, secret) {
 		t.Fatalf("error MCP filtró secretos: %s", txt)
 	}
@@ -341,8 +345,11 @@ func TestIntegration_RolesCapacidadesLimitesYErrores(t *testing.T) {
 	if resFDen, _ := farmSession.CallTool(ctx, &mcp.CallToolParams{Name: "consultar", Arguments: map[string]any{"sql": "SELECT * FROM farmacia.vw_clientes_analisis"}}); !resFDen.IsError {
 		t.Fatal("farmaceutico no debe consultar vw_clientes_analisis")
 	}
+	if resFDenCost, _ := farmSession.CallTool(ctx, &mcp.CallToolParams{Name: "consultar", Arguments: map[string]any{"sql": "SELECT * FROM farmacia.vw_producto_costo"}}); !resFDenCost.IsError {
+		t.Fatal("farmaceutico no debe consultar vw_producto_costo")
+	}
 
-	// 4d. Sesión GERENTE (4 tools, 14 vistas, sin vw_auth_usuarios, EXPLAIN sin ANALYZE)
+	// 4d. Sesión GERENTE (4 tools, 15 vistas, sin vw_auth_usuarios, EXPLAIN sin ANALYZE)
 	gerSession := connectClient(t, ctx, httpSrv.URL+"/mcp", makeJWT(t, secret, "svc-marketing", "gerente", nil))
 	defer gerSession.Close()
 
@@ -351,8 +358,18 @@ func TestIntegration_RolesCapacidadesLimitesYErrores(t *testing.T) {
 	}
 	resGV, _ := gerSession.CallTool(ctx, &mcp.CallToolParams{Name: "listar_vistas", Arguments: map[string]any{}})
 	gerVistas := decodeStructured[ListViewsOutput](t, resGV)
-	if len(gerVistas.Vistas) != 14 {
-		t.Fatalf("gerente debe ver exactamente 14 vistas de negocio, obtuvo %d: %+v", len(gerVistas.Vistas), gerVistas.Vistas)
+	if len(gerVistas.Vistas) != 15 {
+		t.Fatalf("gerente debe ver exactamente 15 vistas de negocio, obtuvo %d: %+v", len(gerVistas.Vistas), gerVistas.Vistas)
+	}
+	resGCost, _ := gerSession.CallTool(ctx, &mcp.CallToolParams{Name: "consultar", Arguments: map[string]any{
+		"sql": "SELECT producto_id, costo FROM farmacia.vw_producto_costo ORDER BY producto_id",
+	}})
+	if resGCost.IsError {
+		t.Fatalf("gerente vw_producto_costo falló: %+v", resGCost)
+	}
+	costOut := decodeStructured[QueryOutput](t, resGCost)
+	if costOut.TotalFilas != 19 || !reflect.DeepEqual(costOut.Columnas, []string{"producto_id", "costo"}) {
+		t.Fatalf("vw_producto_costo inesperada: %+v", costOut)
 	}
 	for _, v := range gerVistas.Vistas {
 		if v.Nombre == "farmacia.vw_auth_usuarios" {
