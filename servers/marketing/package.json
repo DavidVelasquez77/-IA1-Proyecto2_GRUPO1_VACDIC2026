@@ -7,7 +7,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "token": "node dist/tokenPrueba.js"
+    "token": "node dist/tokenPrueba.js",
+    "validate-package": "node dist/validatePackage.js",
+    "activate-package": "bash scripts/activar-paquete.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

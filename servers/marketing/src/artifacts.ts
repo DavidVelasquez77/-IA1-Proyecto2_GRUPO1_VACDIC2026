@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as ort from "onnxruntime-node";
@@ -5,14 +6,22 @@ import type {
   ChurnFeatureMeta,
   ChurnMetrics,
   ClientSaleLine,
+  ParsedPackageManifest,
   RulesMetrics,
   RulesPackage,
 } from "./types.js";
 
+const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SHA256_RE = /^[a-f0-9]{64}$/i;
+
 export interface ArtifactLoadReport {
   modelsDir: string;
+  manifestFormat: "pipeline_v1" | "legacy_fixture" | null;
   manifestRunId: string | null;
   manifestCorte: string | null;
+  manifestEsFixture: boolean | null;
+  requireRunMatch: boolean;
+  sha256Verified: boolean;
   abandono: {
     ready: boolean;
     error: string | null;
@@ -20,6 +29,7 @@ export interface ArtifactLoadReport {
     run_id: string | null;
     fecha_corte: string | null;
     es_fixture: boolean;
+    sha256_ok: boolean | null;
   };
   reglas: {
     ready: boolean;
@@ -28,7 +38,45 @@ export interface ArtifactLoadReport {
     run_id: string | null;
     fecha_corte: string | null;
     es_fixture: boolean;
+    sha256_ok: boolean | null;
   };
+}
+
+export interface PackageParityCaseResult {
+  caso: string;
+  prob_onnx_py: number;
+  prob_onnx_ts: number;
+  diff_abs: number;
+  en_riesgo_py: boolean | null;
+  en_riesgo_ts: boolean;
+  ok: boolean;
+}
+
+export interface PackageValidationResult {
+  valid: boolean;
+  modelsDir: string;
+  strictManifest: boolean;
+  manifestFormat: "pipeline_v1" | "legacy_fixture" | null;
+  run_id: string | null;
+  fecha_corte: string | null;
+  es_fixture: boolean | null;
+  abandono: {
+    version_modelo: string | null;
+    clasificador: string | null;
+    umbral: number | null;
+    input_name: string | null;
+    output_prob_name: string | null;
+    indice_probabilidad_positiva: number | null;
+  };
+  reglas: {
+    reglas_version: string | null;
+    total_reglas: number | null;
+    con_propuestas_margen: boolean;
+  };
+  sha256_verificados: Record<string, { esperado: string; obtenido: string; ok: boolean }>;
+  paridad_onnx: PackageParityCaseResult[];
+  errors: string[];
+  warnings: string[];
 }
 
 export interface ChurnPrediction {
@@ -57,8 +105,151 @@ function readJSON(filePath: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
+function sha256File(filePath: string): string {
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+function resolveInsideDir(baseDir: string, relPath: string, label: string): string {
+  if (!relPath || path.isAbsolute(relPath)) {
+    throw new Error(`Ruta inválida en manifest (${label}): debe ser relativa.`);
+  }
+  const base = path.resolve(baseDir);
+  const resolved = path.resolve(base, relPath);
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+    throw new Error(`Ruta fuera de la carpeta de modelos en manifest (${label}): '${relPath}'.`);
+  }
+  return resolved;
+}
+
+function assertCompatibleSchemaMajor(version: unknown, label: string, expectedMajor = "1"): string {
+  if (typeof version !== "string" || !version.trim()) {
+    throw new Error(`${label}: falta 'schema_version'.`);
+  }
+  const trimmed = version.trim();
+  const major = trimmed.split(".")[0];
+  if (major !== expectedMajor) {
+    throw new Error(`${label}: schema_version '${trimmed}' incompatible (se esperaba versión mayor ${expectedMajor}.x).`);
+  }
+  return trimmed;
+}
+
+function assertISODate(value: unknown, label: string): string {
+  if (typeof value !== "string" || !DATE_ISO_RE.test(value.trim())) {
+    throw new Error(`${label}: 'fecha_corte' inválida (${String(value)}); se espera YYYY-MM-DD.`);
+  }
+  return value.trim();
+}
+
+function parseShaMap(raw: unknown, label: string): Record<string, string> {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`manifest.json: '${label}.sha256' debe ser un objeto.`);
+  }
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v !== "string" || !SHA256_RE.test(v)) {
+      throw new Error(`manifest.json: SHA-256 inválido para '${label}/${k}'.`);
+    }
+    out[k] = v.toLowerCase();
+  }
+  return out;
+}
+
+/**
+ * Parsea tanto el manifiesto canónico del pipeline (contracts/pipeline.md: artefactos.{abandono,reglas})
+ * como el manifiesto legacy de los fixtures de #10 (abandono.model_path, reglas.rules_path).
+ */
+export function parsePackageManifest(obj: Record<string, unknown>): ParsedPackageManifest {
+  const runId = typeof obj.run_id === "string" && obj.run_id.trim() ? obj.run_id.trim() : null;
+  const fechaCorte = typeof obj.fecha_corte === "string" && DATE_ISO_RE.test(obj.fecha_corte.trim())
+    ? obj.fecha_corte.trim()
+    : null;
+  const esFixture = typeof obj.es_fixture === "boolean" ? obj.es_fixture : null;
+  const generadoEn = typeof obj.generado_en === "string" ? obj.generado_en : null;
+
+  if (obj.artefactos && typeof obj.artefactos === "object" && !Array.isArray(obj.artefactos)) {
+    const schemaVersion = assertCompatibleSchemaMajor(obj.schema_version, "manifest.json", "1");
+    if (!runId) throw new Error("manifest.json: falta 'run_id'.");
+    if (!fechaCorte) throw new Error("manifest.json: falta o es inválida 'fecha_corte' (YYYY-MM-DD).");
+    if (esFixture === null) throw new Error("manifest.json: falta booleano 'es_fixture'.");
+
+    const art = obj.artefactos as Record<string, unknown>;
+    const ab = art.abandono as Record<string, unknown> | undefined;
+    const rg = art.reglas as Record<string, unknown> | undefined;
+    if (!ab || typeof ab !== "object" || Array.isArray(ab)) {
+      throw new Error("manifest.json: falta 'artefactos.abandono'.");
+    }
+    if (!rg || typeof rg !== "object" || Array.isArray(rg)) {
+      throw new Error("manifest.json: falta 'artefactos.reglas'.");
+    }
+
+    const modelRel = typeof ab.modelo === "string" ? ab.modelo : (typeof ab.model_path === "string" ? ab.model_path : "");
+    const abMetricsRel = typeof ab.metrics === "string" ? ab.metrics : (typeof ab.metrics_path === "string" ? ab.metrics_path : "");
+    const rulesRel = typeof rg.reglas === "string" ? rg.reglas : (typeof rg.rules_path === "string" ? rg.rules_path : "");
+    const rgMetricsRel = typeof rg.metrics === "string" ? rg.metrics : (typeof rg.metrics_path === "string" ? rg.metrics_path : "");
+    if (!modelRel || !abMetricsRel || !rulesRel || !rgMetricsRel) {
+      throw new Error("manifest.json: faltan rutas de artefactos en 'artefactos.abandono' o 'artefactos.reglas'.");
+    }
+
+    const abVersion = typeof ab.modelo_version === "string" && ab.modelo_version.trim()
+      ? ab.modelo_version.trim()
+      : (typeof ab.version_modelo === "string" && ab.version_modelo.trim() ? ab.version_modelo.trim() : null);
+    const rgVersion = typeof rg.reglas_version === "string" && rg.reglas_version.trim()
+      ? rg.reglas_version.trim()
+      : null;
+
+    return {
+      schema_version: schemaVersion,
+      run_id: runId,
+      fecha_corte: fechaCorte,
+      es_fixture: esFixture,
+      generado_en: generadoEn,
+      format: "pipeline_v1",
+      abandono: {
+        modelRel,
+        metricsRel: abMetricsRel,
+        expectedVersion: abVersion,
+        sha256: parseShaMap(ab.sha256, "artefactos.abandono"),
+      },
+      reglas: {
+        rulesRel,
+        metricsRel: rgMetricsRel,
+        expectedVersion: rgVersion,
+        sha256: parseShaMap(rg.sha256, "artefactos.reglas"),
+      },
+    };
+  }
+
+  // Formato legacy (fixtures de #10)
+  const ab = obj.abandono as Record<string, unknown> | undefined;
+  const rg = obj.reglas as Record<string, unknown> | undefined;
+  return {
+    schema_version: typeof obj.schema_version === "string" ? obj.schema_version : null,
+    run_id: runId,
+    fecha_corte: fechaCorte,
+    es_fixture: esFixture,
+    generado_en: generadoEn,
+    format: "legacy_fixture",
+    abandono: {
+      modelRel: typeof ab?.model_path === "string" ? ab.model_path : "abandono/model.onnx",
+      metricsRel: typeof ab?.metrics_path === "string" ? ab.metrics_path : "abandono/metrics.json",
+      expectedVersion: null,
+      sha256: {},
+    },
+    reglas: {
+      rulesRel: typeof rg?.rules_path === "string" ? rg.rules_path : "reglas/reglas.json",
+      metricsRel: typeof rg?.metrics_path === "string" ? rg.metrics_path : "reglas/metrics.json",
+      expectedVersion: null,
+      sha256: {},
+    },
+  };
+}
+
 function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
   const required = [
+    "schema_version",
     "version_modelo",
     "run_id",
     "fecha_corte",
@@ -75,6 +266,14 @@ function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
       throw new Error(`metrics.json de abandono incompleto: falta '${key}'.`);
     }
   }
+  assertCompatibleSchemaMajor(obj.schema_version, "abandono/metrics.json", "1");
+  assertISODate(obj.fecha_corte, "abandono/metrics.json");
+
+  if (typeof obj.modelo_version === "string" && obj.modelo_version !== obj.version_modelo) {
+    throw new Error(
+      `abandono/metrics.json inconsistente: version_modelo='${String(obj.version_modelo)}' != modelo_version='${obj.modelo_version}'.`,
+    );
+  }
   const features = obj.features as ChurnFeatureMeta[];
   const onnx = obj.onnx as ChurnMetrics["onnx"];
   if (!Array.isArray(features) || features.length === 0) {
@@ -86,9 +285,24 @@ function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
   if (onnx.features_order.length !== features.length) {
     throw new Error("Desalineación entre 'features' y 'onnx.features_order'.");
   }
+  for (let i = 0; i < features.length; i++) {
+    if (features[i]?.nombre !== onnx.features_order[i]) {
+      throw new Error(
+        `Desalineación de orden en features[${i}]: '${features[i]?.nombre}' != '${onnx.features_order[i]}'.`,
+      );
+    }
+  }
+  if (Array.isArray(onnx.input_shape) && onnx.input_shape.length === 2 && onnx.input_shape[1] !== features.length) {
+    throw new Error(`onnx.input_shape[1] (${onnx.input_shape[1]}) != cantidad de features (${features.length}).`);
+  }
   const idxPos = Number(obj.indice_probabilidad_positiva);
   if (!Number.isInteger(idxPos) || idxPos < 0 || idxPos > 10) {
     throw new Error("indice_probabilidad_positiva inválido en metrics.json.");
+  }
+  if (Array.isArray(onnx.output_prob_shape) && onnx.output_prob_shape.length === 2 && idxPos >= onnx.output_prob_shape[1]) {
+    throw new Error(
+      `indice_probabilidad_positiva (${idxPos}) fuera de rango para output_prob_shape ${JSON.stringify(onnx.output_prob_shape)}.`,
+    );
   }
   const umbral = Number(obj.umbral);
   if (!Number.isFinite(umbral) || umbral <= 0 || umbral >= 1) {
@@ -98,11 +312,14 @@ function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
 }
 
 function validateRulesPackage(obj: Record<string, unknown>): RulesPackage {
-  for (const key of ["reglas_version", "run_id", "fecha_corte", "parametros", "reglas"]) {
+  for (const key of ["schema_version", "reglas_version", "run_id", "fecha_corte", "parametros", "reglas"]) {
     if (!(key in obj)) {
       throw new Error(`reglas.json incompleto: falta '${key}'.`);
     }
   }
+  assertCompatibleSchemaMajor(obj.schema_version, "reglas.json", "1");
+  assertISODate(obj.fecha_corte, "reglas.json");
+
   const reglas = obj.reglas;
   if (!Array.isArray(reglas)) {
     throw new Error("reglas.json: 'reglas' debe ser un arreglo.");
@@ -111,18 +328,59 @@ function validateRulesPackage(obj: Record<string, unknown>): RulesPackage {
     const r = reglas[i] as Record<string, unknown>;
     if (
       !Array.isArray(r.antecedentes) ||
+      r.antecedentes.length === 0 ||
+      r.antecedentes.some((id) => !Number.isInteger(id) || Number(id) <= 0) ||
       !Array.isArray(r.consecuentes) ||
+      r.consecuentes.length === 0 ||
+      r.consecuentes.some((id) => !Number.isInteger(id) || Number(id) <= 0) ||
       typeof r.soporte !== "number" ||
+      !Number.isFinite(r.soporte) ||
+      r.soporte < 0 ||
+      r.soporte > 1 ||
       typeof r.confianza !== "number" ||
-      typeof r.lift !== "number"
+      !Number.isFinite(r.confianza) ||
+      r.confianza < 0 ||
+      r.confianza > 1 ||
+      typeof r.lift !== "number" ||
+      !Number.isFinite(r.lift) ||
+      r.lift <= 0
     ) {
-      throw new Error(`reglas.json: regla[${i}] inválida o incompleta.`);
+      throw new Error(`reglas.json: regla[${i}] inválida o fuera de rango.`);
     }
     if (!r.tipo_regla) {
       r.tipo_regla = r.antecedentes.length === 1 && r.consecuentes.length === 1 ? "simple" : "multi_antecedente";
     }
   }
   return obj as unknown as RulesPackage;
+}
+
+function validateRulesMetrics(obj: Record<string, unknown>): RulesMetrics {
+  for (const key of ["schema_version", "reglas_version", "run_id", "fecha_corte", "es_fixture"]) {
+    if (!(key in obj)) {
+      throw new Error(`reglas/metrics.json incompleto: falta '${key}'.`);
+    }
+  }
+  assertCompatibleSchemaMajor(obj.schema_version, "reglas/metrics.json", "1");
+  assertISODate(obj.fecha_corte, "reglas/metrics.json");
+  if (typeof obj.es_fixture !== "boolean") {
+    throw new Error("reglas/metrics.json: 'es_fixture' debe ser booleano.");
+  }
+  return obj as unknown as RulesMetrics;
+}
+
+function verifyShaEntry(
+  filePath: string,
+  shaMap: Record<string, string>,
+  label: string,
+): { checked: boolean; esperado?: string; obtenido?: string; ok: boolean } {
+  const baseName = path.basename(filePath);
+  const esperado = shaMap[baseName];
+  if (!esperado) return { checked: false, ok: true };
+  const obtenido = sha256File(filePath);
+  if (obtenido !== esperado) {
+    throw new Error(`SHA-256 no coincide para ${label} (${baseName}): esperado ${esperado.slice(0, 12)}..., obtenido ${obtenido.slice(0, 12)}...`);
+  }
+  return { checked: true, esperado, obtenido, ok: true };
 }
 
 function daysBetween(fromISO: string, toISO: string): number {
@@ -214,6 +472,292 @@ export function computeClientChurnFeatures(
   };
 }
 
+/**
+ * Valida un paquete completo (manifest.json + ONNX + metrics + reglas.json + reglas/metrics.json)
+ * antes de activar o reemplazar la versión vigente (#20).
+ */
+export async function validatePackageDir(
+  modelsDir: string,
+  opts: { strictManifest?: boolean } = {},
+): Promise<PackageValidationResult> {
+  const strictManifest = opts.strictManifest ?? true;
+  const dir = path.resolve(modelsDir);
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const shaChecks: Record<string, { esperado: string; obtenido: string; ok: boolean }> = {};
+  const parityCases: PackageParityCaseResult[] = [];
+
+  const result: PackageValidationResult = {
+    valid: false,
+    modelsDir: dir,
+    strictManifest,
+    manifestFormat: null,
+    run_id: null,
+    fecha_corte: null,
+    es_fixture: null,
+    abandono: {
+      version_modelo: null,
+      clasificador: null,
+      umbral: null,
+      input_name: null,
+      output_prob_name: null,
+      indice_probabilidad_positiva: null,
+    },
+    reglas: {
+      reglas_version: null,
+      total_reglas: null,
+      con_propuestas_margen: false,
+    },
+    sha256_verificados: shaChecks,
+    paridad_onnx: parityCases,
+    errors,
+    warnings,
+  };
+
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    errors.push(`No existe el directorio del paquete: ${dir}`);
+    return result;
+  }
+
+  let manifest: ParsedPackageManifest | null = null;
+  const manifestPath = path.join(dir, "manifest.json");
+  if (!fs.existsSync(manifestPath)) {
+    if (strictManifest) {
+      errors.push("Falta manifest.json obligatorio en la raíz del paquete.");
+      return result;
+    }
+    warnings.push("manifest.json ausente; validando rutas por defecto sin consistencia de manifiesto.");
+    manifest = {
+      schema_version: null,
+      run_id: null,
+      fecha_corte: null,
+      es_fixture: null,
+      generado_en: null,
+      format: "legacy_fixture",
+      abandono: { modelRel: "abandono/model.onnx", metricsRel: "abandono/metrics.json", expectedVersion: null, sha256: {} },
+      reglas: { rulesRel: "reglas/reglas.json", metricsRel: "reglas/metrics.json", expectedVersion: null, sha256: {} },
+    };
+  } else {
+    try {
+      manifest = parsePackageManifest(readJSON(manifestPath));
+      result.manifestFormat = manifest.format;
+      result.run_id = manifest.run_id;
+      result.fecha_corte = manifest.fecha_corte;
+      result.es_fixture = manifest.es_fixture;
+      if (strictManifest && manifest.format !== "pipeline_v1") {
+        errors.push("manifest.json no usa el formato canónico del pipeline (se requiere 'schema_version' 1.x y 'artefactos.{abandono,reglas}').");
+      }
+    } catch (err) {
+      errors.push(`manifest.json inválido: ${(err as Error).message}`);
+      return result;
+    }
+  }
+
+  let churnMetrics: ChurnMetrics | null = null;
+  let rulesPkg: RulesPackage | null = null;
+  let rulesMetrics: RulesMetrics | null = null;
+
+  // 1. Validar abandono (model.onnx + metrics.json + SHA-256 + inferencia real en onnxruntime-node)
+  try {
+    const oPath = resolveInsideDir(dir, manifest.abandono.modelRel, "abandono.modelo");
+    const mPath = resolveInsideDir(dir, manifest.abandono.metricsRel, "abandono.metrics");
+    if (!fs.existsSync(oPath)) throw new Error(`No existe ${manifest.abandono.modelRel}.`);
+    if (!fs.existsSync(mPath)) throw new Error(`No existe ${manifest.abandono.metricsRel}.`);
+
+    for (const [fp, label] of [[oPath, manifest.abandono.modelRel], [mPath, manifest.abandono.metricsRel]] as const) {
+      const check = verifyShaEntry(fp, manifest.abandono.sha256, label);
+      if (check.checked && check.esperado && check.obtenido) {
+        shaChecks[label] = { esperado: check.esperado, obtenido: check.obtenido, ok: check.ok };
+      }
+    }
+    if (strictManifest && manifest.format === "pipeline_v1") {
+      if (!manifest.abandono.sha256[path.basename(oPath)] || !manifest.abandono.sha256[path.basename(mPath)]) {
+        throw new Error("manifest.json debe incluir SHA-256 para model.onnx y abandono/metrics.json.");
+      }
+    }
+
+    churnMetrics = validateChurnMetrics(readJSON(mPath));
+    result.abandono = {
+      version_modelo: churnMetrics.version_modelo,
+      clasificador: churnMetrics.clasificador,
+      umbral: churnMetrics.umbral,
+      input_name: churnMetrics.onnx.input_name,
+      output_prob_name: churnMetrics.onnx.output_prob_name,
+      indice_probabilidad_positiva: churnMetrics.indice_probabilidad_positiva,
+    };
+
+    if (manifest.abandono.expectedVersion && churnMetrics.version_modelo !== manifest.abandono.expectedVersion) {
+      throw new Error(
+        `Versión de abandono no coincide con manifest (${churnMetrics.version_modelo} != ${manifest.abandono.expectedVersion}).`,
+      );
+    }
+
+    const session = await ort.InferenceSession.create(oPath);
+    if (!session.inputNames.includes(churnMetrics.onnx.input_name)) {
+      throw new Error(
+        `Tensor de entrada '${churnMetrics.onnx.input_name}' no existe en model.onnx (encontrados: ${session.inputNames.join(", ")}).`,
+      );
+    }
+    if (!session.outputNames.includes(churnMetrics.onnx.output_prob_name)) {
+      throw new Error(
+        `Tensor de salida '${churnMetrics.onnx.output_prob_name}' no existe en model.onnx (encontrados: ${session.outputNames.join(", ")}).`,
+      );
+    }
+
+    // Ejecutar inferencia real en onnxruntime-node (paridad si metrics trae paridad_python; sino vector de humo)
+    const parityBlock = churnMetrics.paridad_python;
+    const expectedLen = churnMetrics.onnx.features_order.length;
+    const tolerance = parityBlock?.tolerancia ?? 1e-5;
+    if (parityBlock?.vector_completo || parityBlock?.vector_con_nan_antiguedad) {
+      for (const [label, entry] of [
+        ["vector_completo", parityBlock.vector_completo],
+        ["vector_con_nan_antiguedad", parityBlock.vector_con_nan_antiguedad],
+      ] as const) {
+        if (!entry) continue;
+        if (entry.values.length !== expectedLen) {
+          throw new Error(`paridad_python.${label} tiene longitud ${entry.values.length}, esperada ${expectedLen}.`);
+        }
+        const arr = Float32Array.from(entry.values.map((v) => (v === null || v === undefined ? Number.NaN : Number(v))));
+        const tensor = new ort.Tensor("float32", arr, [1, expectedLen]);
+        const outputs = await session.run({ [churnMetrics.onnx.input_name]: tensor });
+        const probTensor = outputs[churnMetrics.onnx.output_prob_name];
+        const probs = Array.from(probTensor.data as Float32Array, (x) => Number(x));
+        if (churnMetrics.indice_probabilidad_positiva >= probs.length) {
+          throw new Error(`indice_probabilidad_positiva (${churnMetrics.indice_probabilidad_positiva}) >= salidas ONNX (${probs.length}).`);
+        }
+        const pTs = probs[churnMetrics.indice_probabilidad_positiva];
+        const pPy = Number(entry.prob_onnx_py);
+        const diff = Math.abs(pTs - pPy);
+        const enRiesgoTs = pTs >= churnMetrics.umbral;
+        const ok = Number.isFinite(pTs) && diff <= tolerance && (entry.en_riesgo === undefined || enRiesgoTs === Boolean(entry.en_riesgo));
+        parityCases.push({
+          caso: label,
+          prob_onnx_py: pPy,
+          prob_onnx_ts: Number(pTs.toFixed(8)),
+          diff_abs: Number(diff.toExponential(3)),
+          en_riesgo_py: entry.en_riesgo === undefined ? null : Boolean(entry.en_riesgo),
+          en_riesgo_ts: enRiesgoTs,
+          ok,
+        });
+        if (!ok) {
+          throw new Error(`Paridad ONNX falló en ${label}: py=${pPy}, ts=${pTs}, diff=${diff.toExponential(3)} > ${tolerance}.`);
+        }
+      }
+    } else {
+      warnings.push("abandono/metrics.json no incluye 'paridad_python'; se ejecutó inferencia de humo con ceros.");
+      const tensor = new ort.Tensor("float32", new Float32Array(expectedLen), [1, expectedLen]);
+      const outputs = await session.run({ [churnMetrics.onnx.input_name]: tensor });
+      const probs = Array.from(outputs[churnMetrics.onnx.output_prob_name].data as Float32Array, (x) => Number(x));
+      if (churnMetrics.indice_probabilidad_positiva >= probs.length || !Number.isFinite(probs[churnMetrics.indice_probabilidad_positiva])) {
+        throw new Error("Inferencia de humo devolvió salida inválida o fuera de rango.");
+      }
+    }
+  } catch (err) {
+    errors.push(`abandono: ${(err as Error).message}`);
+  }
+
+  // 2. Validar reglas (reglas.json + metrics.json + SHA-256)
+  try {
+    const rPath = resolveInsideDir(dir, manifest.reglas.rulesRel, "reglas.reglas");
+    const rmPath = resolveInsideDir(dir, manifest.reglas.metricsRel, "reglas.metrics");
+    if (!fs.existsSync(rPath)) throw new Error(`No existe ${manifest.reglas.rulesRel}.`);
+    if (!fs.existsSync(rmPath)) {
+      if (strictManifest) {
+        throw new Error(`No existe ${manifest.reglas.metricsRel} (obligatorio en validación estricta).`);
+      }
+      warnings.push(`No existe ${manifest.reglas.metricsRel}; continuando en modo no estricto.`);
+    }
+
+    const checks: Array<[string, string]> = [[rPath, manifest.reglas.rulesRel]];
+    if (fs.existsSync(rmPath)) checks.push([rmPath, manifest.reglas.metricsRel]);
+    for (const [fp, label] of checks) {
+      const check = verifyShaEntry(fp, manifest.reglas.sha256, label);
+      if (check.checked && check.esperado && check.obtenido) {
+        shaChecks[label] = { esperado: check.esperado, obtenido: check.obtenido, ok: check.ok };
+      }
+    }
+    if (strictManifest && manifest.format === "pipeline_v1") {
+      if (!manifest.reglas.sha256[path.basename(rPath)] || !manifest.reglas.sha256[path.basename(rmPath)]) {
+        throw new Error("manifest.json debe incluir SHA-256 para reglas.json y reglas/metrics.json.");
+      }
+    }
+
+    rulesPkg = validateRulesPackage(readJSON(rPath));
+    if (fs.existsSync(rmPath)) {
+      rulesMetrics = validateRulesMetrics(readJSON(rmPath));
+    }
+    const propuestas = rulesMetrics?.propuestas_comerciales;
+    const conMargen = Array.isArray(propuestas) && propuestas.some((p) => p.margen_disponible === true);
+    result.reglas = {
+      reglas_version: rulesPkg.reglas_version,
+      total_reglas: rulesPkg.reglas.length,
+      con_propuestas_margen: conMargen,
+    };
+
+    if (manifest.reglas.expectedVersion && rulesPkg.reglas_version !== manifest.reglas.expectedVersion) {
+      throw new Error(
+        `Versión de reglas no coincide con manifest (${rulesPkg.reglas_version} != ${manifest.reglas.expectedVersion}).`,
+      );
+    }
+    if (rulesMetrics && rulesMetrics.reglas_version !== rulesPkg.reglas_version) {
+      throw new Error(
+        `reglas/metrics.json (${rulesMetrics.reglas_version}) no coincide con reglas.json (${rulesPkg.reglas_version}).`,
+      );
+    }
+  } catch (err) {
+    errors.push(`reglas: ${(err as Error).message}`);
+  }
+
+  // 3. Validar consistencia cruzada de corrida, fecha de corte y es_fixture
+  if (churnMetrics && rulesPkg) {
+    if (churnMetrics.run_id !== rulesPkg.run_id) {
+      errors.push(`Corridas mezcladas: abandono tiene run_id='${churnMetrics.run_id}' y reglas tiene run_id='${rulesPkg.run_id}'.`);
+    }
+    if (churnMetrics.fecha_corte !== rulesPkg.fecha_corte) {
+      errors.push(`Fechas de corte mezcladas: abandono='${churnMetrics.fecha_corte}' y reglas='${rulesPkg.fecha_corte}'.`);
+    }
+    if (Boolean(churnMetrics.es_fixture) !== Boolean(rulesPkg.es_fixture)) {
+      errors.push(`Bandera es_fixture inconsistente entre abandono (${churnMetrics.es_fixture}) y reglas (${rulesPkg.es_fixture}).`);
+    }
+  }
+  if (manifest.run_id) {
+    if (churnMetrics && churnMetrics.run_id !== manifest.run_id) {
+      errors.push(`run_id de abandono ('${churnMetrics.run_id}') no coincide con manifest ('${manifest.run_id}').`);
+    }
+    if (rulesPkg && rulesPkg.run_id !== manifest.run_id) {
+      errors.push(`run_id de reglas ('${rulesPkg.run_id}') no coincide con manifest ('${manifest.run_id}').`);
+    }
+    if (rulesMetrics && rulesMetrics.run_id !== manifest.run_id) {
+      errors.push(`run_id de reglas/metrics.json ('${rulesMetrics.run_id}') no coincide con manifest ('${manifest.run_id}').`);
+    }
+  }
+  if (manifest.fecha_corte) {
+    if (churnMetrics && churnMetrics.fecha_corte !== manifest.fecha_corte) {
+      errors.push(`fecha_corte de abandono ('${churnMetrics.fecha_corte}') no coincide con manifest ('${manifest.fecha_corte}').`);
+    }
+    if (rulesPkg && rulesPkg.fecha_corte !== manifest.fecha_corte) {
+      errors.push(`fecha_corte de reglas ('${rulesPkg.fecha_corte}') no coincide con manifest ('${manifest.fecha_corte}').`);
+    }
+    if (rulesMetrics && rulesMetrics.fecha_corte !== manifest.fecha_corte) {
+      errors.push(`fecha_corte de reglas/metrics.json ('${rulesMetrics.fecha_corte}') no coincide con manifest ('${manifest.fecha_corte}').`);
+    }
+  }
+  if (manifest.es_fixture !== null) {
+    if (churnMetrics && Boolean(churnMetrics.es_fixture) !== manifest.es_fixture) {
+      errors.push(`es_fixture de abandono (${churnMetrics.es_fixture}) no coincide con manifest (${manifest.es_fixture}).`);
+    }
+    if (rulesPkg && Boolean(rulesPkg.es_fixture) !== manifest.es_fixture) {
+      errors.push(`es_fixture de reglas (${rulesPkg.es_fixture}) no coincide con manifest (${manifest.es_fixture}).`);
+    }
+    if (rulesMetrics && rulesMetrics.es_fixture !== manifest.es_fixture) {
+      errors.push(`es_fixture de reglas/metrics.json (${rulesMetrics.es_fixture}) no coincide con manifest (${manifest.es_fixture}).`);
+    }
+  }
+
+  result.valid = errors.length === 0;
+  return result;
+}
+
 export class ArtifactStore {
   private churnSession: ort.InferenceSession | null = null;
   private churnMetrics: ChurnMetrics | null = null;
@@ -224,48 +768,91 @@ export class ArtifactStore {
   constructor(modelsDir: string) {
     this.report = {
       modelsDir,
+      manifestFormat: null,
       manifestRunId: null,
       manifestCorte: null,
-      abandono: { ready: false, error: null, version: null, run_id: null, fecha_corte: null, es_fixture: false },
-      reglas: { ready: false, error: null, version: null, run_id: null, fecha_corte: null, es_fixture: false },
+      manifestEsFixture: null,
+      requireRunMatch: false,
+      sha256Verified: false,
+      abandono: { ready: false, error: null, version: null, run_id: null, fecha_corte: null, es_fixture: false, sha256_ok: null },
+      reglas: { ready: false, error: null, version: null, run_id: null, fecha_corte: null, es_fixture: false, sha256_ok: null },
     };
   }
 
   async load(requireManifestMatch = false): Promise<ArtifactLoadReport> {
     const dir = this.report.modelsDir;
-    let modelRel = "abandono/model.onnx";
-    let churnMetricsRel = "abandono/metrics.json";
-    let rulesRel = "reglas/reglas.json";
-    let rulesMetricsRel = "reglas/metrics.json";
+    this.report.requireRunMatch = requireManifestMatch;
+    this.report.sha256Verified = false;
+    this.churnSession = null;
+    this.churnMetrics = null;
+    this.rulesPackage = null;
+    this.rulesMetrics = null;
+
+    let manifest: ParsedPackageManifest = {
+      schema_version: null,
+      run_id: null,
+      fecha_corte: null,
+      es_fixture: null,
+      generado_en: null,
+      format: "legacy_fixture",
+      abandono: { modelRel: "abandono/model.onnx", metricsRel: "abandono/metrics.json", expectedVersion: null, sha256: {} },
+      reglas: { rulesRel: "reglas/reglas.json", metricsRel: "reglas/metrics.json", expectedVersion: null, sha256: {} },
+    };
 
     const manifestPath = path.join(dir, "manifest.json");
     if (fs.existsSync(manifestPath)) {
       try {
-        const m = readJSON(manifestPath);
-        this.report.manifestRunId = typeof m.run_id === "string" ? m.run_id : null;
-        this.report.manifestCorte = typeof m.fecha_corte === "string" ? m.fecha_corte : null;
-        const ab = m.abandono as Record<string, unknown> | undefined;
-        const rg = m.reglas as Record<string, unknown> | undefined;
-        if (typeof ab?.model_path === "string") modelRel = ab.model_path;
-        if (typeof ab?.metrics_path === "string") churnMetricsRel = ab.metrics_path;
-        if (typeof rg?.rules_path === "string") rulesRel = rg.rules_path;
-        if (typeof rg?.metrics_path === "string") rulesMetricsRel = rg.metrics_path;
+        manifest = parsePackageManifest(readJSON(manifestPath));
+        this.report.manifestFormat = manifest.format;
+        this.report.manifestRunId = manifest.run_id;
+        this.report.manifestCorte = manifest.fecha_corte;
+        this.report.manifestEsFixture = manifest.es_fixture;
       } catch (err) {
-        this.report.abandono.error = `manifest.json inválido: ${(err as Error).message}`;
-        this.report.reglas.error = this.report.abandono.error;
+        const msg = `MANIFEST_INVALID: ${(err as Error).message}`;
+        this.report.abandono.error = `MODEL_UNAVAILABLE: ${msg}`;
+        this.report.reglas.error = `RULES_UNAVAILABLE: ${msg}`;
+        return this.report;
       }
+    } else if (requireManifestMatch) {
+      const msg = "MANIFEST_MISSING: falta manifest.json obligatorio con MARKETING_REQUIRE_RUN_MATCH=true.";
+      this.report.abandono.error = `MODEL_UNAVAILABLE: ${msg}`;
+      this.report.reglas.error = `RULES_UNAVAILABLE: ${msg}`;
+      return this.report;
     }
 
-    // 1. Cargar modelo ONNX de abandono (fallo controlado si falta/corrompido)
+    let abShaAllOk: boolean | null = null;
+    let rgShaAllOk: boolean | null = null;
+
+    // 1. Cargar modelo ONNX de abandono (fallo controlado si falta/corrompido/incompatible)
     try {
-      const mPath = path.join(dir, churnMetricsRel);
-      const oPath = path.join(dir, modelRel);
-      if (!fs.existsSync(mPath)) throw new Error(`No existe ${churnMetricsRel}`);
-      if (!fs.existsSync(oPath)) throw new Error(`No existe ${modelRel}`);
-      const metrics = validateChurnMetrics(readJSON(mPath));
-      if (requireManifestMatch && this.report.manifestRunId && metrics.run_id !== this.report.manifestRunId) {
-        throw new Error(`run_id de abandono (${metrics.run_id}) no coincide con manifest (${this.report.manifestRunId}).`);
+      const mPath = resolveInsideDir(dir, manifest.abandono.metricsRel, "abandono.metrics");
+      const oPath = resolveInsideDir(dir, manifest.abandono.modelRel, "abandono.modelo");
+      if (!fs.existsSync(mPath)) throw new Error(`No existe ${manifest.abandono.metricsRel}`);
+      if (!fs.existsSync(oPath)) throw new Error(`No existe ${manifest.abandono.modelRel}`);
+
+      const c1 = verifyShaEntry(oPath, manifest.abandono.sha256, manifest.abandono.modelRel);
+      const c2 = verifyShaEntry(mPath, manifest.abandono.sha256, manifest.abandono.metricsRel);
+      if (requireManifestMatch && manifest.format === "pipeline_v1" && (!c1.checked || !c2.checked)) {
+        throw new Error("Faltan hashes SHA-256 obligatorios de abandono en manifest.json.");
       }
+      abShaAllOk = c1.checked || c2.checked ? c1.ok && c2.ok : null;
+
+      const metrics = validateChurnMetrics(readJSON(mPath));
+      if (requireManifestMatch) {
+        if (manifest.run_id && metrics.run_id !== manifest.run_id) {
+          throw new Error(`run_id de abandono (${metrics.run_id}) no coincide con manifest (${manifest.run_id}).`);
+        }
+        if (manifest.fecha_corte && metrics.fecha_corte !== manifest.fecha_corte) {
+          throw new Error(`fecha_corte de abandono (${metrics.fecha_corte}) no coincide con manifest (${manifest.fecha_corte}).`);
+        }
+        if (manifest.es_fixture !== null && Boolean(metrics.es_fixture) !== manifest.es_fixture) {
+          throw new Error(`es_fixture de abandono (${metrics.es_fixture}) no coincide con manifest (${manifest.es_fixture}).`);
+        }
+        if (manifest.abandono.expectedVersion && metrics.version_modelo !== manifest.abandono.expectedVersion) {
+          throw new Error(`version_modelo (${metrics.version_modelo}) no coincide con manifest (${manifest.abandono.expectedVersion}).`);
+        }
+      }
+
       const session = await ort.InferenceSession.create(oPath);
       if (!session.inputNames.includes(metrics.onnx.input_name)) {
         throw new Error(`Tensor de entrada '${metrics.onnx.input_name}' no existe en model.onnx (encontrados: ${session.inputNames.join(", ")}).`);
@@ -282,6 +869,7 @@ export class ArtifactStore {
         run_id: metrics.run_id,
         fecha_corte: metrics.fecha_corte,
         es_fixture: Boolean(metrics.es_fixture),
+        sha256_ok: abShaAllOk,
       };
     } catch (err) {
       this.churnSession = null;
@@ -293,22 +881,54 @@ export class ArtifactStore {
         run_id: null,
         fecha_corte: null,
         es_fixture: false,
+        sha256_ok: false,
       };
     }
 
     // 2. Cargar reglas de asociación JSON (fallo controlado independiente del ONNX)
     try {
-      const rPath = path.join(dir, rulesRel);
-      const rmPath = path.join(dir, rulesMetricsRel);
-      if (!fs.existsSync(rPath)) throw new Error(`No existe ${rulesRel}`);
-      const pkg = validateRulesPackage(readJSON(rPath));
-      if (requireManifestMatch && this.report.manifestRunId && pkg.run_id !== this.report.manifestRunId) {
-        throw new Error(`run_id de reglas (${pkg.run_id}) no coincide con manifest (${this.report.manifestRunId}).`);
+      const rPath = resolveInsideDir(dir, manifest.reglas.rulesRel, "reglas.reglas");
+      const rmPath = resolveInsideDir(dir, manifest.reglas.metricsRel, "reglas.metrics");
+      if (!fs.existsSync(rPath)) throw new Error(`No existe ${manifest.reglas.rulesRel}`);
+      if (requireManifestMatch && !fs.existsSync(rmPath)) {
+        throw new Error(`No existe ${manifest.reglas.metricsRel} (requerido con MARKETING_REQUIRE_RUN_MATCH=true).`);
       }
+
+      const c1 = verifyShaEntry(rPath, manifest.reglas.sha256, manifest.reglas.rulesRel);
+      const c2 = fs.existsSync(rmPath)
+        ? verifyShaEntry(rmPath, manifest.reglas.sha256, manifest.reglas.metricsRel)
+        : { checked: false, ok: true };
+      if (requireManifestMatch && manifest.format === "pipeline_v1" && (!c1.checked || !c2.checked)) {
+        throw new Error("Faltan hashes SHA-256 obligatorios de reglas en manifest.json.");
+      }
+      rgShaAllOk = c1.checked || c2.checked ? c1.ok && c2.ok : null;
+
+      const pkg = validateRulesPackage(readJSON(rPath));
       let rm: RulesMetrics | null = null;
       if (fs.existsSync(rmPath)) {
-        rm = readJSON(rmPath) as unknown as RulesMetrics;
+        rm = validateRulesMetrics(readJSON(rmPath));
       }
+
+      if (requireManifestMatch) {
+        if (manifest.run_id && pkg.run_id !== manifest.run_id) {
+          throw new Error(`run_id de reglas (${pkg.run_id}) no coincide con manifest (${manifest.run_id}).`);
+        }
+        if (manifest.fecha_corte && pkg.fecha_corte !== manifest.fecha_corte) {
+          throw new Error(`fecha_corte de reglas (${pkg.fecha_corte}) no coincide con manifest (${manifest.fecha_corte}).`);
+        }
+        if (manifest.es_fixture !== null && Boolean(pkg.es_fixture) !== manifest.es_fixture) {
+          throw new Error(`es_fixture de reglas (${pkg.es_fixture}) no coincide con manifest (${manifest.es_fixture}).`);
+        }
+        if (manifest.reglas.expectedVersion && pkg.reglas_version !== manifest.reglas.expectedVersion) {
+          throw new Error(`reglas_version (${pkg.reglas_version}) no coincide con manifest (${manifest.reglas.expectedVersion}).`);
+        }
+        if (rm) {
+          if (rm.run_id !== pkg.run_id || rm.fecha_corte !== pkg.fecha_corte || rm.reglas_version !== pkg.reglas_version || rm.es_fixture !== Boolean(pkg.es_fixture)) {
+            throw new Error("reglas/metrics.json no coincide con reglas.json en run_id, fecha_corte, reglas_version o es_fixture.");
+          }
+        }
+      }
+
       this.rulesPackage = pkg;
       this.rulesMetrics = rm;
       this.report.reglas = {
@@ -318,6 +938,7 @@ export class ArtifactStore {
         run_id: pkg.run_id,
         fecha_corte: pkg.fecha_corte,
         es_fixture: Boolean(pkg.es_fixture),
+        sha256_ok: rgShaAllOk,
       };
     } catch (err) {
       this.rulesPackage = null;
@@ -329,9 +950,28 @@ export class ArtifactStore {
         run_id: null,
         fecha_corte: null,
         es_fixture: false,
+        sha256_ok: false,
       };
     }
 
+    // 3. En modo estricto, ambos artefactos deben pertenecer exactamente a la misma corrida y corte.
+    if (requireManifestMatch && this.churnMetrics && this.rulesPackage) {
+      const mismatched =
+        this.churnMetrics.run_id !== this.rulesPackage.run_id ||
+        this.churnMetrics.fecha_corte !== this.rulesPackage.fecha_corte ||
+        Boolean(this.churnMetrics.es_fixture) !== Boolean(this.rulesPackage.es_fixture);
+      if (mismatched) {
+        const msg = "RUN_MISMATCH: abandono y reglas pertenecen a corridas/cortes distintos.";
+        this.churnSession = null;
+        this.churnMetrics = null;
+        this.rulesPackage = null;
+        this.rulesMetrics = null;
+        this.report.abandono = { ...this.report.abandono, ready: false, error: `MODEL_UNAVAILABLE: ${msg}` };
+        this.report.reglas = { ...this.report.reglas, ready: false, error: `RULES_UNAVAILABLE: ${msg}` };
+      }
+    }
+
+    this.report.sha256Verified = Boolean(abShaAllOk === true && rgShaAllOk === true);
     return this.report;
   }
 
@@ -375,6 +1015,9 @@ export class ArtifactStore {
     }
     const probs = Array.from(probTensor.data as Float32Array, (x) => Number(x));
     const idx = this.churnMetrics.indice_probabilidad_positiva;
+    if (idx < 0 || idx >= probs.length) {
+      throw new Error(`indice_probabilidad_positiva (${idx}) fuera de rango para salida ONNX (${probs.length}).`);
+    }
     const probabilidad = probs[idx];
     if (!Number.isFinite(probabilidad)) {
       throw new Error(`Probabilidad inválida en índice ${idx}.`);

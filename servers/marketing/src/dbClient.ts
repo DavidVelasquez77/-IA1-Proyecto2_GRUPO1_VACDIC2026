@@ -115,7 +115,7 @@ export class BaseDatosMCPClient implements DataProvider {
   async fetchAllRows(baseSelectSQL: string, idColumn: string): Promise<Array<Record<string, unknown>>> {
     const collected: Array<Record<string, unknown>> = [];
     let offset = 0;
-    const maxPages = 50;
+    const maxPages = 500;
 
     for (let page = 0; page < maxPages; page++) {
       const pagedSQL = `${baseSelectSQL} ORDER BY ${idColumn} ASC LIMIT ${this.opts.pageSize} OFFSET ${offset}`;
