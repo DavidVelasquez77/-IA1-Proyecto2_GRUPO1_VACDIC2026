@@ -106,7 +106,7 @@ Promociones, eventos y reportes epidemiológicos no se incluyen como predictores
 
 ## Corrida integrada con módulos reales (#22)
 
-`fase2/config.integrado.example.yaml` usa la limpieza real, el pronóstico real de David (#23) y el abandono real de Diego (#19, instalar antes `pip install -r requirements-abandono.txt`). Compras y reglas siguen simulados hasta que #32 y #18 publiquen su comando; para activarlos basta con cambiar su etapa como en la sección anterior.
+`fase2/config.integrado.example.yaml` usa la limpieza real sobre `db/practica`, el pronóstico real de David con SARIMA (#23, #33), las reglas reales de Gahel (#18) y el abandono real de Diego (#19, instalar antes `pip install -r requirements-abandono.txt`). Compras sigue simulada hasta que #32 publique su comando; para activarlos basta con cambiar su etapa como en la sección anterior.
 
 ```bash
 # Copia local de Farmacia (la de Diego): psql -f db/farmacia/paquete/00_crear_base.sql, luego 01 a 03 sobre la base farmacia.
@@ -119,7 +119,7 @@ El `python` de cada `comando` se busca en el `PATH`: activa el entorno donde ins
 * **Validación de contenido.** Cuando una etapa real termina, el runner revisa sus salidas obligatorias y también el contenido de `pronostico_compras.csv` contra el contrato de #17: columnas exactas, `fecha_corte` igual al corte de la corrida, cuatro semanas distintas que empiezan en lunes por producto y sucursal, el total sugerido repetido igual y valores no negativos o vacíos. Si no cumple, la etapa falla con código `5` y compras, que depende de ella, queda omitida.
 * **Paquete.** Además de `paquete/models/` para Marketing, se publica `paquete/reportes/` con el reporte de calidad, el CSV de compras, las métricas y el HTML del pronóstico. `indice.json` registra el `run_id`, las entradas sin secretos (huellas de los CSV de práctica, host y base) y el SHA-256 de cada reporte.
 * **Corrida local de referencia** (copia de Farmacia de `db/farmacia/paquete/`, corte `2026-11-29`): terminó con código `0` en unos 20 s. La limpieza tardó menos de 1 s, el pronóstico 19 s y se generó `pronostico_compras.csv` con 304 filas. La URL de la base no aparece en ningún archivo de la corrida.
-* Como compras, reglas y abandono siguen simulados, el paquete se publica con `es_fixture: true`. El paquete para #20 sale de una corrida con las cinco etapas reales.
+* Mientras compras siga simulada, el paquete se publica con `es_fixture: true`. El paquete para #20 sale de una corrida con las cinco etapas reales.
 
 ### Lectura con el rol `robotin_gerente`
 
