@@ -53,7 +53,7 @@ etapas:
     salidas_obligatorias: [pronostico-compras-ejemplo.csv]
     parametros:
       horizonte_semanas: 4
-      modelos: [ingenuo, ridge, bosque_aleatorio]
+      modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
       modelo_elegido: auto
       respaldo_ingenuo: true
       historia_minima_semanas: 12
@@ -65,6 +65,16 @@ etapas:
         arboles: 50
         profundidad_maxima: 8
         semilla: 23
+      sarima:
+        orden: [1, 0, 0]
+        orden_estacional: [1, 0, 0, 52]
+        ciclos_estacionales_minimos: 2
+        iteraciones_maximas: 50
+        periodos_candidatos: [4, 13, 26, 52]
+        cortes_validacion_interna: 3
+        mejora_minima_temporal_pct: 10.0
+        seleccion_min_n_comun: 12
+        seleccion_min_proporcion_comun: 0.5
   compras:
     modo: simulada                      # Gahel (#32)
     fixture_dir: tests/fixtures/pipeline/compras
