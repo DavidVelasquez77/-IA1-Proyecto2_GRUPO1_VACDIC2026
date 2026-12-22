@@ -1,5 +1,5 @@
-# Corrida integrada (#22): limpieza, pronóstico, reglas y abandono reales; compras sigue
-# simulada hasta que #32 publique su comando. Requiere FASE2_DATABASE_URL
+# Corrida integrada (#22): las cinco etapas reales (limpieza, pronóstico, compras,
+# reglas y abandono). Requiere FASE2_DATABASE_URL
 # apuntando a una copia de Farmacia (por ejemplo, la cargada con db/farmacia/paquete/).
 # Para otra base o corte basta con cambiar la variable y este YAML, sin tocar código.
 # La cadena de conexión NO va aquí: se lee de la variable indicada en url_env.
@@ -84,10 +84,12 @@ etapas:
         seleccion_min_n_comun: 12
         seleccion_min_proporcion_comun: 0.5
   compras:
-    modo: simulada                      # Gahel (#32)
-    fixture_dir: tests/fixtures/pipeline/compras
-    depende_de: [pronostico]
+    modo: real                          # Gahel (#32): lee <run>/pronostico y <run>/limpieza/datos
+    comando: [python, -m, fase2.compras]
+    depende_de: [limpieza, pronostico]
     salidas_obligatorias: ["*.csv", sin_correspondencia.csv]
+    parametros:
+      compras_version: "compras-v1.0.0"
   reglas:
     modo: real                          # Gahel (#18): lee las vistas de db/roles.sql
     comando: [python, -m, fase2.reglas]
