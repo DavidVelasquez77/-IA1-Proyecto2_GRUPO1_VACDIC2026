@@ -44,7 +44,7 @@ Cada dueño cambia **solo su etapa**:
     salidas_obligatorias: [model.onnx, metrics.json]
 ```
 
-El runner invoca `<comando> --config <run>/config.efectiva.yaml --run-dir <run> --salida <run>/<etapa>` y exporta `ROBOTIN_RUN_ID`, `ROBOTIN_FECHA_CORTE` y `ROBOTIN_ZONA_HORARIA`. Una etapa real de `abandono` o `reglas` debe escribir esos `run_id` y `fecha_corte` en su `metrics.json`; si no coinciden, el paquete no se publica. Compras usa el pronóstico, por eso `pronostico` va antes. SARIMA queda para el issue #33 y no se entrena en #23. La limpieza real (#22) reemplaza la etapa simulada `limpieza` de la misma forma.
+El runner invoca `<comando> --config <run>/config.efectiva.yaml --run-dir <run> --salida <run>/<etapa>` y exporta `ROBOTIN_RUN_ID`, `ROBOTIN_FECHA_CORTE` y `ROBOTIN_ZONA_HORARIA`. Una etapa real de `abandono` o `reglas` debe escribir esos `run_id` y `fecha_corte` en su `metrics.json`; si no coinciden, el paquete no se publica. Compras usa el pronóstico, por eso `pronostico` va antes. #33 agrega SARIMA a la comparación temporal del pronóstico. La limpieza real (#22) reemplaza la etapa simulada `limpieza` de la misma forma.
 
 ## Quiebres, pronóstico y compras (#23)
 
@@ -57,7 +57,7 @@ $env:FASE2_DATABASE_URL = 'postgresql://<usuario>:<clave>@127.0.0.1:<puerto>/far
 python -m fase2.pronostico --config fase2/pronostico/config.example.yaml --salida "$env:LOCALAPPDATA\Robotin\fase2-pronostico"
 ```
 
-La salida contiene `panel_semanal.csv`, `join_audit.csv`, `quiebres.csv`, `predicciones_backtest.csv`, `metricas_pronostico.csv`, `pronostico_actual_detalle.csv`, `pronostico_compras.csv`, `compras_estado.csv`, `decisiones_precio_promocion.csv`, `calidad_datos.json`, gráficas y `reporte-quiebres-pronostico.html`. Mantenga estos artefactos locales cuando la base pueda contener datos del curso.
+La salida contiene `panel_semanal.csv`, `join_audit.csv`, `quiebres.csv`, `predicciones_backtest.csv`, `metricas_pronostico.csv`, `metricas_pronostico_serie.csv`, `pronostico_actual_detalle.csv`, `pronostico_compras.csv`, `compras_estado.csv`, `decisiones_precio_promocion.csv`, `calidad_datos.json`, gráficas y `reporte-quiebres-pronostico.html`. `predicciones_backtest.csv` conserva el estado y el motivo de cada intento, incluso cuando SARIMA no entrenó. Mantenga estos artefactos locales cuando la base pueda contener datos del curso.
 
 Para probar el contrato con el runner, copie `fase2/config.pronostico.example.yaml`, ajuste cobertura/corte a la fuente y ejecute:
 
@@ -65,7 +65,17 @@ Para probar el contrato con el runner, copie `fase2/config.pronostico.example.ya
 python -m fase2.pipeline --config config.pronostico.local.yaml --solo pronostico
 ```
 
-El runner pasa `--config`, `--run-dir` y `--salida`; la etapa acepta los tres y escribe `pronostico_compras.csv`, métricas y reporte en su carpeta. El ejemplo de runner configura solo la etapa de pronóstico para no esperar a #22 ni ejecutar etapas ajenas.
+El runner pasa `--config`, `--run-dir` y `--salida`; la etapa acepta los tres y escribe `pronostico_compras.csv`, métricas globales y por serie, predicciones del backtest y reporte en su carpeta. El ejemplo de runner configura solo la etapa de pronóstico para no esperar a #22 ni ejecutar etapas ajenas.
+
+### SARIMA semanal (#33)
+
+El candidato usa `statsmodels.tsa.statespace.SARIMAX` por producto y sucursal. Ajusta una vez por serie y corte y pronostica los cuatro pasos de ese origen; no reentrena por horizonte. `orden: [p,d,q]` y `orden_estacional: [P,D,Q,s]` están fijados en ambos YAML de pronóstico. Los candidatos semanales `s=4,13,26,52` se evalúan por serie y corte con tres bloques internos de cuatro semanas anteriores al corte. El seasonal-naive debe mejorar al menos 10% la MAE de la media de las últimas cuatro semanas y ganar en al menos dos bloques; si no, esa serie no recibe un periodo estacional ni un ajuste SARIMA. Un candidato también necesita dos ciclos consecutivos elegibles antes de cada bloque. En los paneles locales de demostración disponibles, ninguna temporada mejoró la MAE agregada: `s=4` quedó entre −26.6% y −29.1%, `s=13` entre −30.9% y −32.4% y `s=26` entre −6.1% y −25.3%. Hubo elecciones aisladas (dos series para `s=26` en octubre y una para `s=13` en noviembre), sin un periodo consistente para el conjunto; `s=52` no fue evaluable con 78 semanas. Un hueco desconocido no se rellena con cero; la falta de historia, una cola discontinua, un periodo sin evidencia, fallo o falta de convergencia queda registrada por serie, corte y horizonte.
+
+Las predicciones SARIMA negativas se recortan a cero y se marcan. Una salida no finita o un ajuste fallido no se cuenta como SARIMA; si `respaldo_ingenuo` está habilitado, el pronóstico actual identifica `ingenuo_respaldo_sarima`. `auto` incluye SARIMA solo cuando la intersección temporal de los cuatro modelos tiene al menos `seleccion_min_n_comun` predicciones y al menos `seleccion_min_proporcion_comun` de la intersección baseline/Ridge/bosque. En caso contrario selecciona entre esos tres modelos en su propia intersección. La intersección de los cuatro permanece visible aunque esté vacía. Si `sarima` se selecciona manualmente, el reporte compara solo sobre la intersección de los cuatro modelos y deja claro si la muestra no alcanza para una conclusión.
+
+Para repetir la evidencia sintética determinista (sin conectarse a Farmacia ni guardar artefactos), ejecuta `python scripts/benchmark_sarima_synthetic.py`. Imprime métricas por horizonte, cobertura propia y común, tiempo de ajuste y el motivo por el que una serie anual `s=52` de 78 semanas no se ajusta. La serie de 72 semanas usa una temporada artificial de 12 semanas para probar la comparación; no valida estacionalidad anual. Para evaluar los candidatos sobre un panel local ya generado, ejecuta `python scripts/diagnose_sarima_seasonality.py --panel <ruta-panel_semanal.csv> --cutoff AAAA-MM-DD`; el script excluye todo lo posterior a cada corte y solo reporta el filtro de evidencia, no una afirmación causal.
+
+Para incorporarlo en #22, Bruce mantiene `comando: [python, -m, fase2.pronostico]`, agrega `sarima` y sus parámetros a `etapas.pronostico.parametros` y declara `metricas_pronostico_serie.csv`, `candidatos_estacionalidad.csv` y el reporte HTML entre las salidas obligatorias. El comando y las columnas de `pronostico_compras.csv` no cambian; `fase2/config.pronostico.example.yaml` muestra la etapa aislada.
 
 La configuración DEMO declara, como supuestos sintéticos, el intervalo completo de ventas y la disponibilidad temporal de las fotos. Un cero solo se infiere cuando ambos controles están habilitados, hay foto positiva en esa semana y la sucursal no estuvo cerrada toda la semana. Las demás ausencias quedan desconocidas. Si no se puede verificar la procedencia de las fotos, dé `inventario_disponibilidad_verificada: false`: no participan en la inferencia o censura de ceros, las variables del modelo ni las compras. Sin inventario verificado no hay existencias al corte para emitir una cantidad sugerida.
 

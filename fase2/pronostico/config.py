@@ -48,6 +48,15 @@ class ForecastConfig:
     service_level: float
     lead_time_weeks: float
     min_sigma_errors: int
+    sarima_order: tuple[int, int, int] = (1, 0, 0)
+    sarima_seasonal_order: tuple[int, int, int, int] = (1, 0, 0, 52)
+    sarima_min_cycles: int = 2
+    sarima_maxiter: int = 50
+    sarima_auto_min_common_n: int = 12
+    sarima_auto_min_common_share: float = 0.5
+    sarima_candidate_periods: tuple[int, ...] = (4, 13, 26, 52)
+    sarima_candidate_validation_folds: int = 3
+    sarima_candidate_min_improvement_pct: float = 10.0
 
     def database_url(self) -> str:
         value = os.environ.get(self.url_env, "")
@@ -68,6 +77,14 @@ def _date(value: Any, label: str) -> date:
     except (TypeError, ValueError):
         raise ConfigError(f"{label} debe usar YYYY-MM-DD") from None
     return parsed
+
+
+def _order(value: Any, label: str, length: int) -> tuple[int, ...]:
+    if not isinstance(value, list) or len(value) != length:
+        raise ConfigError(f"{label} debe ser una lista de {length} enteros no negativos")
+    if any(isinstance(part, bool) or not isinstance(part, int) or part < 0 for part in value):
+        raise ConfigError(f"{label} debe ser una lista de {length} enteros no negativos")
+    return tuple(value)
 
 
 def load_config(path: str | Path) -> ForecastConfig:
@@ -121,12 +138,60 @@ def load_config(path: str | Path) -> ForecastConfig:
     horizon = int(forecast.get("horizonte_semanas", 4))
     if horizon != 4:
         raise ConfigError("El contrato de #17 requiere horizonte_semanas: 4")
-    models_value = forecast.get("modelos", ["ingenuo", "ridge", "bosque_aleatorio"])
-    if not isinstance(models_value, list) or set(models_value) != {"ingenuo", "ridge", "bosque_aleatorio"}:
-        raise ConfigError("modelos debe incluir ingenuo, ridge y bosque_aleatorio exactamente")
+    models_value = forecast.get("modelos", ["ingenuo", "ridge", "bosque_aleatorio", "sarima"])
+    required_models = {"ingenuo", "ridge", "bosque_aleatorio", "sarima"}
+    if (not isinstance(models_value, list) or len(models_value) != len(required_models)
+            or set(models_value) != required_models):
+        raise ConfigError("modelos debe incluir ingenuo, ridge, bosque_aleatorio y sarima exactamente")
     selected = str(forecast.get("modelo_elegido", "auto"))
     if selected not in {"auto", *models_value}:
         raise ConfigError("modelo_elegido debe ser auto o uno de los modelos configurados")
+    sarima = _mapping(forecast.get("sarima", {}), "pronostico.sarima")
+    sarima_order = _order(sarima.get("orden", [1, 0, 0]), "pronostico.sarima.orden", 3)
+    seasonal_order = _order(
+        sarima.get("orden_estacional", [1, 0, 0, 52]),
+        "pronostico.sarima.orden_estacional", 4,
+    )
+    if seasonal_order[3] < 2 or not any(seasonal_order[:3]):
+        raise ConfigError("pronostico.sarima.orden_estacional debe incluir P, D o Q y un periodo s >= 2")
+    sarima_min_cycles = sarima.get("ciclos_estacionales_minimos", 2)
+    sarima_maxiter = sarima.get("iteraciones_maximas", 50)
+    sarima_auto_min_n = sarima.get("seleccion_min_n_comun", 12)
+    sarima_auto_min_share = sarima.get("seleccion_min_proporcion_comun", 0.5)
+    candidate_periods_value = sarima.get("periodos_candidatos", [4, 13, 26, 52])
+    candidate_folds = sarima.get("cortes_validacion_interna", 3)
+    candidate_min_improvement = sarima.get("mejora_minima_temporal_pct", 10.0)
+    if (isinstance(sarima_min_cycles, bool) or not isinstance(sarima_min_cycles, int)
+            or sarima_min_cycles < 2):
+        raise ConfigError("pronostico.sarima.ciclos_estacionales_minimos debe ser un entero >= 2")
+    if isinstance(sarima_maxiter, bool) or not isinstance(sarima_maxiter, int) or not 10 <= sarima_maxiter <= 500:
+        raise ConfigError("pronostico.sarima.iteraciones_maximas debe ser un entero entre 10 y 500")
+    if isinstance(sarima_auto_min_n, bool) or not isinstance(sarima_auto_min_n, int) or sarima_auto_min_n < 1:
+        raise ConfigError("pronostico.sarima.seleccion_min_n_comun debe ser un entero positivo")
+    try:
+        if isinstance(sarima_auto_min_share, bool):
+            raise ValueError
+        sarima_auto_min_share = float(sarima_auto_min_share)
+    except (TypeError, ValueError):
+        raise ConfigError("pronostico.sarima.seleccion_min_proporcion_comun debe estar entre 0 y 1") from None
+    if not 0 < sarima_auto_min_share <= 1:
+        raise ConfigError("pronostico.sarima.seleccion_min_proporcion_comun debe estar entre 0 y 1")
+    if (not isinstance(candidate_periods_value, list) or not candidate_periods_value
+            or any(isinstance(value, bool) or not isinstance(value, int) or value < horizon
+                   for value in candidate_periods_value)
+            or len(set(candidate_periods_value)) != len(candidate_periods_value)):
+        raise ConfigError("pronostico.sarima.periodos_candidatos debe ser una lista de periodos únicos >= horizonte")
+    candidate_periods = tuple(sorted(candidate_periods_value))
+    if seasonal_order[3] not in candidate_periods:
+        candidate_periods = tuple(sorted((*candidate_periods, seasonal_order[3])))
+    if isinstance(candidate_folds, bool) or not isinstance(candidate_folds, int) or candidate_folds < 2:
+        raise ConfigError("pronostico.sarima.cortes_validacion_interna debe ser un entero >= 2")
+    try:
+        candidate_min_improvement = float(candidate_min_improvement)
+    except (TypeError, ValueError):
+        raise ConfigError("pronostico.sarima.mejora_minima_temporal_pct debe estar entre 0 y 100") from None
+    if not 0 < candidate_min_improvement <= 100:
+        raise ConfigError("pronostico.sarima.mejora_minima_temporal_pct debe estar entre 0 y 100")
     forest = _mapping(forecast.get("bosque", {}), "pronostico.bosque")
     break_cfg = _mapping(root.get("quiebres", {}), "quiebres")
     buys = _mapping(root.get("compras", {}), "compras")
@@ -169,4 +234,13 @@ def load_config(path: str | Path) -> ForecastConfig:
         service_level=service_level,
         lead_time_weeks=lead_time,
         min_sigma_errors=int(buys.get("minimo_errores_sigma", 2)),
+        sarima_order=sarima_order,
+        sarima_seasonal_order=seasonal_order,
+        sarima_min_cycles=sarima_min_cycles,
+        sarima_maxiter=sarima_maxiter,
+        sarima_auto_min_common_n=sarima_auto_min_n,
+        sarima_auto_min_common_share=sarima_auto_min_share,
+        sarima_candidate_periods=candidate_periods,
+        sarima_candidate_validation_folds=candidate_folds,
+        sarima_candidate_min_improvement_pct=candidate_min_improvement,
     )
