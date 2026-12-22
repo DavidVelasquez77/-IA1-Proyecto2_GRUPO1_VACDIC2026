@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reporte Reglas de Asociación · reglas-p2-20261101-001</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #0f172a; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+th, td { border: 1px solid #cbd5e1; padding: 0.45rem 0.65rem; text-align: left; font-size: 0.92rem; }
+th { background: #f1f5f9; }
+code { background: #f1f5f9; padding: 0.1rem 0.3rem; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Reporte de Reglas de Asociación (<code>reglas-v1.0.0-p2</code>)</h1>
+<p><strong>Run ID:</strong> <code>reglas-p2-20261101-001</code> · <strong>Corte:</strong> 2026-11-01 (America/Guatemala) · <strong>Origen:</strong> sql_dump</p>
+<h2>Evaluación Top-5 vs Baseline</h2>
+<p>Canastas entrenamiento: <strong>5781</strong> · Consultas prueba evaluadas: <strong>302</strong> · Cobertura: <strong>0.7583</strong></p>
+<p><code>acierto@5</code> global reglas: <strong>0.6589</strong> · sobre cubiertas: <strong>0.8690</strong> · baseline más vendidos: <strong>0.7450</strong></p>
+<h2>Reglas exportadas (lift &gt; 1.0)</h2>
+<table><thead><tr><th>#</th><th>Antecedentes</th><th>Consecuentes</th><th>Tipo</th><th>Soporte</th><th>Confianza</th><th>Lift</th></tr></thead>
+<tbody><tr><td>1</td><td>Suero oral</td><td>Multiversina</td><td><code>simple</code></td><td>0.0299</td><td>0.3174</td><td>8.1198</td></tr><tr><td>2</td><td>Multiversina</td><td>Suero oral</td><td><code>simple</code></td><td>0.0299</td><td>0.7655</td><td>8.1198</td></tr><tr><td>3</td><td>Vibranium-C</td><td>Vitamina C</td><td><code>simple</code></td><td>0.0270</td><td>0.7685</td><td>6.8452</td></tr><tr><td>4</td><td>Vitamina C</td><td>Vibranium-C</td><td><code>simple</code></td><td>0.0270</td><td>0.2404</td><td>6.8452</td></tr><tr><td>5</td><td>Pañuelos desechables</td><td>Antigripal</td><td><code>simple</code></td><td>0.1251</td><td>0.9439</td><td>4.3134</td></tr><tr><td>6</td><td>Antigripal</td><td>Pañuelos desechables</td><td><code>simple</code></td><td>0.1251</td><td>0.5715</td><td>4.3134</td></tr><tr><td>7</td><td>Jarabe para la tos</td><td>Antigripal</td><td><code>simple</code></td><td>0.0900</td><td>0.9059</td><td>4.1400</td></tr><tr><td>8</td><td>Antigripal</td><td>Jarabe para la tos</td><td><code>simple</code></td><td>0.0900</td><td>0.4111</td><td>4.1400</td></tr></tbody></table>
+<h2>Propuestas comerciales sustentadas</h2>
+<section><h3>Propuesta 1: Suero oral + Multiversina</h3><p><strong>Estrategia:</strong> Combo OTC / Exhibición cruzada directa en anaquel<br><strong>Soporte:</strong> 0.0299 · <strong>Confianza:</strong> 0.7655 · <strong>Lift:</strong> 8.1198<br><strong>Precio conjunto:</strong> Q 34.00 · <strong>Costo:</strong> Q 12.50 · <strong>Margen conjunto:</strong> Q 21.50 (63.24%)</p></section><section><h3>Propuesta 2: Vitamina C + Vibranium-C</h3><p><strong>Estrategia:</strong> Combo OTC / Exhibición cruzada directa en anaquel<br><strong>Soporte:</strong> 0.0270 · <strong>Confianza:</strong> 0.7685 · <strong>Lift:</strong> 6.8452<br><strong>Precio conjunto:</strong> Q 83.00 · <strong>Costo:</strong> Q 37.00 · <strong>Margen conjunto:</strong> Q 46.00 (55.42%)</p></section><section><h3>Propuesta 3: Antigripal + Pañuelos desechables</h3><p><strong>Estrategia:</strong> Combo OTC / Exhibición cruzada directa en anaquel<br><strong>Soporte:</strong> 0.1251 · <strong>Confianza:</strong> 0.9439 · <strong>Lift:</strong> 4.3134<br><strong>Precio conjunto:</strong> Q 49.00 · <strong>Costo:</strong> Q 22.00 · <strong>Margen conjunto:</strong> Q 27.00 (55.10%)</p></section>
+</body>
+</html>
