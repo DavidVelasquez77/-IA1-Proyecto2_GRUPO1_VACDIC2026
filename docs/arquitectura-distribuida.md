@@ -135,11 +135,11 @@ El inventario del repositorio se revisa sobre la base de esta rama (`origin/main
 
 Las pruebas HTTP contra los cinco simuladores rechazaron JWT inválido con 401 y un origen no permitido con 403.
 
-PC4, PC1 y PC2 quedaron conectados a la red privada del Grupo 1. PC1 dejó activos Medicina y Soporte, y PC2 dejó activos Base de datos, Marketing y Farmacia de prueba. El 21-12-2026 se comprobaron desde PC4 las dos tarjetas de PC1 y el recorrido Medicina → Base de datos. PC3 ya informó su endpoint activo y una disponibilidad real fue consultada desde PC4; sigue pendiente una prueba de escritura porque Calendar envía invitaciones reales.
+La disponibilidad de los equipos depende de que sus responsables mantengan activos los servicios. Las pruebas históricas y la reserva en el calendario aislado de PC3 se resumen en la tabla anterior. Consulte también la [última verificación desde PC4](evidencias/fase1-smoke-pc4.md), que distingue las tarjetas disponibles y la caída de PC3.
 
 Prueba adicional desde PC4 con el servidor real de Medicina en Docker local, publicado únicamente en loopback y con el adaptador de inventario en modo fixture. Robotín descubrió y ejecutó `verificar_interacciones` con argumentos ficticios para farmacéutico y gerente. Para cliente, Robotín mostró `sin_acceso`. Esta prueba de compatibilidad local queda separada de la verificación en PC1 y del recorrido hacia el inventario real.
 
-En PC4 también pasaron las 89 pruebas de Citas con PostgreSQL 16 en un contenedor temporal y calendario simulado. Esa suite corrió localmente. El endpoint remoto de PC3 respondió a una consulta de disponibilidad para el cliente ficticio 15, `toma_presion`, sucursal 1 y el horario de prueba. No se creó ni canceló una reserva desde Robotín porque Calendar OAuth enviaría invitaciones reales.
+En PC4 también pasaron las 89 pruebas de Citas con PostgreSQL 16 en un contenedor temporal y calendario simulado. La tabla anterior registra la verificación remota posterior con el calendario aislado de PC3.
 
 ### Evidencia desde PC4 con PC2 · 20 de diciembre de 2026
 
