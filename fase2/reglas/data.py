@@ -130,20 +130,62 @@ def read_tables(config: RulesConfig) -> dict[str, pd.DataFrame]:
                 if required_views.issubset(available_views):
                     venta_df = fetch(f"SELECT venta_id, fecha, sucursal_id, cliente_id, total FROM {schema}.vw_ventas_resumen ORDER BY venta_id")
                     detalle_df = fetch(f"SELECT detalle_id, venta_id, producto_id, cantidad, precio_unitario, descuento FROM {schema}.vw_detalle_ventas ORDER BY detalle_id")
-                    prod_cols_cur = fetch(
-                        f"SELECT column_name FROM information_schema.columns WHERE table_schema = '{config.schema}' AND table_name = 'vw_catalogo_farmaceutico'"
+                    cur.execute(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema = %s AND table_name = 'vw_catalogo_farmaceutico'",
+                        (config.schema,),
                     )
-                    view_cols = set(prod_cols_cur["column_name"].tolist()) if not prod_cols_cur.empty else set()
-                    if {"precio_venta", "costo", "requiere_receta", "presentacion"}.issubset(view_cols):
+                    view_cols = {row["column_name"] for row in cur.fetchall()}
+                    if "costo" in view_cols:
                         producto_df = fetch(
                             f"SELECT producto_id, nombre, principio_activo, presentacion, categoria, precio_venta, costo, requiere_receta "
                             f"FROM {schema}.vw_catalogo_farmaceutico ORDER BY producto_id"
                         )
                     else:
                         producto_df = fetch(
-                            f"SELECT producto_id, nombre, principio_activo, presentacion, categoria, precio_venta, costo, requiere_receta "
-                            f"FROM {schema}.producto ORDER BY producto_id"
+                            f"SELECT producto_id, nombre, principio_activo, presentacion, categoria, precio_venta, requiere_receta "
+                            f"FROM {schema}.vw_catalogo_farmaceutico ORDER BY producto_id"
                         )
+                        cur.execute(
+                            "SELECT c.table_name "
+                            "FROM information_schema.views v "
+                            "JOIN information_schema.columns c "
+                            "  ON c.table_schema = v.table_schema AND c.table_name = v.table_name "
+                            "WHERE v.table_schema = %s "
+                            "  AND has_table_privilege(quote_ident(v.table_schema) || '.' || quote_ident(v.table_name), 'SELECT') "
+                            "GROUP BY c.table_name "
+                            "HAVING COUNT(DISTINCT c.column_name) FILTER (WHERE c.column_name IN ('producto_id', 'costo')) = 2 "
+                            "ORDER BY "
+                            "  CASE c.table_name "
+                            "    WHEN 'vw_producto_costo' THEN 0 "
+                            "    WHEN 'vw_costos_producto' THEN 1 "
+                            "    WHEN 'vw_producto_costos' THEN 2 "
+                            "    WHEN 'vw_catalogo_costos' THEN 3 "
+                            "    WHEN 'vw_costo_producto' THEN 4 "
+                            "    WHEN 'vw_catalogo_gerente' THEN 5 "
+                            "    ELSE 10 "
+                            "  END, "
+                            "  COUNT(*) ASC, "
+                            "  c.table_name ASC",
+                            (config.schema,),
+                        )
+                        cost_views = [row["table_name"] for row in cur.fetchall()]
+                        if cost_views and not producto_df.empty:
+                            cost_view = cost_views[0].replace('"', '""')
+                            cost_df = fetch(
+                                f'SELECT producto_id, costo FROM {schema}."{cost_view}" ORDER BY producto_id'
+                            )
+                            if not cost_df.empty and {"producto_id", "costo"}.issubset(cost_df.columns):
+                                cost_clean = cost_df[["producto_id", "costo"]].copy()
+                                cost_clean["producto_id"] = pd.to_numeric(cost_clean["producto_id"], errors="coerce")
+                                cost_clean = cost_clean.dropna(subset=["producto_id"]).drop_duplicates("producto_id")
+                                cost_clean["producto_id"] = cost_clean["producto_id"].astype(int)
+                                producto_df["producto_id"] = pd.to_numeric(producto_df["producto_id"], errors="coerce")
+                                producto_df = producto_df.merge(cost_clean, on="producto_id", how="left")
+                            else:
+                                producto_df["costo"] = float("nan")
+                        else:
+                            producto_df["costo"] = float("nan")
                 else:
                     venta_df = fetch(f"SELECT venta_id, fecha, sucursal_id, cliente_id, total FROM {schema}.venta ORDER BY venta_id")
                     detalle_df = fetch(f"SELECT detalle_id, venta_id, producto_id, cantidad, precio_unitario, descuento FROM {schema}.detalle_venta ORDER BY detalle_id")
@@ -197,11 +239,14 @@ def prepare_baskets(tables: dict[str, pd.DataFrame], config: RulesConfig) -> Pre
         producto["requiere_receta"] = producto["requiere_receta"].map(_parse_bool)
     else:
         producto["requiere_receta"] = False
-    for col in ("precio_venta", "costo"):
-        if col in producto.columns:
-            producto[col] = pd.to_numeric(producto[col], errors="coerce").fillna(0.0)
-        else:
-            producto[col] = 0.0
+    if "precio_venta" in producto.columns:
+        producto["precio_venta"] = pd.to_numeric(producto["precio_venta"], errors="coerce").fillna(0.0)
+    else:
+        producto["precio_venta"] = 0.0
+    if "costo" in producto.columns:
+        producto["costo"] = pd.to_numeric(producto["costo"], errors="coerce")
+    else:
+        producto["costo"] = float("nan")
     for col in ("nombre", "principio_activo", "presentacion", "categoria"):
         if col not in producto.columns:
             producto[col] = ""

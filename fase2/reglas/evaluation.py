@@ -138,17 +138,20 @@ def build_merchandising_proposals(
 
     prod_info: dict[int, dict[str, Any]] = {}
     for row in catalog.itertuples(index=False):
-        precio = float(getattr(row, "precio_venta", 0.0))
-        costo = float(getattr(row, "costo", 0.0))
-        margen = round(precio - costo, 2)
+        precio_raw = getattr(row, "precio_venta", None)
+        costo_raw = getattr(row, "costo", None)
+        precio = float(precio_raw) if precio_raw is not None and pd.notna(precio_raw) else None
+        costo = float(costo_raw) if costo_raw is not None and pd.notna(costo_raw) else None
+        margen = round(precio - costo, 2) if (precio is not None and costo is not None) else None
         prod_info[int(row.producto_id)] = {
             "producto_id": int(row.producto_id),
             "nombre": str(getattr(row, "nombre", f"Producto {row.producto_id}")),
             "presentacion": str(getattr(row, "presentacion", "")),
             "categoria": str(getattr(row, "categoria", "")),
-            "precio_venta": round(precio, 2),
-            "costo": round(costo, 2),
+            "precio_venta": round(precio, 2) if precio is not None else None,
+            "costo": round(costo, 2) if costo is not None else None,
             "margen_unitario": margen,
+            "margen_disponible": margen is not None,
             "requiere_receta": bool(getattr(row, "requiere_receta", False)),
         }
 
@@ -185,10 +188,19 @@ def build_merchandising_proposals(
         items = [prod_info[pid] for pid in pair_key if pid in prod_info]
         if not items:
             continue
-        precio_conjunto = round(sum(i["precio_venta"] for i in items), 2)
-        costo_conjunto = round(sum(i["costo"] for i in items), 2)
-        margen_conjunto = round(precio_conjunto - costo_conjunto, 2)
-        margen_pct = round((margen_conjunto / precio_conjunto) * 100.0, 2) if precio_conjunto > 0 else 0.0
+        all_prices = all(i["precio_venta"] is not None for i in items)
+        all_costs = all(i["costo"] is not None for i in items)
+        precio_conjunto = round(sum(float(i["precio_venta"]) for i in items), 2) if all_prices else None
+        if all_prices and all_costs and precio_conjunto is not None:
+            costo_conjunto: float | None = round(sum(float(i["costo"]) for i in items), 2)
+            margen_conjunto: float | None = round(precio_conjunto - costo_conjunto, 2)
+            margen_pct: float | None = round((margen_conjunto / precio_conjunto) * 100.0, 2) if precio_conjunto > 0 else 0.0
+            margen_disponible = True
+        else:
+            costo_conjunto = None
+            margen_conjunto = None
+            margen_pct = None
+            margen_disponible = False
         any_rx = any(i["requiere_receta"] for i in items)
         names_label = " + ".join(i["nombre"] for i in items)
         tipo_prop = (
@@ -220,6 +232,7 @@ def build_merchandising_proposals(
                 "costo_conjunto_q": costo_conjunto,
                 "margen_unitario_conjunto_q": margen_conjunto,
                 "margen_pct": margen_pct,
+                "margen_disponible": margen_disponible,
                 "requiere_receta_alguno": any_rx,
             }
         )

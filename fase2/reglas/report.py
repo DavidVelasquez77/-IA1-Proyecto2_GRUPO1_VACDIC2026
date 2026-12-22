@@ -111,17 +111,35 @@ def build_markdown_report(
             f"confianza = **{p['confianza_principal']:.4f}** ({p['confianza_principal']*100:.2f} %), "
             f"lift = **{p['lift']:.4f}**."
         )
-        lines.append(
-            f"- **Economía del combo (por unidad de cada producto):** "
-            f"precio conjunto **Q {p['precio_conjunto_q']:.2f}**, costo conjunto **Q {p['costo_conjunto_q']:.2f}**, "
-            f"**margen conjunto Q {p['margen_unitario_conjunto_q']:.2f}** (**{p['margen_pct']:.2f} %**)."
+        precio_conj_txt = (
+            f"Q {p['precio_conjunto_q']:.2f}" if p.get("precio_conjunto_q") is not None else "no disponible"
         )
+        if p.get("costo_conjunto_q") is not None and p.get("margen_unitario_conjunto_q") is not None:
+            econ_txt = (
+                f"precio conjunto **{precio_conj_txt}**, costo conjunto **Q {p['costo_conjunto_q']:.2f}**, "
+                f"**margen conjunto Q {p['margen_unitario_conjunto_q']:.2f}** (**{p['margen_pct']:.2f} %**)."
+            )
+        else:
+            econ_txt = (
+                f"precio conjunto **{precio_conj_txt}**, costo conjunto **no disponible**, "
+                "**margen no disponible**."
+            )
+        lines.append(f"- **Economía del combo (por unidad de cada producto):** {econ_txt}")
         lines.append("- **Desglose de productos:**")
         for prod in p["productos"]:
             receta_txt = "requiere receta" if prod["requiere_receta"] else "venta libre OTC"
+            precio_u_txt = (
+                f"Q {prod['precio_venta']:.2f}" if prod.get("precio_venta") is not None else "no disponible"
+            )
+            if prod.get("costo") is not None and prod.get("margen_unitario") is not None:
+                prod_econ = (
+                    f"precio {precio_u_txt}, costo Q {prod['costo']:.2f}, "
+                    f"**margen unitario Q {prod['margen_unitario']:.2f}**"
+                )
+            else:
+                prod_econ = f"precio {precio_u_txt}, costo no disponible, **margen no disponible**"
             lines.append(
-                f"  - ID `{prod['producto_id']}` · **{prod['nombre']}** ({prod['presentacion']}, {receta_txt}): "
-                f"precio Q {prod['precio_venta']:.2f}, costo Q {prod['costo']:.2f}, **margen unitario Q {prod['margen_unitario']:.2f}**."
+                f"  - ID `{prod['producto_id']}` · **{prod['nombre']}** ({prod['presentacion']}, {receta_txt}): {prod_econ}."
             )
         lines.append("")
 
@@ -168,13 +186,22 @@ def write_reports(
         f"<td>{r['soporte']:.4f}</td><td>{r['confianza']:.4f}</td><td>{r['lift']:.4f}</td></tr>"
         for i, r in enumerate(reglas_payload["reglas"], start=1)
     )
+    def _fmt_q(val: Any) -> str:
+        return f"Q {val:.2f}" if val is not None else "no disponible"
+
+    def _fmt_margin(p: dict[str, Any]) -> str:
+        if p.get("margen_unitario_conjunto_q") is not None and p.get("margen_pct") is not None:
+            return f"Q {p['margen_unitario_conjunto_q']:.2f} ({p['margen_pct']:.2f}%)"
+        return "no disponible"
+
     props_html = "".join(
         f"<section><h3>{html.escape(p['titulo'])}</h3>"
         f"<p><strong>Estrategia:</strong> {html.escape(p['accion_comercial'])}<br>"
         f"<strong>Soporte:</strong> {p['soporte']:.4f} · <strong>Confianza:</strong> {p['confianza_principal']:.4f} · "
         f"<strong>Lift:</strong> {p['lift']:.4f}<br>"
-        f"<strong>Precio conjunto:</strong> Q {p['precio_conjunto_q']:.2f} · <strong>Costo:</strong> Q {p['costo_conjunto_q']:.2f} · "
-        f"<strong>Margen conjunto:</strong> Q {p['margen_unitario_conjunto_q']:.2f} ({p['margen_pct']:.2f}%)</p></section>"
+        f"<strong>Precio conjunto:</strong> {_fmt_q(p.get('precio_conjunto_q'))} · "
+        f"<strong>Costo:</strong> {_fmt_q(p.get('costo_conjunto_q'))} · "
+        f"<strong>Margen conjunto:</strong> {_fmt_margin(p)}</p></section>"
         for p in metrics_payload.get("propuestas_comerciales", [])
     )
     html_doc = f"""<!doctype html>
