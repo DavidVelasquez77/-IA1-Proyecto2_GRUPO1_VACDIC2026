@@ -1,5 +1,5 @@
-# Corrida integrada (#22): limpieza, pronóstico y abandono reales; compras y reglas siguen
-# simulados hasta que #32 y #18 publiquen su comando. Requiere FASE2_DATABASE_URL
+# Corrida integrada (#22): limpieza, pronóstico, reglas y abandono reales; compras sigue
+# simulada hasta que #32 publique su comando. Requiere FASE2_DATABASE_URL
 # apuntando a una copia de Farmacia (por ejemplo, la cargada con db/farmacia/paquete/).
 # Para otra base o corte basta con cambiar la variable y este YAML, sin tocar código.
 # La cadena de conexión NO va aquí: se lee de la variable indicada en url_env.
@@ -16,7 +16,7 @@ origen:
     ventas_completas: false
     inventario_disponibilidad_verificada: false
   practica:
-    directorio: fase2/docs/muestras/limpia   # Cambiar por la carpeta practica/ del paquete
+    directorio: db/practica   # CSV de práctica del paquete oficial
     formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]
 
 salida:
@@ -53,15 +53,15 @@ etapas:
       atipico_factor_iqr: 3.0                           # R21: límite Q3 + k·IQR
       atipico_veces_mediana: 5.0                        # R21: y al menos k veces la mediana
   pronostico:
-    modo: real                          # David (#23); el runner valida el CSV contra el contrato de #17
+    modo: real                          # David (#23, #33); el runner valida el CSV contra el contrato de #17
     comando: [python, -m, fase2.pronostico]
     usa_postgres: true
     depende_de: [limpieza]
     timeout_s: 900
-    salidas_obligatorias: [pronostico_compras.csv, metricas_pronostico.csv, reporte-quiebres-pronostico.html]
+    salidas_obligatorias: [pronostico_compras.csv, metricas_pronostico.csv, metricas_pronostico_serie.csv, candidatos_estacionalidad.csv, reporte-quiebres-pronostico.html]
     parametros:
       horizonte_semanas: 4
-      modelos: [ingenuo, ridge, bosque_aleatorio]
+      modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
       modelo_elegido: auto
       respaldo_ingenuo: true
       historia_minima_semanas: 12
@@ -73,20 +73,36 @@ etapas:
         arboles: 50
         profundidad_maxima: 8
         semilla: 23
+      sarima:
+        orden: [1, 0, 0]
+        orden_estacional: [1, 0, 0, 52]
+        ciclos_estacionales_minimos: 2
+        iteraciones_maximas: 50
+        periodos_candidatos: [4, 13, 26, 52]
+        cortes_validacion_interna: 3
+        mejora_minima_temporal_pct: 10.0
+        seleccion_min_n_comun: 12
+        seleccion_min_proporcion_comun: 0.5
   compras:
     modo: simulada                      # Gahel (#32)
     fixture_dir: tests/fixtures/pipeline/compras
     depende_de: [pronostico]
     salidas_obligatorias: ["*.csv", sin_correspondencia.csv]
   reglas:
-    modo: simulada                      # Gahel (#18)
-    fixture_dir: tests/fixtures/pipeline/reglas
+    modo: real                          # Gahel (#18): lee las vistas de db/roles.sql
+    comando: [python, -m, fase2.reglas]
+    usa_postgres: true
     depende_de: [limpieza]
     salidas_obligatorias: [reglas.json, metrics.json]
     parametros:
+      reglas_version: "reglas-v1.0.0"
+      algoritmo: fpgrowth
       min_support: 0.01
-      min_confidence: 0.2
+      min_confidence: 0.20
       min_lift: 1.0
+      max_len: 3
+      top_k: 5
+      semanas_evaluacion: 5
   abandono:
     modo: real                          # Diego (#19); requiere requirements-abandono.txt
     comando: [python, -m, fase2.abandono]
