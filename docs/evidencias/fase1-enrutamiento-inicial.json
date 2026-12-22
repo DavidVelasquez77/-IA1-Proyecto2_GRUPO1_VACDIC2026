@@ -1,0 +1,476 @@
+[
+  {
+    "id": "medicina-1",
+    "estado": "incorrecto",
+    "herramientas": [
+      "medicina__revisar_existencias"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "medicina__revisar_existencias",
+        "estado": "fallo",
+        "error": "rechazo_autenticacion"
+      }
+    ]
+  },
+  {
+    "id": "medicina-2",
+    "estado": "incorrecto",
+    "herramientas": [
+      "medicina__verificar_interacciones"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "medicina__verificar_interacciones",
+        "estado": "fallo",
+        "error": "error_mcp"
+      }
+    ]
+  },
+  {
+    "id": "medicina-3",
+    "estado": "correcto",
+    "herramientas": [
+      "medicina__verificar_interacciones"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "medicina__verificar_interacciones",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "medicina-4",
+    "estado": "correcto",
+    "herramientas": [
+      "medicina__verificar_interacciones"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "medicina__verificar_interacciones",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "medicina-5",
+    "estado": "correcto",
+    "herramientas": [
+      "medicina__diagnosticar"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "medicina__diagnosticar",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "medicina-6",
+    "estado": "incorrecto",
+    "herramientas": [
+      "medicina__diagnosticar"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "medicina__diagnosticar",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "soporte-1",
+    "estado": "correcto",
+    "herramientas": [
+      "soporte__buscar_producto"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__buscar_producto",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "soporte-2",
+    "estado": "correcto",
+    "herramientas": [
+      "soporte__buscar_producto"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__buscar_producto",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "soporte-3",
+    "estado": "correcto",
+    "herramientas": [
+      "soporte__consultar_precio"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_precio",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "soporte-4",
+    "estado": "correcto",
+    "herramientas": [
+      "soporte__consultar_precio"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_precio",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "soporte-5",
+    "estado": "correcto",
+    "herramientas": [
+      "soporte__consultar_politica"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_politica",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "soporte-6",
+    "estado": "correcto",
+    "herramientas": [
+      "soporte__consultar_politica"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_politica",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "marketing-1",
+    "estado": "correcto",
+    "herramientas": [
+      "marketing__productos_relacionados"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "marketing__productos_relacionados",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "marketing-2",
+    "estado": "correcto",
+    "herramientas": [
+      "marketing__productos_relacionados"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "marketing__productos_relacionados",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "marketing-3",
+    "estado": "incorrecto",
+    "herramientas": [
+      "marketing__describir_segmento"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "marketing__describir_segmento",
+        "estado": "fallo",
+        "error": "error_mcp"
+      }
+    ]
+  },
+  {
+    "id": "marketing-4",
+    "estado": "incorrecto",
+    "herramientas": [
+      "marketing__segmento_de_cliente"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "marketing__segmento_de_cliente",
+        "estado": "fallo",
+        "error": "error_mcp"
+      }
+    ]
+  },
+  {
+    "id": "marketing-5",
+    "estado": "correcto",
+    "herramientas": [
+      "marketing__riesgo_abandono"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "marketing__riesgo_abandono",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "marketing-6",
+    "estado": "correcto",
+    "herramientas": [
+      "marketing__clientes_en_riesgo"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "marketing__clientes_en_riesgo",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "base_datos-1",
+    "estado": "correcto",
+    "herramientas": [
+      "base_datos__listar_vistas"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "base_datos__listar_vistas",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "base_datos-2",
+    "estado": "correcto",
+    "herramientas": [
+      "base_datos__describir_vista"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "base_datos__describir_vista",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "base_datos-3",
+    "estado": "correcto",
+    "herramientas": [
+      "base_datos__describir_vista"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "base_datos__describir_vista",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "base_datos-4",
+    "estado": "correcto",
+    "herramientas": [
+      "base_datos__consultar"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "base_datos__consultar",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "base_datos-5",
+    "estado": "correcto",
+    "herramientas": [
+      "base_datos__consultar"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "base_datos__consultar",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "base_datos-6",
+    "estado": "correcto",
+    "herramientas": [
+      "base_datos__explicar_consulta"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "base_datos__explicar_consulta",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "citas-1",
+    "estado": "correcto",
+    "herramientas": [
+      "citas__listar_servicios"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "citas__listar_servicios",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "citas-2",
+    "estado": "correcto",
+    "herramientas": [
+      "citas__consultar_disponibilidad"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "citas__consultar_disponibilidad",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "citas-3",
+    "estado": "incorrecto",
+    "herramientas": [
+      "citas__consultar_disponibilidad"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "citas__consultar_disponibilidad",
+        "estado": "fallo",
+        "error": "error_mcp"
+      }
+    ]
+  },
+  {
+    "id": "citas-4",
+    "estado": "correcto",
+    "herramientas": [
+      "citas__mis_citas"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "citas__mis_citas",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "citas-5",
+    "estado": "correcto",
+    "herramientas": [
+      "citas__listar_servicios"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "citas__listar_servicios",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "citas-6",
+    "estado": "correcto",
+    "herramientas": [
+      "citas__consultar_disponibilidad"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "citas__consultar_disponibilidad",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "sin-llamada-1",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-2",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-3",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-4",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-5",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-6",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-7",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-8",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "sin-llamada-9",
+    "estado": "correcto",
+    "herramientas": [],
+    "resultados_mcp": []
+  }
+]

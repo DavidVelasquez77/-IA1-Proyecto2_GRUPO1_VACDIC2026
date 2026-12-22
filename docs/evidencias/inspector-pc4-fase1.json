@@ -1,0 +1,111 @@
+{
+  "inspector": "1.0.9",
+  "rol": "gerente",
+  "resultados": {
+    "medicina": {
+      "tools/list": [
+        "diagnosticar",
+        "recomendar_medicamento",
+        "verificar_interacciones",
+        "revisar_existencias",
+        "sugerir_alternativa"
+      ],
+      "resources/list": [
+        "medicina://enfermedades",
+        "medicina://signos-alarma"
+      ],
+      "resources/templates/list": [
+        "medicina://medicamentos/{principio_activo}"
+      ],
+      "prompts/list": [
+        "consulta_paciente",
+        "revisar_tratamiento"
+      ]
+    },
+    "soporte": {
+      "tools/list": [
+        "buscar_en_internet",
+        "buscar_producto",
+        "consultar_politica",
+        "consultar_precio",
+        "reindexar_catalogo"
+      ],
+      "resources/list": [
+        "soporte://documentos",
+        "soporte://indice"
+      ],
+      "resources/templates/list": [
+        "soporte://documentos/{id}"
+      ],
+      "prompts/list": [
+        "atencion_cliente",
+        "comparar_productos"
+      ]
+    },
+    "marketing": {
+      "tools/list": [
+        "productos_relacionados",
+        "evaluar_k",
+        "segmentar_clientes",
+        "describir_segmento",
+        "segmento_de_cliente",
+        "riesgo_abandono",
+        "clientes_en_riesgo",
+        "proponer_campana"
+      ],
+      "resources/list": [
+        "marketing://variables",
+        "marketing://segmentacion/actual",
+        "marketing://modelos/abandono",
+        "marketing://reglas-asociacion"
+      ],
+      "resources/templates/list": [
+        "marketing://segmentos/{id}"
+      ],
+      "prompts/list": [
+        "plan_de_campanas",
+        "explicar_segmentacion",
+        "plan_de_retencion"
+      ]
+    },
+    "base_datos": {
+      "tools/list": [
+        "consultar",
+        "describir_vista",
+        "explicar_consulta",
+        "listar_vistas"
+      ],
+      "resources/list": [
+        "bd://vistas"
+      ],
+      "resources/templates/list": [
+        "bd://vistas/{nombre}"
+      ],
+      "prompts/list": [
+        "pregunta_a_sql"
+      ]
+    },
+    "citas": {
+      "tools/list": [
+        "listar_servicios",
+        "consultar_disponibilidad",
+        "mis_citas",
+        "agenda_sucursal",
+        "agendar_cita",
+        "cancelar_cita",
+        "registrar_asistencia"
+      ],
+      "resources/list": [
+        "citas://servicios",
+        "citas://politica-cancelacion"
+      ],
+      "resources/templates/list": [
+        "citas://agenda/{sucursal}/{fecha}"
+      ],
+      "prompts/list": [
+        "agendar_guiado",
+        "resumen_agenda"
+      ]
+    }
+  }
+}

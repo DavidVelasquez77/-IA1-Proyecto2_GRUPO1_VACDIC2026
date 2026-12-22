@@ -17,3 +17,7 @@ py -3.14 -m unittest discover -s tests -v
 ```
 
 Los valores de red y los fixtures son ficticios. Los secretos y esquemas completos de cada servidor se acuerdan con sus responsables.
+
+## Manuales y evidencias
+
+[Manual de usuario](docs/manual-usuario.md) · [Manual técnico](docs/manual-tecnico.md) · [Evaluación del agente](docs/evidencias/fase1-evaluacion.md) · [MCP Inspector](docs/evidencias/fase1-inspector.md)

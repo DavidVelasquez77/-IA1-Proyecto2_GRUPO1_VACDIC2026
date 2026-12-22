@@ -1,0 +1,216 @@
+[
+  {
+    "name": "medicina",
+    "valid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": false,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "structuredContent",
+        "isError"
+      ]
+    },
+    "invalid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": true,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "isError"
+      ]
+    },
+    "resource": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "contents"
+      ]
+    },
+    "prompt": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "description",
+        "messages"
+      ]
+    }
+  },
+  {
+    "name": "soporte",
+    "valid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "structuredContent"
+      ]
+    },
+    "invalid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": true,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "isError"
+      ]
+    },
+    "resource": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "contents",
+        "ttlMs",
+        "cacheScope"
+      ]
+    },
+    "prompt": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "description",
+        "messages"
+      ]
+    }
+  },
+  {
+    "name": "marketing",
+    "valid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "content"
+      ]
+    },
+    "invalid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": true,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "isError"
+      ]
+    },
+    "resource": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "contents"
+      ]
+    },
+    "prompt": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "messages"
+      ]
+    }
+  },
+  {
+    "name": "base_datos",
+    "valid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "structuredContent"
+      ]
+    },
+    "invalid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": true,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "isError"
+      ]
+    },
+    "resource": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "contents",
+        "ttlMs",
+        "cacheScope"
+      ]
+    },
+    "prompt": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "description",
+        "messages"
+      ]
+    }
+  },
+  {
+    "name": "citas",
+    "valid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": false,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "structuredContent",
+        "isError"
+      ]
+    },
+    "invalid": {
+      "exit": 0,
+      "parsed": true,
+      "isError": true,
+      "protocolError": false,
+      "keys": [
+        "content",
+        "isError"
+      ]
+    },
+    "resource": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "contents"
+      ]
+    },
+    "prompt": {
+      "exit": 0,
+      "parsed": true,
+      "isError": null,
+      "protocolError": false,
+      "keys": [
+        "description",
+        "messages"
+      ]
+    }
+  }
+]

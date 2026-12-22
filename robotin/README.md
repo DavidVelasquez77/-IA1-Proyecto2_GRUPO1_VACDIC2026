@@ -1,5 +1,20 @@
 # Robotín local para issues #12 y #34
 
+## Usar Claude como modelo
+
+Claude es una opción de pago para el agente. La clave se guarda en el archivo privado de entorno de PC4. Abra `%LOCALAPPDATA%\Robotin\issue12.env` y complete `ANTHROPIC_API_KEY` con su clave de la API de Anthropic. Mantenga `ROBOTIN_LLM_PROVIDER=claude` y ajuste `ANTHROPIC_MODEL` si desea otro modelo disponible. La configuración inicial usa `claude-sonnet-5-6`.
+
+Sin clave, Robotín utiliza Ollama y lo indica en la barra lateral. Con la clave, las preguntas y resultados de herramientas incluidos en el contexto se envían a la API de Anthropic. Las llamadas pueden generar costos.
+
+Después de guardar el archivo, desde la raíz del repositorio recree Robotín para cargar el entorno.
+
+```powershell
+$envFile = Join-Path $env:LOCALAPPDATA 'Robotin\issue12.env'
+docker compose --env-file $envFile -f robotin/compose.pc4.yml up -d --build --no-deps robotin
+```
+
+No comparta la clave por el chat ni la agregue a Git. Consulte la [integración de LangChain](https://reference.langchain.com/python/langchain-anthropic/chat_models/ChatAnthropic) y los [modelos disponibles](https://platform.claude.com/docs/en/models/overview).
+
 Esta carpeta contiene el primer cliente ejecutable de Robotín y cinco servidores MCP de demostración. Todo resultado de esos servidores es ficticio. Los simuladores no hacen consultas SQL, no llaman servicios externos y no representan recomendaciones médicas.
 
 ## Memoria local de conversación (#34)

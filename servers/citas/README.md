@@ -99,12 +99,14 @@ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8005/mcp --transport 
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8005/mcp --transport http \
   --header "Authorization: Bearer $TOKEN" --header "Origin: http://pc4-david.tailnet.example:8501" \
   --method tools/call --tool-name consultar_disponibilidad \
-  --tool-arg servicio=toma_presion --tool-arg sucursal=1 --tool-arg fecha=2026-12-22
+  --tool-arg servicio=presion --tool-arg sucursal=1 --tool-arg fecha=2026-12-28
 ```
+
+El paquete oficial actual de `db/citas/paquete/02_datos_ejemplo.sql` usa los IDs `presion`, `glucosa`, `asesoria` y `vacunacion`; vacunación solo aplica a sucursales 1 y 3. Para PC4, llama a `listar_servicios` antes de consultar disponibilidad y verifica si se devuelve `2026-12-28T10:00:00-06:00`; si no, registra el horario ocupado y usa uno que el MCP haya devuelto. La herramienta recibe la fecha `2026-12-28`; la hora se compara con sus `espacios` de respuesta. Mantén la prueba en lectura porque el modo OAuth envía invitaciones al confirmar.
 
 * `Origin` debe ser uno de `ALLOWED_ORIGINS`; si no, la respuesta es 403. Sin token o con un token vencido, 401. El token dura 5 minutos.
 * Para la interfaz gráfica: `npx @modelcontextprotocol/inspector`, transporte *Streamable HTTP*, URL `http://127.0.0.1:8005/mcp` y los dos encabezados anteriores.
-* Evidencia generada con este recorrido: [`evidencias/inspector-cli-salida.txt`](evidencias/inspector-cli-salida.txt) (calendario simulado, tokens omitidos). Incluye listas de tools, recursos y prompts por rol, llamadas válidas, fecha inválida (`VALIDATION_ERROR`), traslape (`HORARIO_NO_DISPONIBLE`), cita ajena (`CITA_NO_ENCONTRADA`), otra sucursal (`FORBIDDEN_SCOPE`), escritura del gerente (`FORBIDDEN_ROLE`), 401 sin token y 403 con `Origin` no permitido. La prueba con Google real está en [`evidencias/oauth-prueba-real.md`](evidencias/oauth-prueba-real.md).
+* La evidencia ya fusionada en [`evidencias/inspector-cli-salida.txt`](evidencias/inspector-cli-salida.txt) (tokens omitidos, calendario simulado) contiene listas de tools, recursos y prompts por rol, llamadas válidas y casos negativos; [`evidencias/12-citas-cancelada.jpg`](evidencias/12-citas-cancelada.jpg), [`evidencias/13-citas-invitacion.jpg`](evidencias/13-citas-invitacion.jpg) y [`evidencias/oauth-prueba-real.md`](evidencias/oauth-prueba-real.md) conservan evidencia de Calendar. La salida de Inspector usa el catálogo anterior (`toma_presion`, `consulta_nutricion`), así que se conserva como histórica y no se atribuye al paquete actual. No hace falta volver a pedir evidencia general; queda pendiente actualizar la llamada de lectura remota con los IDs oficiales actuales.
 * Recorrido sugerido para la evidencia: `listar_servicios` → `consultar_disponibilidad` → `agendar_cita` → `mis_citas` → `cancelar_cita` con el cliente 15. Repetir con un token de farmacéutico de otra sucursal (`FORBIDDEN_SCOPE`) y de gerente (`FORBIDDEN_ROLE` al escribir). En las capturas, ocultar el token, los IDs de calendario y los correos.
 
 ## 6. Pruebas

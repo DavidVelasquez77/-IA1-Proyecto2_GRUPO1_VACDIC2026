@@ -8,6 +8,9 @@ robotin/.env.*
 robotin/.streamlit/secrets.toml
 *.log
 *.jsonl
+!/eval/enrutamiento.jsonl
+!/eval/precios-y-privacidad.jsonl
+!/eval/encadenamiento.jsonl
 __pycache__/
 *.py[cod]
 .venv/

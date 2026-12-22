@@ -1,0 +1,30 @@
+{
+  "tipo": "modelo_herramientas_medicina",
+  "error": null,
+  "eventos": [
+    {
+      "card": "medicina",
+      "capability": "diagnosticar",
+      "outcome": "ok",
+      "error_code": null
+    },
+    {
+      "card": "medicina",
+      "capability": "recomendar_medicamento",
+      "outcome": "ok",
+      "error_code": null
+    },
+    {
+      "card": "medicina",
+      "capability": "revisar_existencias",
+      "outcome": "ok",
+      "error_code": null
+    },
+    {
+      "card": "medicina",
+      "capability": "sugerir_alternativa",
+      "outcome": "fallo",
+      "error_code": "error_mcp"
+    }
+  ]
+}
