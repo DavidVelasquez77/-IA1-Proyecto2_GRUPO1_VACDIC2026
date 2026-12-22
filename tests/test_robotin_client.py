@@ -93,6 +93,7 @@ class AuthTests(unittest.TestCase):
         self.assertNotIn("sucursal_id", claims)
         self.assertEqual(claims["exp"] - claims["iat"], 300)
         self.assertEqual(observed["connection"].cursor_value.parameters, ("cliente27",))
+        self.assertIn("FROM farmacia.vw_auth_usuarios", observed["connection"].cursor_value.query)
         self.assertIn("WHERE usuario = %s", AUTH_QUERY)
 
     def test_bad_password_and_expired_session(self):

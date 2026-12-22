@@ -71,6 +71,34 @@ La configuración DEMO declara, como supuestos sintéticos, el intervalo complet
 
 Promociones, eventos y reportes epidemiológicos no se incluyen como predictores porque el esquema no registra cuándo se publicaron. Se conservan como evidencia retrospectiva de los quiebres. El inventario usa la última foto fechada al corte como un mismo punto de partida para los cuatro horizontes. `nivel_servicio: 0.95`, `plazo_reposicion_semanas: 2` y el mínimo de dos errores para estimar sigma son supuestos de esta demo, no política aprobada. Sin pronóstico completo, foto disponible o dos errores históricos a un paso, `cantidad_sugerida_total_4_semanas` queda vacía y el motivo se registra en `compras_estado.csv`. El esquema no identifica moneda; confirmar con Diego antes de mostrar importes como quetzales.
 
+### Lectura con el rol `robotin_gerente`
+
+La extracción real usa únicamente las vistas autorizadas en `db/roles.sql`: `vw_ventas_resumen`, `vw_detalle_ventas`, `vw_catalogo_farmaceutico`, `vw_sucursales_publicas`, `vw_inventario_historico`, `vw_promociones`, `vw_abastecimiento`, `vw_eventos_sucursal` y `vw_reporte_epidemiologico`. `vw_ventas_resumen` conserva un encabezado por `venta_id`; `vw_detalle_ventas` aporta líneas y el lector no selecciona `total_venta`, por lo que el encabezado no se suma una vez por cada detalle. La dimensión de laboratorios se deriva del catálogo y se valida como única por `laboratorio_id`. `costo` y `fecha_apertura` no participan en cálculos del pronóstico y no se seleccionan.
+
+Verificación local del 21-12-2026: la copia aislada ya contenía el esquema base; se aplicó `db/roles.sql` con contraseñas desechables que no salieron de la ejecución y se corrió el módulo usando `FASE2_DATABASE_URL` para `robotin_gerente`. Ridge quedó elegido, con MAE 1.332825 frente a 1.511295 de la referencia ingenua: mejora de 11.81 %, por debajo de la meta de 15 %. El CSV de compras conservó 8 columnas y 304 filas; 260 filas contienen total sugerido y las demás dejan el dato vacío. Los artefactos quedaron fuera del repositorio en `%LOCALAPPDATA%\Robotin\issue23-output-robotin-gerente-2026-12-21`. Esta corrida valida la Fase 2 con una copia sintética; no demuestra acceso remoto a la Farmacia de PC2 ni reemplaza la prueba con la base nueva del tutor.
+
+### Repetir solo pronóstico en una base real (Bruce · PC2)
+
+Usa una conexión privada con el rol de solo lectura `robotin_gerente`; `robotin_auth` se reserva para iniciar sesión en Robotín y no sirve para el pipeline. No uses `FASE2_DATABASE_URL` de una cuenta administrativa. La configuración de la copia sintética tiene supuestos de cobertura y disponibilidad en `true`, así que crea una copia local conservadora fuera del repositorio y ejecuta directamente el módulo de pronóstico, sin limpiar datos ni correr otras etapas:
+
+```powershell
+$python = 'python' # activa antes el entorno de Bruce instalado desde requirements-fase2.txt
+$runTag = Get-Date -Format 'yyyyMMdd-HHmmss'
+$localRoot = Join-Path $env:LOCALAPPDATA 'Robotin'
+New-Item -ItemType Directory -Force -Path $localRoot | Out-Null
+$config = Join-Path $localRoot "pronostico-pc2-$runTag.yaml"
+$salida = Join-Path $localRoot "pronostico-pc2-salida-$runTag"
+Copy-Item -LiteralPath 'fase2/pronostico/config.example.yaml' -Destination $config
+$yaml = Get-Content -LiteralPath $config -Raw
+$yaml = $yaml.Replace('ventas_completas: true', 'ventas_completas: false')
+$yaml = $yaml.Replace('inventario_disponibilidad_verificada: true', 'inventario_disponibilidad_verificada: false')
+Set-Content -LiteralPath $config -Value $yaml -NoNewline -Encoding utf8
+if (-not $env:FASE2_DATABASE_URL) { throw 'Configura FASE2_DATABASE_URL en el entorno privado como robotin_gerente' }
+& $python -m fase2.pronostico --config $config --salida $salida
+```
+
+La salida local conserva el CSV y reporte fuera del repo. Si las fotos no tienen procedencia verificable, la configuración conservadora deja vacías las cantidades de compra; no habilites los supuestos sintéticos para forzar cantidades. La ejecución de PC2 sigue pendiente; la mejora de 11,81 % registrada arriba corresponde únicamente a la copia sintética.
+
 ## Códigos de salida
 
 `0` corrida completa · `2` configuración inválida · `3` fuente inaccesible · `4` una etapa falló · `5` falta una salida obligatoria o el paquete no valida. Con `--solo etapa1,etapa2` se ejecuta un subconjunto, pero nunca se publica paquete.

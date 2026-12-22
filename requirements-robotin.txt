@@ -8,3 +8,5 @@ bcrypt==5.1.0
 PyJWT==2.15.1
 PyYAML==6.0.5
 python-dotenv==1.2.4
+langchain-anthropic==1.9.1
+jsonschema==4.26.0

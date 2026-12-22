@@ -23,27 +23,66 @@ def _week_start(value: Any) -> date:
 
 def _read(cursor: Any, sql: str) -> pd.DataFrame:
     cursor.execute(sql)
-    return pd.DataFrame(cursor.fetchall())
+    rows = cursor.fetchall()
+    if rows:
+        return pd.DataFrame(rows)
+    description = cursor.description or []
+    columns = [column.name if hasattr(column, "name") else column[0] for column in description]
+    return pd.DataFrame(columns=columns)
+
+
+def _laboratory_dimension(catalog: pd.DataFrame) -> pd.DataFrame:
+    """Deriva laboratorios de la vista autorizada y valida la clave dimensional."""
+    columns = ["laboratorio_id", "laboratorio", "tipo_laboratorio"]
+    if not set(columns).issubset(catalog.columns):
+        if catalog.empty:
+            return pd.DataFrame(columns=["laboratorio_id", "nombre", "tipo"])
+        raise ValueError("El catálogo farmacéutico no contiene los campos de laboratorio requeridos")
+    dimension = catalog[columns].copy()
+    if dimension["laboratorio_id"].isna().any():
+        raise ValueError("El catálogo farmacéutico contiene laboratorio_id vacío")
+    conflicts = dimension.groupby("laboratorio_id", dropna=False)[["laboratorio", "tipo_laboratorio"]].nunique(dropna=False)
+    if conflicts.gt(1).any(axis=None):
+        raise ValueError("laboratorio_id no determina un único nombre y tipo en el catálogo farmacéutico")
+    dimension = dimension.drop_duplicates("laboratorio_id").rename(
+        columns={"laboratorio": "nombre", "tipo_laboratorio": "tipo"},
+    )
+    if dimension["laboratorio_id"].duplicated().any():
+        raise ValueError("La dimensión de laboratorios no es única por laboratorio_id")
+    return dimension.reset_index(drop=True)
 
 
 def read_tables(config: ForecastConfig) -> dict[str, pd.DataFrame]:
-    """Lee únicamente tablas analíticas y abre la transacción como solo lectura."""
+    """Lee las vistas analíticas autorizadas y abre la transacción como solo lectura."""
     schema = f'"{config.schema}"'
     try:
         with psycopg.connect(config.database_url(), row_factory=dict_row, connect_timeout=10) as conn:
             with conn.cursor() as cur:
                 cur.execute("SET TRANSACTION READ ONLY")
+                sales = _read(cur, f"SELECT venta_id, fecha, sucursal_id, total FROM {schema}.vw_ventas_resumen ORDER BY venta_id")
+                detail = _read(cur, f"SELECT detalle_id, venta_id, producto_id, cantidad, precio_unitario, descuento FROM {schema}.vw_detalle_ventas ORDER BY detalle_id")
+                catalog = _read(cur, f"SELECT producto_id, nombre, principio_activo, categoria, laboratorio_id, laboratorio, tipo_laboratorio FROM {schema}.vw_catalogo_farmaceutico ORDER BY producto_id")
+                branches = _read(cur, f"SELECT sucursal_id, nombre, region, estado FROM {schema}.vw_sucursales_publicas ORDER BY sucursal_id")
+                inventory = _read(cur, f"SELECT inventario_id, producto_id, sucursal_id, fecha, existencias FROM {schema}.vw_inventario_historico ORDER BY fecha, inventario_id")
+                promotions = _read(cur, f"SELECT promocion_id, producto_id, categoria, sucursal_id, fecha_inicio, fecha_fin, descuento_pct FROM {schema}.vw_promociones ORDER BY promocion_id")
+                supply = _read(cur, f"SELECT abastecimiento_id, laboratorio_id, producto_id, sucursal_id, fecha_pedido, fecha_entrega, cantidad_pedida, cantidad_entregada, estado FROM {schema}.vw_abastecimiento ORDER BY abastecimiento_id")
+                events = _read(cur, f"SELECT evento_id, sucursal_id, tipo, fecha_inicio, fecha_fin FROM {schema}.vw_eventos_sucursal ORDER BY evento_id")
+                epidemiology = _read(cur, f"SELECT reporte_id, region, semana_inicio, casos_ira FROM {schema}.vw_reporte_epidemiologico ORDER BY semana_inicio, reporte_id")
+                if sales["venta_id"].duplicated().any():
+                    raise ValueError("vw_ventas_resumen debe conservar una sola fila por venta_id")
+                if detail["detalle_id"].duplicated().any():
+                    raise ValueError("vw_detalle_ventas debe conservar una sola fila por detalle_id")
                 return {
-                    "ventas": _read(cur, f"SELECT venta_id, fecha, sucursal_id, total FROM {schema}.venta ORDER BY venta_id"),
-                    "detalle": _read(cur, f"SELECT detalle_id, venta_id, producto_id, cantidad, precio_unitario, descuento FROM {schema}.detalle_venta ORDER BY detalle_id"),
-                    "producto": _read(cur, f"SELECT producto_id, nombre, principio_activo, laboratorio_id, categoria, precio_venta, costo FROM {schema}.producto ORDER BY producto_id"),
-                    "laboratorio": _read(cur, f"SELECT laboratorio_id, nombre, tipo FROM {schema}.laboratorio ORDER BY laboratorio_id"),
-                    "sucursal": _read(cur, f"SELECT sucursal_id, nombre, region, fecha_apertura, estado FROM {schema}.sucursal ORDER BY sucursal_id"),
-                    "inventario": _read(cur, f"SELECT inventario_id, producto_id, sucursal_id, fecha, existencias FROM {schema}.inventario ORDER BY fecha, inventario_id"),
-                    "promocion": _read(cur, f"SELECT promocion_id, producto_id, categoria, sucursal_id, fecha_inicio, fecha_fin, descuento_pct FROM {schema}.promocion ORDER BY promocion_id"),
-                    "abastecimiento": _read(cur, f"SELECT abastecimiento_id, laboratorio_id, producto_id, sucursal_id, fecha_pedido, fecha_entrega, cantidad_pedida, cantidad_entregada, estado FROM {schema}.abastecimiento ORDER BY abastecimiento_id"),
-                    "evento": _read(cur, f"SELECT evento_id, sucursal_id, tipo, fecha_inicio, fecha_fin FROM {schema}.evento_sucursal ORDER BY evento_id"),
-                    "epidemiologia": _read(cur, f"SELECT reporte_id, region, semana_inicio, casos_ira FROM {schema}.reporte_epidemiologico ORDER BY semana_inicio, reporte_id"),
+                    "ventas": sales,
+                    "detalle": detail,
+                    "producto": catalog[["producto_id", "nombre", "principio_activo", "laboratorio_id", "categoria"]].copy(),
+                    "laboratorio": _laboratory_dimension(catalog),
+                    "sucursal": branches,
+                    "inventario": inventory,
+                    "promocion": promotions,
+                    "abastecimiento": supply,
+                    "evento": events,
+                    "epidemiologia": epidemiology,
                 }
     except psycopg.Error as exc:
         # No propagar la URL ni el texto que puede incluir datos del driver.
