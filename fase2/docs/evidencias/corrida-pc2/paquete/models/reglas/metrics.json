@@ -1,0 +1,286 @@
+{
+  "schema_version": "1.0.0",
+  "reglas_version": "reglas-v1.0.0",
+  "run_id": "pc2-final-002",
+  "fecha_corte": "2026-11-29",
+  "es_fixture": false,
+  "parametros": {
+    "algoritmo": "fpgrowth",
+    "granularidad": "producto_id",
+    "min_support": 0.01,
+    "min_confidence": 0.2,
+    "min_lift": 1.0,
+    "max_len": 3,
+    "semanas_evaluacion": 5,
+    "solo_un_antecedente_en_consulta_simple": true,
+    "orden": [
+      "lift DESC",
+      "confianza DESC",
+      "soporte DESC",
+      "consecuente_id ASC"
+    ]
+  },
+  "datos": {
+    "ventas_totales_leidas": 6100,
+    "registros_invalidos_excluidos": 0,
+    "lineas_invalidas_excluidas": 0,
+    "canastas_vacias_excluidas": 0,
+    "canastas_anonimas": 2292,
+    "canastas_train": 6089,
+    "canastas_un_item_train": 3638,
+    "canastas_prueba_totales": 11,
+    "canastas_evaluables_prueba": 3,
+    "canastas_insuficientes_un_item_prueba": 8,
+    "total_consultas_evaluadas": 6
+  },
+  "evaluacion_top_5": {
+    "top_k": 5,
+    "acierto_reglas": 1.0,
+    "acierto_top_5_sobre_cubiertas": 1.0,
+    "acierto_baseline_mas_vendidos": 0.833333,
+    "mejora_relativa_pct": 20.0,
+    "cobertura_reglas": 1.0,
+    "consultas_con_candidatos_reglas": 6,
+    "consultas_sin_candidatos_reglas": 0
+  },
+  "resumen_reglas": {
+    "total_reglas_exportadas": 8,
+    "reglas_simples": 8,
+    "reglas_multi_antecedente": 0,
+    "lift_max": 8.044411,
+    "lift_mediana": 5.565447
+  },
+  "baseline_top_10": [
+    {
+      "posicion": 1,
+      "producto_id": 5,
+      "nombre": "Antigripal",
+      "ventas": 1352,
+      "unidades": 1850
+    },
+    {
+      "posicion": 2,
+      "producto_id": 3,
+      "nombre": "Acetaminofén",
+      "ventas": 957,
+      "unidades": 1324
+    },
+    {
+      "posicion": 3,
+      "producto_id": 7,
+      "nombre": "Pañuelos desechables",
+      "ventas": 825,
+      "unidades": 1080
+    },
+    {
+      "posicion": 4,
+      "producto_id": 8,
+      "nombre": "Vitamina C",
+      "ventas": 674,
+      "unidades": 920
+    },
+    {
+      "posicion": 5,
+      "producto_id": 4,
+      "nombre": "Ibuprofeno",
+      "ventas": 611,
+      "unidades": 846
+    },
+    {
+      "posicion": 6,
+      "producto_id": 6,
+      "nombre": "Jarabe para la tos",
+      "ventas": 603,
+      "unidades": 802
+    },
+    {
+      "posicion": 7,
+      "producto_id": 9,
+      "nombre": "Suero oral",
+      "ventas": 574,
+      "unidades": 782
+    },
+    {
+      "posicion": 8,
+      "producto_id": 10,
+      "nombre": "Omeprazol",
+      "ventas": 399,
+      "unidades": 555
+    },
+    {
+      "posicion": 9,
+      "producto_id": 13,
+      "nombre": "Metformina",
+      "ventas": 392,
+      "unidades": 542
+    },
+    {
+      "posicion": 10,
+      "producto_id": 12,
+      "nombre": "Loratadina",
+      "ventas": 381,
+      "unidades": 518
+    }
+  ],
+  "propuestas_comerciales": [
+    {
+      "propuesta_id": 1,
+      "titulo": "Propuesta 1: Suero oral + Multiversina",
+      "accion_comercial": "Combo OTC / Exhibición cruzada directa en anaquel",
+      "productos": [
+        {
+          "producto_id": 9,
+          "nombre": "Suero oral",
+          "presentacion": "sobre 1 L",
+          "categoria": "gastrointestinal",
+          "precio_venta": 9.0,
+          "costo": 3.5,
+          "margen_unitario": 5.5,
+          "margen_disponible": true,
+          "requiere_receta": false
+        },
+        {
+          "producto_id": 18,
+          "nombre": "Multiversina",
+          "presentacion": "tabletas 50 mg x 12",
+          "categoria": "gastrointestinal",
+          "precio_venta": 25.0,
+          "costo": 9.0,
+          "margen_unitario": 16.0,
+          "margen_disponible": true,
+          "requiere_receta": false
+        }
+      ],
+      "regla_principal": "['Multiversina'] -> ['Suero oral']",
+      "soporte": 0.02989,
+      "confianza_principal": 0.758333,
+      "lift": 8.044411,
+      "reglas_asociadas": [
+        {
+          "regla": "['Multiversina'] -> ['Suero oral']",
+          "soporte": 0.02989,
+          "confianza": 0.758333,
+          "lift": 8.044411
+        },
+        {
+          "regla": "['Suero oral'] -> ['Multiversina']",
+          "soporte": 0.02989,
+          "confianza": 0.317073,
+          "lift": 8.044411
+        }
+      ],
+      "precio_conjunto_q": 34.0,
+      "costo_conjunto_q": 12.5,
+      "margen_unitario_conjunto_q": 21.5,
+      "margen_pct": 63.24,
+      "margen_disponible": true,
+      "requiere_receta_alguno": false
+    },
+    {
+      "propuesta_id": 2,
+      "titulo": "Propuesta 2: Vitamina C + Vibranium-C",
+      "accion_comercial": "Combo OTC / Exhibición cruzada directa en anaquel",
+      "productos": [
+        {
+          "producto_id": 8,
+          "nombre": "Vitamina C",
+          "presentacion": "tabletas efervescentes x 10",
+          "categoria": "vitaminas",
+          "precio_venta": 38.0,
+          "costo": 17.0,
+          "margen_unitario": 21.0,
+          "margen_disponible": true,
+          "requiere_receta": false
+        },
+        {
+          "producto_id": 17,
+          "nombre": "Vibranium-C",
+          "presentacion": "tabletas efervescentes x 10",
+          "categoria": "vitaminas",
+          "precio_venta": 45.0,
+          "costo": 20.0,
+          "margen_unitario": 25.0,
+          "margen_disponible": true,
+          "requiere_receta": false
+        }
+      ],
+      "regla_principal": "['Vibranium-C'] -> ['Vitamina C']",
+      "soporte": 0.026113,
+      "confianza_principal": 0.760766,
+      "lift": 6.872851,
+      "reglas_asociadas": [
+        {
+          "regla": "['Vibranium-C'] -> ['Vitamina C']",
+          "soporte": 0.026113,
+          "confianza": 0.760766,
+          "lift": 6.872851
+        },
+        {
+          "regla": "['Vitamina C'] -> ['Vibranium-C']",
+          "soporte": 0.026113,
+          "confianza": 0.235905,
+          "lift": 6.872851
+        }
+      ],
+      "precio_conjunto_q": 83.0,
+      "costo_conjunto_q": 37.0,
+      "margen_unitario_conjunto_q": 46.0,
+      "margen_pct": 55.42,
+      "margen_disponible": true,
+      "requiere_receta_alguno": false
+    },
+    {
+      "propuesta_id": 3,
+      "titulo": "Propuesta 3: Antigripal + Pañuelos desechables",
+      "accion_comercial": "Combo OTC / Exhibición cruzada directa en anaquel",
+      "productos": [
+        {
+          "producto_id": 5,
+          "nombre": "Antigripal",
+          "presentacion": "sobres x 10",
+          "categoria": "antigripal",
+          "precio_venta": 35.0,
+          "costo": 16.0,
+          "margen_unitario": 19.0,
+          "margen_disponible": true,
+          "requiere_receta": false
+        },
+        {
+          "producto_id": 7,
+          "nombre": "Pañuelos desechables",
+          "presentacion": "caja x 100",
+          "categoria": "cuidado personal",
+          "precio_venta": 14.0,
+          "costo": 6.0,
+          "margen_unitario": 8.0,
+          "margen_disponible": true,
+          "requiere_receta": false
+        }
+      ],
+      "regla_principal": "['Pañuelos desechables'] -> ['Antigripal']",
+      "soporte": 0.1281,
+      "confianza_principal": 0.945455,
+      "lift": 4.258042,
+      "reglas_asociadas": [
+        {
+          "regla": "['Pañuelos desechables'] -> ['Antigripal']",
+          "soporte": 0.1281,
+          "confianza": 0.945455,
+          "lift": 4.258042
+        },
+        {
+          "regla": "['Antigripal'] -> ['Pañuelos desechables']",
+          "soporte": 0.1281,
+          "confianza": 0.576923,
+          "lift": 4.258042
+        }
+      ],
+      "precio_conjunto_q": 49.0,
+      "costo_conjunto_q": 22.0,
+      "margen_unitario_conjunto_q": 27.0,
+      "margen_pct": 55.1,
+      "margen_disponible": true,
+      "requiere_receta_alguno": false
+    }
+  ]
+}

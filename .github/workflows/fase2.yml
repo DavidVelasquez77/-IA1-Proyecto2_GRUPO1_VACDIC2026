@@ -22,9 +22,11 @@ jobs:
       - name: Probar pipeline, pronóstico SARIMA y contratos de análisis
         run: >-
           python -m unittest -v
-          tests.test_pipeline_runner tests.test_pipeline_contract
+          tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion
           tests.test_fase2_pronostico tests.test_fase2_sarima tests.test_fase2_reglas
           tests.test_abandono_design_contracts tests.test_reglas_asociacion_contracts
+      - name: Ejecutar pruebas de limpieza por regla
+        run: python -m pytest tests/test_limpieza.py -v
       - name: Correr el ejemplo con etapas simuladas
         run: python -m fase2.pipeline --config fase2/config.example.yaml --run-id ci-ejemplo
       - name: Probar órdenes de compra CSV por proveedor

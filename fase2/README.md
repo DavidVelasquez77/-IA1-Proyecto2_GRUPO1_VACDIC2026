@@ -12,7 +12,7 @@ python -m fase2.pipeline --config fase2/config.example.yaml --validar   # solo v
 python -m fase2.pipeline --config fase2/config.example.yaml             # corre todas las etapas
 ```
 
-El ejemplo usa etapas simuladas y no necesita PostgreSQL. Cada corrida crea `salidas/fase2/run-AAAAMMDD-NNN/` con `run.json`, `logs/`, una carpeta por etapa y, si todo terminó bien, `paquete/models/` listo para Marketing.
+El ejemplo usa la limpieza real y las demás etapas simuladas, y no necesita PostgreSQL. Cada corrida crea `salidas/fase2/run-AAAAMMDD-NNN/` con `run.json`, `logs/`, una carpeta por etapa y, si todo terminó bien, `paquete/models/` listo para Marketing.
 
 ## Adaptarlo a tu computadora
 
@@ -44,7 +44,30 @@ Cada dueño cambia **solo su etapa**:
     salidas_obligatorias: [model.onnx, metrics.json]
 ```
 
-El runner invoca `<comando> --config <run>/config.efectiva.yaml --run-dir <run> --salida <run>/<etapa>` y exporta `ROBOTIN_RUN_ID`, `ROBOTIN_FECHA_CORTE` y `ROBOTIN_ZONA_HORARIA`. Una etapa real de `abandono` o `reglas` debe escribir esos `run_id` y `fecha_corte` en su `metrics.json`; si no coinciden, el paquete no se publica. Compras usa el pronóstico, por eso `pronostico` va antes. #33 agrega SARIMA a la comparación temporal del pronóstico. La limpieza real (#22) reemplaza la etapa simulada `limpieza` de la misma forma.
+El runner invoca `<comando> --config <run>/config.efectiva.yaml --run-dir <run> --salida <run>/<etapa>` y exporta `ROBOTIN_RUN_ID`, `ROBOTIN_FECHA_CORTE` y `ROBOTIN_ZONA_HORARIA`. Una etapa real de `abandono` o `reglas` debe escribir esos `run_id` y `fecha_corte` en su `metrics.json`; si no coinciden, el paquete no se publica. Compras usa el pronóstico, por eso `pronostico` va antes. #33 agrega SARIMA a la comparación temporal del pronóstico. La etapa `limpieza` ya es real (#22).
+
+## Limpieza de los CSV de práctica (#22)
+
+`fase2/limpieza/` aplica las reglas R01-R25 de [reglas-calidad.md](docs/reglas-calidad.md) a los cinco CSV de `origen.practica.directorio`. Los archivos originales no se tocan. Todo se lee como texto y se convierte columna por columna, así los IDs no se vuelven flotantes ni los precios pierden decimales.
+
+```bash
+# Dentro del pipeline (configuración de ejemplo): etapa limpieza, modo real.
+python -m fase2.pipeline --config fase2/config.example.yaml
+# Suelta, sobre una carpeta con los CSV de practica/ del paquete:
+python -m fase2.limpieza --entrada /ruta/paquete/practica --salida salidas/limpieza --fecha-corte 2026-11-29
+```
+
+| Salida | Contenido |
+| --- | --- |
+| `datos/<tabla>.csv` | Filas conservadas, con los encabezados del diccionario y valores normalizados. |
+| `cuarentena/<tabla>.csv` | Filas para revisión, con su valor original, `fila_origen`, `regla_id` y `motivo`. |
+| `reporte_calidad.json` / `.md` | Antes y después por tabla, decisiones por regla con llaves y motivo, reglas no evaluadas, huellas SHA-256 y verificación de idempotencia (R25). |
+
+* Cada fila termina en un único destino (`conservada`, `descartada` o `cuarentena`), así que `filas_entrada = conservadas + descartadas + cuarentena`. Las corregidas están incluidas en las conservadas.
+* Las equivalencias de valores (R09 y R16) viven en [limpieza/equivalencias.csv](limpieza/equivalencias.csv); su SHA-256 queda en el reporte. Un parecido entre nombres sin equivalencia declarada solo se reporta.
+* El reporte identifica filas por su llave. Nunca copia nombres, correos ni valores de la tabla `cliente`.
+* Ejemplo con datos ficticios: entrada [tests/fixtures/limpieza/practica/](../tests/fixtures/limpieza/practica/) y salida [docs/muestras/salida-limpieza/](docs/muestras/salida-limpieza/).
+* Códigos: `0` bien, `2` configuración inválida, `3` falta la entrada o un encabezado no coincide (R01, `ESQUEMA_INVALIDO`) y `4` si la segunda pasada no es idempotente.
 
 ## Quiebres, pronóstico y compras (#23)
 
@@ -81,6 +104,23 @@ La configuración DEMO declara, como supuestos sintéticos, el intervalo complet
 
 Promociones, eventos y reportes epidemiológicos no se incluyen como predictores porque el esquema no registra cuándo se publicaron. Se conservan como evidencia retrospectiva de los quiebres. El inventario usa la última foto fechada al corte como un mismo punto de partida para los cuatro horizontes. `nivel_servicio: 0.95`, `plazo_reposicion_semanas: 2` y el mínimo de dos errores para estimar sigma son supuestos de esta demo, no política aprobada. Sin pronóstico completo, foto disponible o dos errores históricos a un paso, `cantidad_sugerida_total_4_semanas` queda vacía y el motivo se registra en `compras_estado.csv`. El esquema no identifica moneda; confirmar con Diego antes de mostrar importes como quetzales.
 
+## Corrida integrada con módulos reales (#22)
+
+`fase2/config.integrado.example.yaml` usa la limpieza real sobre `db/practica`, el pronóstico real de David con SARIMA (#23, #33), las órdenes de compra y las reglas reales de Gahel (#32, #18) y el abandono real de Diego (#19, instalar antes `pip install -r requirements-abandono.txt`). Las cinco etapas son reales; para activarlos basta con cambiar su etapa como en la sección anterior.
+
+```bash
+# Copia local de Farmacia (la de Diego): psql -f db/farmacia/paquete/00_crear_base.sql, luego 01 a 03 sobre la base farmacia.
+export FASE2_DATABASE_URL='postgresql://<usuario>:<clave>@127.0.0.1:<puerto>/farmacia'
+python -m fase2.pipeline --config fase2/config.integrado.example.yaml --run-id integrada-001
+```
+
+El `python` de cada `comando` se busca en el `PATH`: activa el entorno donde instalaste `requirements-fase2.txt`.
+
+* **Validación de contenido.** Cuando una etapa real termina, el runner revisa sus salidas obligatorias y también el contenido de `pronostico_compras.csv` contra el contrato de #17: columnas exactas, `fecha_corte` igual al corte de la corrida, cuatro semanas distintas que empiezan en lunes por producto y sucursal, el total sugerido repetido igual y valores no negativos o vacíos. Si no cumple, la etapa falla con código `5` y compras, que depende de ella, queda omitida.
+* **Paquete.** Además de `paquete/models/` para Marketing, se publica `paquete/reportes/` con el reporte de calidad, el CSV de compras, las métricas y el HTML del pronóstico. `indice.json` registra el `run_id`, las entradas sin secretos (huellas de los CSV de práctica, host y base) y el SHA-256 de cada reporte.
+* **Corrida local de referencia** (copia de Farmacia de `db/farmacia/paquete/`, corte `2026-11-29`): terminó con código `0` en unos 20 s. La limpieza tardó menos de 1 s, el pronóstico 19 s y se generó `pronostico_compras.csv` con 304 filas. La URL de la base no aparece en ningún archivo de la corrida.
+* Con las cinco etapas reales el paquete sale con `es_fixture: false`. Corrida local de referencia (copia de Farmacia con usuario administrador, corte `2026-11-29`): código `0` en unos 27 s. El paquete para #20 sale de una corrida con las cinco etapas reales.
+
 ### Lectura con el rol `robotin_gerente`
 
 La extracción real usa únicamente las vistas autorizadas en `db/roles.sql`: `vw_ventas_resumen`, `vw_detalle_ventas`, `vw_catalogo_farmaceutico`, `vw_sucursales_publicas`, `vw_inventario_historico`, `vw_promociones`, `vw_abastecimiento`, `vw_eventos_sucursal` y `vw_reporte_epidemiologico`. `vw_ventas_resumen` conserva un encabezado por `venta_id`; `vw_detalle_ventas` aporta líneas y el lector no selecciona `total_venta`, por lo que el encabezado no se suma una vez por cada detalle. La dimensión de laboratorios se deriva del catálogo y se valida como única por `laboratorio_id`. `costo` y `fecha_apertura` no participan en cálculos del pronóstico y no se seleccionan.
@@ -116,5 +156,6 @@ La salida local conserva el CSV y reporte fuera del repo. Si las fotos no tienen
 ## Pruebas
 
 ```bash
-python -m unittest tests.test_pipeline_runner tests.test_pipeline_contract -v
+python -m unittest tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion -v
+python -m pytest tests/test_limpieza.py -v    # una prueba por regla R01-R25 y el comando de limpieza
 ```

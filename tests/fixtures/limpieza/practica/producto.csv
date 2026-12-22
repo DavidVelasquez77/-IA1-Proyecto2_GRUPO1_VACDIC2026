@@ -1,0 +1,8 @@
+producto_id,nombre,principio_activo,laboratorio,presentacion,categoria,precio_venta,costo,requiere_receta
+900001,Analgésico Demo 500 mg,compuesto_demo_a,Laboratorio Demo Uno,tabletas x 10,analgesicos,25.00,12.50,false
+900002,Analgésico Demo 500 mg,compuesto_demo_a,Laboratorio Demo Uno,jarabe 120 ml,analgesicos,38,19.00,No
+900003,Antibiótico Demo 250 mg,compuesto_demo_b,Laboratorio Demo Dos,cápsulas x 12,antibioticos,64.00,31.75,true
+900004,Vitamina Demo C,compuesto_demo_c,Laboratorio Demo Dos,tabletas x 30,vitaminas,45.00,20.00,false
+900004,Vitamina Demo C,compuesto_demo_c,Laboratorio Demo Dos,tabletas x 30,vitaminas,52.00,20.00,false
+900005,Analgesico Demo 500 mg,compuesto_demo_a,Laboratorio Demo Uno,gotas 30 ml,analgesicos,30.00,32.00,false
+900006,Jarabe Demo Tos,compuesto_demo_d,Laboratorio Demo Uno,jarabe 100 ml,respiratorio,0,10.00,false

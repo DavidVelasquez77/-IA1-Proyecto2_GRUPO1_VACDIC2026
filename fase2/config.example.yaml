@@ -36,8 +36,8 @@ compras:
 
 etapas:
   limpieza:
-    modo: simulada                      # #22 cambia a: modo: real + comando: [python, -m, fase2.limpieza]
-    fixture_dir: tests/fixtures/pipeline/limpieza
+    modo: real                          # #22: limpia los CSV de origen.practica.directorio
+    comando: [python, -m, fase2.limpieza]
     depende_de: []
     salidas_obligatorias:
       - datos/cliente.csv
@@ -46,6 +46,10 @@ etapas:
       - datos/sucursal.csv
       - datos/venta.csv
       - reporte_calidad.json
+    parametros:
+      equivalencias: fase2/limpieza/equivalencias.csv   # tabla versionada de valores equivalentes (R09/R16)
+      atipico_factor_iqr: 3.0                           # R21: límite Q3 + k·IQR
+      atipico_veces_mediana: 5.0                        # R21: y al menos k veces la mediana
   pronostico:
     modo: simulada                      # David (#23): comando: [python, -m, fase2.pronostico] y usa_postgres: true
     fixture_dir: docs/fase-2/fixtures

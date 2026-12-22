@@ -1,0 +1,3 @@
+producto_id,nombre,principio_activo,laboratorio,presentacion,categoria,precio_venta,costo,requiere_receta,fila_origen,regla_id,motivo
+900004,Vitamina Demo C,compuesto_demo_c,Laboratorio Demo Dos,tabletas x 30,vitaminas,45.00,20.00,false,4,R14,2 filas con producto_id 900004 y datos incompatibles: todas a cuarentena.
+900004,Vitamina Demo C,compuesto_demo_c,Laboratorio Demo Dos,tabletas x 30,vitaminas,52.00,20.00,false,5,R14,2 filas con producto_id 900004 y datos incompatibles: todas a cuarentena.

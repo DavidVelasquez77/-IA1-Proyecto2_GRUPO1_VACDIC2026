@@ -1,0 +1,419 @@
+{
+  "run_id": "fixture-dev-001",
+  "es_fixture": true,
+  "fecha_corte": "2026-11-29",
+  "entradas": [
+    {
+      "archivo": "practica/sucursal.csv",
+      "sha256": "89017dcdae85debadb6ea2161efa1c33290248dcce3b52fce0824b4bab569e75",
+      "filas": 2
+    },
+    {
+      "archivo": "practica/cliente.csv",
+      "sha256": "06f2cb8f0a3f80898536514b185461cf5850fd839eeb1671172805475189cd05",
+      "filas": 4
+    },
+    {
+      "archivo": "practica/producto.csv",
+      "sha256": "be7a8a647bd28a865c6857c376a0c1cf230f54f58dd45fa4985c5633c5694f19",
+      "filas": 7
+    },
+    {
+      "archivo": "practica/venta.csv",
+      "sha256": "5d9a3493329b5563d3e246fcde95e30c2130b5a4412a04e1fc51a810a0e44e15",
+      "filas": 8
+    },
+    {
+      "archivo": "practica/detalle_venta.csv",
+      "sha256": "b86eb98b57bb2b3ba3fb45d002104fb183b026d1274f2361cd35c988586079c0",
+      "filas": 9
+    }
+  ],
+  "tablas": {
+    "sucursal": {
+      "filas_entrada": 2,
+      "conservadas": 2,
+      "corregidas": 2,
+      "descartadas": 0,
+      "cuarentena": 0
+    },
+    "cliente": {
+      "filas_entrada": 4,
+      "conservadas": 2,
+      "corregidas": 2,
+      "descartadas": 2,
+      "cuarentena": 0
+    },
+    "producto": {
+      "filas_entrada": 7,
+      "conservadas": 4,
+      "corregidas": 1,
+      "descartadas": 1,
+      "cuarentena": 2
+    },
+    "venta": {
+      "filas_entrada": 8,
+      "conservadas": 2,
+      "corregidas": 1,
+      "descartadas": 2,
+      "cuarentena": 4
+    },
+    "detalle_venta": {
+      "filas_entrada": 9,
+      "conservadas": 3,
+      "corregidas": 0,
+      "descartadas": 4,
+      "cuarentena": 2
+    }
+  },
+  "reglas": [
+    {
+      "regla_id": "R02",
+      "tabla": "venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        "700007.5"
+      ],
+      "motivo": "venta_id no es un entero exacto ('700007.5')."
+    },
+    {
+      "regla_id": "R03",
+      "tabla": "sucursal",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        9901
+      ],
+      "motivo": "Espacios repetidos en nombre."
+    },
+    {
+      "regla_id": "R04",
+      "tabla": "sucursal",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        9902
+      ],
+      "motivo": "fecha_apertura convertida a ISO 8601."
+    },
+    {
+      "regla_id": "R04",
+      "tabla": "venta",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        700001
+      ],
+      "motivo": "fecha convertida a ISO 8601."
+    },
+    {
+      "regla_id": "R05",
+      "tabla": "venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        700004
+      ],
+      "motivo": "fecha imposible ('2026-02-30 10:00'); queda para revisión."
+    },
+    {
+      "regla_id": "R06",
+      "tabla": "venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        700005
+      ],
+      "motivo": "fecha ambigua ('03-04-26'). Lecturas posibles: 2003-04-26, 2026-03-04, 2026-04-03."
+    },
+    {
+      "regla_id": "R07",
+      "tabla": "cliente",
+      "accion": "anular_campo",
+      "filas": 1,
+      "llaves": [
+        8002
+      ],
+      "motivo": "fecha_nacimiento fuera de rango (futura o edad mayor a 120); se deja nulo."
+    },
+    {
+      "regla_id": "R07",
+      "tabla": "venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        700006
+      ],
+      "motivo": "fecha posterior al corte 2026-11-29."
+    },
+    {
+      "regla_id": "R08",
+      "tabla": "cliente",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        8002
+      ],
+      "motivo": "afiliado_lealtad mapeado a false con la tabla de booleanos."
+    },
+    {
+      "regla_id": "R08",
+      "tabla": "cliente",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        8001
+      ],
+      "motivo": "afiliado_lealtad mapeado a true con la tabla de booleanos."
+    },
+    {
+      "regla_id": "R08",
+      "tabla": "cliente",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        8003
+      ],
+      "motivo": "afiliado_lealtad no es un booleano reconocido."
+    },
+    {
+      "regla_id": "R08",
+      "tabla": "producto",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        900002
+      ],
+      "motivo": "requiere_receta mapeado a false con la tabla de booleanos."
+    },
+    {
+      "regla_id": "R09",
+      "tabla": "sucursal",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        9901
+      ],
+      "motivo": "estado unificado con la tabla de equivalencias."
+    },
+    {
+      "regla_id": "R09",
+      "tabla": "cliente",
+      "accion": "corregir",
+      "filas": 1,
+      "llaves": [
+        8001
+      ],
+      "motivo": "genero unificado con la tabla de equivalencias."
+    },
+    {
+      "regla_id": "R10",
+      "tabla": "detalle_venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        600005
+      ],
+      "motivo": "venta_id vacío en campo obligatorio."
+    },
+    {
+      "regla_id": "R11",
+      "tabla": "venta",
+      "accion": "ninguna",
+      "filas": 1,
+      "llaves": [
+        700002
+      ],
+      "motivo": "Venta sin cliente identificado; se conserva con nulo."
+    },
+    {
+      "regla_id": "R12",
+      "tabla": "venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        700001
+      ],
+      "motivo": "Duplicado exacto; se conserva una fila."
+    },
+    {
+      "regla_id": "R13",
+      "tabla": "cliente",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        8002
+      ],
+      "motivo": "Duplicado lógico tras normalizar; se conserva una fila."
+    },
+    {
+      "regla_id": "R14",
+      "tabla": "producto",
+      "accion": "cuarentena",
+      "filas": 2,
+      "llaves": [
+        900004,
+        900004
+      ],
+      "motivo": "2 filas con producto_id 900004 y datos incompatibles: todas a cuarentena."
+    },
+    {
+      "regla_id": "R15",
+      "tabla": "producto",
+      "accion": "ninguna",
+      "filas": 2,
+      "llaves": [
+        900001,
+        900002
+      ],
+      "motivo": "Mismo nombre, presentaciones distintas: productos válidos."
+    },
+    {
+      "regla_id": "R16",
+      "tabla": "producto",
+      "accion": "reportar",
+      "filas": 3,
+      "llaves": [
+        900001,
+        900002,
+        900005
+      ],
+      "motivo": "nombre con variantes sin equivalencia declarada: ['Analgesico Demo 500 mg', 'Analgésico Demo 500 mg']. No se unifican."
+    },
+    {
+      "regla_id": "R17",
+      "tabla": "venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        700003
+      ],
+      "motivo": "cliente_id 8003 existe en cliente, pero esa fila fue separada en la limpieza."
+    },
+    {
+      "regla_id": "R17",
+      "tabla": "detalle_venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        600004
+      ],
+      "motivo": "venta_id 700003 existe en venta, pero esa fila fue separada en la limpieza."
+    },
+    {
+      "regla_id": "R17",
+      "tabla": "detalle_venta",
+      "accion": "cuarentena",
+      "filas": 1,
+      "llaves": [
+        600007
+      ],
+      "motivo": "venta_id 799999 no existe en venta."
+    },
+    {
+      "regla_id": "R18",
+      "tabla": "detalle_venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        600009
+      ],
+      "motivo": "cantidad -2 contradice el esquema."
+    },
+    {
+      "regla_id": "R18",
+      "tabla": "detalle_venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        600006
+      ],
+      "motivo": "cantidad 0 contradice el esquema."
+    },
+    {
+      "regla_id": "R19",
+      "tabla": "detalle_venta",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        600008
+      ],
+      "motivo": "descuento 120.00 fuera del rango 0-100."
+    },
+    {
+      "regla_id": "R20",
+      "tabla": "producto",
+      "accion": "descartar",
+      "filas": 1,
+      "llaves": [
+        900006
+      ],
+      "motivo": "precio_venta 0.00 contradice el esquema."
+    },
+    {
+      "regla_id": "R22",
+      "tabla": "producto",
+      "accion": "reportar",
+      "filas": 1,
+      "llaves": [
+        900005
+      ],
+      "motivo": "Costo mayor que precio de venta; se conserva y se informa."
+    },
+    {
+      "regla_id": "R24",
+      "tabla": "cliente",
+      "accion": "anular_campo",
+      "filas": 1,
+      "llaves": [
+        8001
+      ],
+      "motivo": "correo con formato inválido; se deja nulo."
+    }
+  ],
+  "no_evaluadas": [],
+  "salidas": [
+    {
+      "archivo": "datos/sucursal.csv",
+      "sha256": "52048b4421e5099848d887b9422910b0c278ae6c0af506ddc558915b4539af51",
+      "filas": 2
+    },
+    {
+      "archivo": "datos/cliente.csv",
+      "sha256": "cb41a0718e9ddeb4cf05c099949628ac77bad9ce07e274a51c911aad6c2c2fc3",
+      "filas": 2
+    },
+    {
+      "archivo": "datos/producto.csv",
+      "sha256": "27ef224b638ff3cb1ebe82386e9c6c8427b7023924c1d5751f770e0e24f27f6c",
+      "filas": 4
+    },
+    {
+      "archivo": "datos/venta.csv",
+      "sha256": "205e92bddcf81868c8c5cb3aabbd62524e60525f0362d36b5977e3f241f5113e",
+      "filas": 2
+    },
+    {
+      "archivo": "datos/detalle_venta.csv",
+      "sha256": "c8c55cab7e6f62b7a5e42a453ba20f2de13212e1fd965e8d265fae4c75f28e49",
+      "filas": 3
+    }
+  ],
+  "idempotencia": {
+    "verificada": true,
+    "cambios_segunda_pasada": 0
+  },
+  "parametros": {
+    "formatos_fecha": [
+      "%Y-%m-%d",
+      "%d/%m/%Y",
+      "%Y-%m-%d %H:%M:%S",
+      "%d/%m/%Y %H:%M"
+    ],
+    "equivalencias_sha256": "0bcdae37694568b7df1a6a5079c75e462fadd0bfdadaf1127f274d640f4f20ac",
+    "atipico_factor_iqr": 3.0,
+    "atipico_veces_mediana": 5.0
+  },
+  "note": "Las corregidas están incluidas en conservadas; filas_entrada = conservadas + descartadas + cuarentena."
+}
