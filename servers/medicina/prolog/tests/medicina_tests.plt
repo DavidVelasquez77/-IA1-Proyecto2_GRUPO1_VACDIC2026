@@ -125,4 +125,51 @@ test(recursos_mcp_completos) :-
     get_dict(signos_alarma, Al, CatAl),
     assertion(CatAl \= []).
 
+test(dosis_verificables_vs_pendientes_y_vitamina_c) :-
+    forall(
+        member(P, [paracetamol, ibuprofeno, acido_acetilsalicilico, omeprazol, loratadina, amoxicilina, metformina, sales_de_rehidratacion, dimenhidrinato]),
+        (
+            motor:recurso_medicamento_json(P, Ficha),
+            assertion(get_dict(encontrado, Ficha, true)),
+            get_dict(dosis_referencia, Ficha, Dosis),
+            assertion(get_dict(disponible, Dosis, true)),
+            get_dict(fuente_oficial, Dosis, Fuente),
+            assertion((string(Fuente), Fuente \= "")),
+            get_dict(contexto, Dosis, Ctx),
+            assertion((string(Ctx), Ctx \= ""))
+        )
+    ),
+    forall(
+        member(PPend, [paracetamol_fenilefrina, dextrometorfano, acido_ascorbico, compuesto_analgesico_demo, betalactamico_demo, gammaglobulina_estabilizada, resonador_sonico_oral, acido_ascorbico_vibranio, antidoto_de_latveria]),
+        (
+            motor:recurso_medicamento_json(PPend, FichaP),
+            assertion(get_dict(encontrado, FichaP, true)),
+            get_dict(dosis_referencia, FichaP, DosisP),
+            assertion(get_dict(disponible, DosisP, false)),
+            assertion(get_dict(fuente_oficial, DosisP, @(none)))
+        )
+    ),
+    motor:recurso_medicamento_json(vitamina_c, FichaVitC),
+    assertion(get_dict(encontrado, FichaVitC, true)),
+    assertion(get_dict(principio_activo, FichaVitC, "acido_ascorbico")).
+
+test(contraindicaciones_interacciones_y_alergia_cruzada_ampliadas) :-
+    motor:verificar_interacciones_json([amoxicilina, warfarina], RAmox),
+    assertion(get_dict(estado, RAmox, "resultado_valido")),
+    get_dict(pares_con_interaccion, RAmox, PAmox),
+    assertion((member(X1, PAmox), get_dict(gravedad, X1, "moderada"))),
+    motor:verificar_interacciones_json([metformina, contraste_yodado], RMet),
+    assertion(get_dict(estado, RMet, "resultado_valido")),
+    get_dict(pares_con_interaccion, RMet, PMet),
+    assertion((member(X2, PMet), get_dict(gravedad, X2, "alta"))),
+    motor:verificar_interacciones_json([antidoto_de_latveria, paracetamol], RFic),
+    assertion(get_dict(estado, RFic, "informacion_insuficiente")),
+    motor:recomendar_medicamento_json(gripe, 30, 70.0, false, [paracetamol], [], RGripe),
+    get_dict(descartados, RGripe, DescGripe),
+    assertion((member(DA, DescGripe), get_dict(principio_activo, DA, "paracetamol_fenilefrina"), get_dict(categoria_descarte, DA, "alergia"))),
+    motor:recomendar_medicamento_json(hipertension_arterial, 45, 75.0, false, [], [], _),
+    motor:recurso_medicamento_json(metformina, FMet),
+    get_dict(contraindicaciones, FMet, ContraMet),
+    assertion(ContraMet \= []).
+
 :- end_tests(medicina_motor).

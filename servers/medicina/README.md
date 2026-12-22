@@ -17,16 +17,54 @@ Se inspeccionó el motor Prolog de *Logic Detective* (`backend/prolog/` en el re
 
 ---
 
-## 2. Separación estricta de fuentes clínicas
+## 2. Separación estricta de fuentes clínicas y cobertura farmacológica
+
+El motor Prolog distingue cuatro niveles de procedencia sin mezclar datos académicos simulados, hechos oficiales ni faltantes:
 
 1. **`auxiliar_paquete` ([prolog/hechos_auxiliar.pl](prolog/hechos_auxiliar.pl)):**
-   - Contiene exclusivamente las 12 enfermedades (`7` comunes y `5` ficticias del universo Marvel), los `19` productos y las `17` relaciones `producto_enfermedad` extraídas de `db/farmacia/paquete/02_datos_ejemplo.sql`.
-   - Declara explícitamente `sin_fuente_oficial` para `dosis_oficial`, `contraindicaciones_oficiales` e `interacciones_oficiales` porque no existen en el SQL inicial.
-2. **`academico_fixture` ([prolog/reglas_academicas.pl](prolog/reglas_academicas.pl)):**
-   - Reglas sintéticas trazables (`regla_id`) para pruebas de diagnóstico, alarmas, contraindicaciones, alergias, interacciones y alternativas compatibles con `tests/fixtures/medicina/`.
-3. **Datos pendientes del auxiliar:**
-   - `dosis_oficial_ficha/4` permanece vacío (`disponible: false`, `valor: null`, `fuente_oficial: null`).
-   - La ausencia de ficha oficial nunca se interpreta como autorización clínica ni como *"sin interacciones"*: responde `informacion_insuficiente`.
+   - Contiene exclusivamente las `12` enfermedades (`7` comunes y `5` ficticias del universo Marvel), los `19` productos (`aux_producto/6`) y las `17` relaciones `producto_enfermedad` extraídas de `db/farmacia/paquete/02_datos_ejemplo.sql`.
+2. **`fuente_oficial_verificable` ([prolog/reglas_academicas.pl](prolog/reglas_academicas.pl)):**
+   - Fichas clínicas, contraindicaciones, interacciones, límites etarios/gestacionales y `dosis_oficial_ficha/4` respaldados por monografías oficiales (**MedlinePlus / U.S. NLM**, **DailyMed / U.S. FDA**, **OMS / UNICEF**).
+   - Solo se asigna `dosis_referencia.disponible = true` cuando el catálogo especifica concentración y presentación inequívocas; cuando falta concentración (p. ej. sobres combinados o jarabe sin mg/5 mL) se conserva `disponible: false` (`fuente_oficial: null`).
+3. **`academico_fixture` ([prolog/reglas_academicas.pl](prolog/reglas_academicas.pl)):**
+   - Reglas y compuestos sintéticos de prueba (`faringitis_demo`, `resfriado_demo`, `dolor_fiebre_demo`, `compuesto_analgesico_demo`, `betalactamico_demo`) compatibles con `tests/fixtures/medicina/`.
+4. **Datos pendientes o ficticios sin respaldo clínico real:**
+   - Los `4` compuestos ficticios del paquete Marvel (`gammaglobulina_estabilizada`, `resonador_sonico_oral`, `acido_ascorbico_vibranio`, `antidoto_de_latveria`), los `2` artículos no farmacológicos (`no_aplica`) y los `3` productos reales sin concentración definida mantienen `dosis_referencia.disponible: false`.
+   - En interacciones y embarazo, cualquier compuesto ausente de fuente documentada responde **`informacion_insuficiente`** en lugar de asumir seguridad o inventar dosis.
+
+### 2.1 Matriz de cobertura farmacológica (19 productos de `aux_producto/6`)
+
+| ID | Producto | Principio activo | Presentación | Indicaciones (`aux_producto_enfermedad` + demo) | Contraindicaciones / alergia registradas | Interacciones documentadas | Restricciones (`edad` / `embarazo`) | Dosis de referencia (`disponible`) | Procedencia / estado |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Aspirina | `acido_acetilsalicilico` | tabletas 500 mg x 20 | `dolor_de_cabeza`, `dolor_fiebre_demo` | Gastritis, dengue, úlcera péptica activa; alergia AINE/salicilatos | `warfarina` (alta), `ibuprofeno` (moderada) | `<18` descartado (Reye); embarazo `no` | `true` · Adultos: 500 mg c/3–4 h o 1,000 mg c/6 h; máx. 4,000 mg/24 h | `auxiliar_paquete` + DailyMed/FDA |
+| 2 | Ácido acetilsalicílico | `acido_acetilsalicilico` | tabletas 500 mg x 20 | `dolor_de_cabeza`, `dolor_fiebre_demo` | Gastritis, dengue, úlcera péptica activa; alergia AINE/salicilatos | `warfarina` (alta), `ibuprofeno` (moderada) | `<18` descartado (Reye); embarazo `no` | `true` · Adultos: 500 mg c/3–4 h o 1,000 mg c/6 h; máx. 4,000 mg/24 h | `auxiliar_paquete` + DailyMed/FDA |
+| 3 | Acetaminofén | `paracetamol` | tabletas 500 mg x 24 | `gripe`, `dolor_de_cabeza`, `dolor_fiebre_demo`, `resfriado_demo` | Hepatopatía grave; alergia directa o `paracetamol_fenilefrina` | `warfarina` uso prolongado (moderada), `paracetamol_fenilefrina` duplicidad (alta) | Sin corte adulto/pediátrico duro en demo (pediatría requiere ajuste por peso); embarazo `si` | `true` · Adultos: 500–1,000 mg c/4–6 h; máx. 4,000 mg/24 h | `auxiliar_paquete` + MedlinePlus/FDA |
+| 4 | Ibuprofeno | `ibuprofeno` | tabletas 400 mg x 20 | `dolor_de_cabeza`, `dolor_fiebre_demo` | Gastritis, dengue, úlcera péptica activa; alergia AINE | `warfarina` (alta), `acido_acetilsalicilico` (moderada) | `<12` descartado (tab 400 mg); embarazo `no` | `true` · Adultos y `>=12` años: 400 mg c/4–6 h (máx. prescrito 3,200 mg/día; respetar tope OTC) | `auxiliar_paquete` + DailyMed/FDA |
+| 5 | Antigripal | `paracetamol_fenilefrina` | sobres x 10 | `gripe` | Hipertensión arterial, hepatopatía grave; alergia a `paracetamol`, `para_aminofenol` o `fenilefrina` | `paracetamol` (alta), `alcohol` (alta) | `<12` descartado; embarazo `no` | `false` (`null`) · Pendiente: sobre sin concentración mg/sobre | `auxiliar_paquete` · dosis pendiente |
+| 6 | Jarabe para la tos | `dextrometorfano` | frasco 120 ml | `gripe` | Sin contraindicaciones diagnósticas adicionales cargadas | `fluoxetina` (alta), `dimenhidrinato` (moderada) | `<6` descartado; embarazo `pendiente_fuente_oficial` (`informacion_insuficiente`) | `false` (`null`) · Pendiente: frasco sin concentración mg/5 mL | `auxiliar_paquete` · dosis pendiente |
+| 7 | Pañuelos desechables | `no_aplica` | caja x 100 | Ninguna (`no_aplica`) | No aplica (artículo no farmacológico) | No aplica | No aplica | `false` (no farmacológico) | `auxiliar_paquete` (`no_aplica`) |
+| 8 | Vitamina C | `acido_ascorbico` | tabletas efervescentes x 10 | Ninguna en `aux_producto_enfermedad` | Nefrolitiasis por oxalato / hemocromatosis en dosis altas | Conocido en matriz sin pares graves propios cargados | Sin corte etario duro; embarazo `pendiente_fuente_oficial` | `false` (`null`) · Pendiente: concentración mg/tableta no declarada en catálogo | `auxiliar_paquete` + MedlinePlus (ficha completa; dosis pendiente por concentración) |
+| 9 | Suero oral | `sales_de_rehidratacion` | sobre 1 L | `diarrea_aguda` | Obstrucción intestinal, íleo paralítico o vómitos incoercibles | Conocido en matriz sin pares medicamentosos de riesgo | Apto por edad; embarazo `si` | `true` · Disolver 1 sobre en 1 L; a demanda sin deshidratación o 75 mL/kg en 4 h con deshidratación leve-moderada | `auxiliar_paquete` + OMS/UNICEF |
+| 10 | Omeprazol | `omeprazol` | cápsulas 20 mg x 14 | `gastritis` | Sin contraindicación en las 12 enfermedades base (alarmas digestivas priorizan referencia) | `clopidogrel` (moderada) | `<18` descartado (OTC 20 mg); embarazo `pendiente_fuente_oficial` | `true` · Adultos `>=18`: 20 mg 1 vez/día antes de comer (esquema OTC 14 días) | `auxiliar_paquete` + DailyMed/FDA |
+| 11 | Amoxicilina | `amoxicilina` | cápsulas 500 mg x 21 (`receta`) | `faringitis_bacteriana` | Alergia cruzada a `penicilina` y `betalactamico` | `warfarina`, `metotrexato`, `probenecid` (moderadas) | Requiere receta; embarazo `si` | `true` · Adultos bajo receta: 500 mg c/8 h (u 875 mg c/12 h según indicación médica) | `auxiliar_paquete` + DailyMed/FDA |
+| 12 | Loratadina | `loratadina` | tabletas 10 mg x 10 | `alergia_estacional`, `resfriado_demo` | Sin contraindicación diagnóstica específica cargada | Conocido en matriz sin pares de riesgo cargados | `<12` descartado (tab 10 mg); embarazo `pendiente_fuente_oficial` | `true` · Adultos y `>=12`: 10 mg (1 tab) 1 vez/día (máx. 10 mg/24 h) | `auxiliar_paquete` + DailyMed/MedlinePlus |
+| 13 | Metformina | `metformina` | tabletas 850 mg x 30 (`receta`) | `diabetes_tipo_2` | Insuficiencia renal grave (`eGFR < 30`), cetoacidosis diabética | `contraste_yodado` (alta), `alcohol` (alta) | `<18` descartado (tab 850 mg adulto); embarazo `no`; requiere receta | `true` · Adultos bajo receta: inicio habitual 850 mg 1 vez/día con alimentos (máx. 2,550 mg/día) | `auxiliar_paquete` + DailyMed/FDA |
+| 14 | Bloqueador solar | `no_aplica` | tubo 120 ml | Ninguna (`no_aplica`) | No aplica (artículo no farmacológico) | No aplica | No aplica | `false` (no farmacológico) | `auxiliar_paquete` (`no_aplica`) |
+| 15 | Suero Antigamma | `gammaglobulina_estabilizada` | ampolla 10 ml (`receta`) | `fiebre_gamma` (ficticia) | Ficticio: sin fuente clínica oficial | Desconocido (`informacion_insuficiente`) | Pendiente (`informacion_insuficiente` en embarazo) | `false` (`null`) | `auxiliar_paquete` · entidad ficticia |
+| 16 | Simbiolax | `resonador_sonico_oral` | cápsulas x 10 (`receta`) | `simbiosis_parasitaria` (ficticia) | Ficticio: sin fuente clínica oficial | Desconocido (`informacion_insuficiente`) | Pendiente (`informacion_insuficiente` en embarazo) | `false` (`null`) | `auxiliar_paquete` · entidad ficticia |
+| 17 | Vibranium-C | `acido_ascorbico_vibranio` | tabletas efervescentes x 10 | `fatiga_de_vibranio` (ficticia) | Ficticio: sin fuente clínica oficial | Desconocido (`informacion_insuficiente`) | Pendiente (`informacion_insuficiente` en embarazo) | `false` (`null`) | `auxiliar_paquete` · entidad ficticia |
+| 18 | Multiversina | `dimenhidrinato` | tabletas 50 mg x 12 | `mareo_multiversal` (ficticia) | Glaucoma de ángulo cerrado; alergia a `difenhidramina` / `etanolamina` | `alcohol` (alta), `dextrometorfano` (moderada) | `<12` descartado (tab 50 mg); embarazo `pendiente_fuente_oficial` | `true` · Solo para principio real en cinetosis/vértigo (`>=12`): 50–100 mg c/4–6 h, máx. 400 mg/24 h (no avala cuadro ficticio) | `auxiliar_paquete` + DailyMed/MedlinePlus |
+| 19 | Latverina | `antidoto_de_latveria` | tabletas x 7 (`receta`) | `fiebre_de_doom` (ficticia) | Ficticio: sin fuente clínica oficial | Desconocido (`informacion_insuficiente`) | Pendiente (`informacion_insuficiente` en embarazo) | `false` (`null`) | `auxiliar_paquete` · entidad ficticia |
+
+### 2.2 Fuentes oficiales verificables y limitaciones pendientes
+
+- **Fuentes consultadas (2026-12-21):**
+  - **MedlinePlus / U.S. National Library of Medicine:** Acetaminophen (Adult OTC max 4,000 mg/24 h), Ascorbic Acid, Loratadine, Dimenhydrinate.
+  - **DailyMed / U.S. FDA Prescribing Information & OTC Labeling:** Ibuprofen (tabletas 400 mg), Aspirin (`acido_acetilsalicilico` tabletas 500 mg), Omeprazole Delayed-Release Capsules (20 mg), Loratadine (10 mg), Amoxicillin Capsules (500 mg), Metformin Hydrochloride Tablets (850 mg), Dimenhydrinate Tablets (50 mg), Phenylephrine precautions.
+  - **OMS / UNICEF:** *Sales de Rehidratación Oral (SRO 1 L)* y manual de manejo clínico de la diarrea aguda.
+- **Limitaciones pendientes documentadas explícitamente:**
+  - `Antigripal` (`paracetamol_fenilefrina` sobres x 10), `Jarabe para la tos` (`dextrometorfano` frasco 120 ml) y `Vitamina C` (`acido_ascorbico` tabletas efervescentes x 10) permanecen con `dosis_referencia.disponible = false` hasta que el catálogo detalle miligramos exactos por sobre, 5 mL o tableta.
+  - Los cuatro compuestos ficticios del universo Marvel (`gammaglobulina_estabilizada`, `resonador_sonico_oral`, `acido_ascorbico_vibranio`, `antidoto_de_latveria`) y los compuestos sintéticos `*_demo` mantienen `dosis_referencia.disponible = false` e interacciones en `informacion_insuficiente`.
 
 ---
 

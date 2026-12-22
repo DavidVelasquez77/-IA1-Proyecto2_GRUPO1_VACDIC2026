@@ -218,7 +218,9 @@ def test_recursos_prolog(prolog_engine: PrologEngine) -> None:
     med = prolog_engine.recurso_medicamento("Acetaminofén")
     assert med["encontrado"] is True
     assert med["principio_activo"] == "paracetamol"
-    assert med["dosis_referencia"]["disponible"] is False
+    assert med["dosis_referencia"]["disponible"] is True
+    assert "FDA" in med["dosis_referencia"]["fuente_oficial"]
+    assert med["dosis_referencia"]["contexto"]
     alarmas = prolog_engine.recurso_signos_alarma()
     assert len(alarmas["signos_alarma"]) >= 5
 
@@ -326,3 +328,108 @@ def test_regresion_alias_alergia_excluye_en_recomendacion_y_alternativas_preserv
     desc_clase = {d["principio_activo"]: d["categoria_descarte"] for d in rec_clase["descartados"]}
     assert desc_clase["ibuprofeno"] == "alergia"
     assert desc_clase["acido_acetilsalicilico"] == "alergia"
+
+
+def test_cobertura_fichas_y_dosis_verificables_vs_pendientes(prolog_engine: PrologEngine) -> None:
+    verificados = [
+        "paracetamol",
+        "ibuprofeno",
+        "acido_acetilsalicilico",
+        "omeprazol",
+        "loratadina",
+        "amoxicilina",
+        "metformina",
+        "sales_de_rehidratacion",
+        "dimenhidrinato",
+    ]
+    for principio in verificados:
+        ficha = prolog_engine.recurso_medicamento(principio)
+        assert ficha["encontrado"] is True
+        dosis = ficha["dosis_referencia"]
+        assert dosis["disponible"] is True
+        assert isinstance(dosis["valor"], str) and len(dosis["valor"]) > 10
+        assert isinstance(dosis["fuente_oficial"], str) and len(dosis["fuente_oficial"]) > 5
+        assert isinstance(dosis["contexto"], str) and len(dosis["contexto"]) > 5
+
+    sin_dosis_verificable = [
+        "paracetamol_fenilefrina",
+        "dextrometorfano",
+        "acido_ascorbico",
+        "compuesto_analgesico_demo",
+        "betalactamico_demo",
+        "gammaglobulina_estabilizada",
+        "resonador_sonico_oral",
+        "acido_ascorbico_vibranio",
+        "antidoto_de_latveria",
+    ]
+    for principio in sin_dosis_verificable:
+        ficha = prolog_engine.recurso_medicamento(principio)
+        assert ficha["encontrado"] is True
+        assert ficha["dosis_referencia"]["disponible"] is False
+        assert ficha["dosis_referencia"]["fuente_oficial"] is None
+
+    vit_c = prolog_engine.recurso_medicamento("Vitamina C")
+    assert vit_c["encontrado"] is True
+    assert vit_c["principio_activo"] == "acido_ascorbico"
+    assert vit_c["clase_terapeutica"] == "vitamina"
+
+
+def test_regresion_contraindicaciones_interacciones_y_alergia_antigripal(
+    prolog_engine: PrologEngine,
+) -> None:
+    # Alergia a paracetamol debe descartar también paracetamol_fenilefrina (Antigripal)
+    rec_gripe = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "gripe",
+                "edad": 25,
+                "peso_kg": 68.0,
+                "embarazo": False,
+                "alergias": ["paracetamol"],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    rec_ids = {r["principio_activo"] for r in rec_gripe["recomendaciones"]}
+    assert "paracetamol" not in rec_ids
+    assert "paracetamol_fenilefrina" not in rec_ids
+    desc_gripe = {d["principio_activo"]: d["categoria_descarte"] for d in rec_gripe["descartados"]}
+    assert desc_gripe["paracetamol"] == "alergia"
+    assert desc_gripe["paracetamol_fenilefrina"] == "alergia"
+
+    # Interacciones clínicas documentadas y desconocidas
+    inter_amox = prolog_engine.verificar_interacciones(
+        validate_input(InteraccionesInput, {"medicamentos": ["amoxicilina", "warfarina"]})
+    )
+    assert inter_amox["estado"] == "resultado_valido"
+    assert inter_amox["pares_con_interaccion"][0]["gravedad"] == "moderada"
+
+    inter_met = prolog_engine.verificar_interacciones(
+        validate_input(InteraccionesInput, {"medicamentos": ["metformina", "contraste_yodado"]})
+    )
+    assert inter_met["estado"] == "resultado_valido"
+    assert inter_met["pares_con_interaccion"][0]["gravedad"] == "alta"
+
+    inter_fic = prolog_engine.verificar_interacciones(
+        validate_input(InteraccionesInput, {"medicamentos": ["antidoto_de_latveria", "paracetamol"]})
+    )
+    assert inter_fic["estado"] == "informacion_insuficiente"
+    assert len(inter_fic["pares_sin_fuente_suficiente"]) == 1
+
+    # Límite de edad para presentaciones adultas de omeprazol/loratadina/metformina
+    ped_alergia = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "alergia_estacional",
+                "edad": 10,
+                "peso_kg": 32.0,
+                "embarazo": False,
+                "alergias": [],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    desc_ped = {d["principio_activo"]: d["categoria_descarte"] for d in ped_alergia["descartados"]}
+    assert desc_ped["loratadina"] == "edad"

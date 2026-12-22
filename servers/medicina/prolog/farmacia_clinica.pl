@@ -298,8 +298,11 @@ resolver_salida_recomendacion(DiagAtom, Aptos, Descartados, _Faltantes, Respuest
     (   exists_simulated(RecDicts)
     ->  EsSimulado = true,
         AvisoStr = "Simulación académica con medicamento ficticio; no sustituye criterio médico."
+    ;   all_have_verified_dose(RecDicts)
+    ->  EsSimulado = false,
+        AvisoStr = "Recomendación académica basada en hechos del paquete auxiliar, reglas de seguridad y dosis de referencia verificables; validar siempre con criterio médico."
     ;   EsSimulado = false,
-        AvisoStr = "Recomendación académica basada en hechos del paquete auxiliar y reglas sintéticas; dosis oficial pendiente de ficha del auxiliar."
+        AvisoStr = "Recomendación académica basada en hechos del paquete auxiliar y reglas sintéticas; parte de las dosis oficiales sigue pendiente de ficha verificable."
     ),
     RespuestaDict = _{
         estado: "resultado_valido",
@@ -316,6 +319,14 @@ exists_simulated(RecDicts) :-
     member(R, RecDicts),
     get_dict(es_simulado, R, true),
     !.
+
+all_have_verified_dose([R | Rest]) :-
+    !,
+    forall(member(Item, [R | Rest]), (
+        get_dict(dosis_referencia, Item, Dosis),
+        get_dict(disponible, Dosis, true)
+    )).
+all_have_verified_dose([]) :- fail.
 
 construir_item_recomendacion(DiagAtom, Principio, Dict) :-
     reglas_academicas:medicamento_ficha(Principio, NombreRef, _Clase, _Rec, EsSimulado, OrigenDato, ReglaBase),
@@ -345,15 +356,17 @@ dosis_para_principio(Principio, _{
     disponible: true,
     valor: ValorStr,
     fuente_oficial: FuenteStr,
-    motivo: "Dosis verificada en ficha oficial cargada."
+    contexto: ContextoStr,
+    motivo: "Dosis de referencia respaldada por fuente oficial verificable."
 }) :-
-    reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, _),
+    reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, ContextoStr),
     !.
 dosis_para_principio(_, _{
     disponible: false,
     valor: @(none),
     fuente_oficial: @(none),
-    motivo: "Dosis de referencia sin documentar: pendiente de ficha verificable del auxiliar."
+    contexto: @(none),
+    motivo: "Dosis de referencia sin documentar: pendiente de ficha verificable o concentración específica del producto."
 }).
 
 %! candidatos_alternativa_segura(+MedRaw, +DiagRaw, +Edad, +PesoKg, +EmbRaw, +AlergiasRaw, +MedsRaw, -RespuestaProlog) is det.

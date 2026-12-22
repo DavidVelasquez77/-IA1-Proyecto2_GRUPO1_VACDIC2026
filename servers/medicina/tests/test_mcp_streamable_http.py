@@ -268,7 +268,16 @@ async def test_mcp_streamable_http_capacidades_completas_farmaceutico_y_gerente(
                     r_al = await session.read_resource("medicina://signos-alarma")
                     assert "signos_alarma" in json.loads(r_al.contents[0].text)
                     r_med = await session.read_resource("medicina://medicamentos/paracetamol")
-                    assert json.loads(r_med.contents[0].text)["encontrado"] is True
+                    med_payload = json.loads(r_med.contents[0].text)
+                    assert med_payload["encontrado"] is True
+                    assert med_payload["dosis_referencia"]["disponible"] is True
+                    assert med_payload["dosis_referencia"]["fuente_oficial"]
+
+                    r_vit = await session.read_resource("medicina://medicamentos/vitamina_c")
+                    vit_payload = json.loads(r_vit.contents[0].text)
+                    assert vit_payload["encontrado"] is True
+                    assert vit_payload["principio_activo"] == "acido_ascorbico"
+                    assert vit_payload["dosis_referencia"]["disponible"] is False
 
                     with pytest.raises(Exception):
                         await session.read_resource("medicina://medicamentos/no_existe_xyz")
