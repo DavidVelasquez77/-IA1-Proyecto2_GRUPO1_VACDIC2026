@@ -232,4 +232,28 @@ test(metformina_embarazo_requiere_evaluacion_no_descarte_absoluto) :-
     get_dict(restricciones, FMet, Rest),
     assertion(get_dict(embarazo, Rest, "requiere_evaluacion_medica")).
 
+test(ibuprofeno_paciente_12_anios_sin_dosis_adulta_y_adulto_con_dosis) :-
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 12, 42.0, false, [], [], Resp12),
+    assertion(get_dict(estado, Resp12, "resultado_valido")),
+    get_dict(recomendaciones, Resp12, Recs12),
+    assertion((
+        member(RIbu12, Recs12),
+        get_dict(principio_activo, RIbu12, "ibuprofeno"),
+        get_dict(dosis_referencia, RIbu12, DosisIbu12),
+        get_dict(disponible, DosisIbu12, false),
+        get_dict(valor, DosisIbu12, @(none)),
+        get_dict(fuente_oficial, DosisIbu12, @(none)),
+        get_dict(url_fuente, DosisIbu12, @(none))
+    )),
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 30, 70.0, false, [], [], RespAd),
+    assertion(get_dict(estado, RespAd, "resultado_valido")),
+    get_dict(recomendaciones, RespAd, RecsAd),
+    assertion((
+        member(RIbuAd, RecsAd),
+        get_dict(principio_activo, RIbuAd, "ibuprofeno"),
+        get_dict(dosis_referencia, RIbuAd, DosisIbuAd),
+        get_dict(disponible, DosisIbuAd, true),
+        get_dict(url_fuente, DosisIbuAd, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28")
+    )).
+
 :- end_tests(medicina_motor).

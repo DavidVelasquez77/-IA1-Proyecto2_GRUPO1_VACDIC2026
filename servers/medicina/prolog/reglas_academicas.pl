@@ -276,7 +276,7 @@ dosis_oficial_ficha(
     "Adultos con prescripción (tabletas 400 mg): 400 mg vía oral cada 4 a 6 horas para dolor leve a moderado según necesidad; no exceder 3,200 mg diarios en dosis total.",
     "DailyMed FDA Ibuprofen 400 mg (setid=8ea0e303-3967-4d71-8255-ac42a841ce28) / MedlinePlus",
     "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28",
-    "Ficha de tabletas 400 mg; administrar con alimento o leche si ocasiona malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
+    "Solo adultos (>=18 años): la ficha DailyMed de tabletas 400 mg indica que la seguridad y eficacia en pacientes pediátricos (<18) no han sido establecidas. Administrar con alimento o leche ante malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
 ).
 dosis_oficial_ficha(
     acido_acetilsalicilico,
@@ -330,7 +330,7 @@ dosis_oficial_ficha(
 
 % dosis_contexto_regla(Principio, EdadMinOrNoAplica, PesoMinKgOrNoAplica, DiagExcluidoOrNoAplica, MotivoFueraContextoStr)
 dosis_contexto_regla(paracetamol, 12, no_aplica, no_aplica, "La dosis de referencia cargada corresponde a tabletas de 500 mg para adultos y >=12 años; en pacientes pediátricos (<12 años) requiere ajuste por peso y presentación pediátrica.").
-dosis_contexto_regla(ibuprofeno, 12, no_aplica, no_aplica, "La dosis de referencia de tabletas 400 mg aplica solo a adultos y >=12 años; en menores requiere presentación pediátrica.").
+dosis_contexto_regla(ibuprofeno, 18, no_aplica, no_aplica, "La ficha DailyMed de tabletas 400 mg aplica únicamente a adultos (>=18 años); en dicha etiqueta la seguridad y eficacia en pacientes pediátricos (<18 años) no están establecidas.").
 dosis_contexto_regla(acido_acetilsalicilico, 18, no_aplica, no_aplica, "La dosis de referencia aplica solo a adultos (>=18 años).").
 dosis_contexto_regla(omeprazol, 18, no_aplica, no_aplica, "La dosis de referencia de cápsulas 20 mg aplica solo a adultos (>=18 años).").
 dosis_contexto_regla(loratadina, 12, no_aplica, no_aplica, "La dosis de referencia de tabletas 10 mg aplica solo a adultos y >=12 años; menores requieren presentación pediátrica.").

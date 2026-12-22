@@ -529,6 +529,54 @@ def test_regresion_contexto_edad_pediatrica_y_metformina_embarazo(
     )
 
 
+def test_regresion_ibuprofeno_paciente_12_anios_y_adulto(
+    prolog_engine: PrologEngine,
+) -> None:
+    # Paciente de 12 años: la ficha DailyMed 400 mg no establece seguridad pediátrica (<18) -> no devuelve dosis adulta
+    rec_12 = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "dolor_fiebre_demo",
+                "edad": 12,
+                "peso_kg": 42.0,
+                "embarazo": False,
+                "alergias": [],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    assert rec_12["estado"] == "resultado_valido"
+    ibu_12 = next(r for r in rec_12["recomendaciones"] if r["principio_activo"] == "ibuprofeno")
+    assert ibu_12["dosis_referencia"]["disponible"] is False
+    assert ibu_12["dosis_referencia"]["valor"] is None
+    assert ibu_12["dosis_referencia"]["fuente_oficial"] is None
+    assert ibu_12["dosis_referencia"]["url_fuente"] is None
+    assert "no están establecidas" in ibu_12["dosis_referencia"]["motivo"]
+
+    # Paciente adulto (>=18 años): sí devuelve la dosis verificada en DailyMed 400 mg
+    rec_adulto = prolog_engine.recomendar_medicamento(
+        validate_input(
+            RecomendarInput,
+            {
+                "diagnostico": "dolor_fiebre_demo",
+                "edad": 30,
+                "peso_kg": 70.0,
+                "embarazo": False,
+                "alergias": [],
+                "medicamentos_actuales": [],
+            },
+        )
+    )
+    assert rec_adulto["estado"] == "resultado_valido"
+    ibu_adulto = next(r for r in rec_adulto["recomendaciones"] if r["principio_activo"] == "ibuprofeno")
+    assert ibu_adulto["dosis_referencia"]["disponible"] is True
+    assert "400 mg" in ibu_adulto["dosis_referencia"]["valor"]
+    assert ibu_adulto["dosis_referencia"]["url_fuente"] == (
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28"
+    )
+
+
 def test_validacion_enlaces_oficiales_detecta_errores_y_valida_coherencia() -> None:
     import os
     from servers.medicina.scripts.validar_fuentes import (
