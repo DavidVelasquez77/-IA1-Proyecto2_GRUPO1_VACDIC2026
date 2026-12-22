@@ -202,7 +202,7 @@ test(contexto_edad_pediatrica_no_devuelve_dosis_adulta) :-
         get_dict(principio_activo, RAd, "paracetamol"),
         get_dict(dosis_referencia, RAd, DosisAd),
         get_dict(disponible, DosisAd, true),
-        get_dict(url_fuente, DosisAd, "https://medlineplus.gov/druginfo/meds/a681004.html")
+        get_dict(url_fuente, DosisAd, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=38db0b09-37f8-4fed-903e-81e89486b39b")
     )),
     motor:recomendar_medicamento_json(diarrea_aguda, 8, 28.0, false, [], [], RespSro),
     get_dict(recomendaciones, RespSro, RecsSro),

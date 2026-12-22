@@ -500,7 +500,9 @@ def test_regresion_contexto_edad_pediatrica_y_metformina_embarazo(
     )
     ad_par = next(r for r in rec_ad["recomendaciones"] if r["principio_activo"] == "paracetamol")
     assert ad_par["dosis_referencia"]["disponible"] is True
-    assert ad_par["dosis_referencia"]["url_fuente"] == "https://medlineplus.gov/druginfo/meds/a681004.html"
+    assert ad_par["dosis_referencia"]["url_fuente"] == (
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=38db0b09-37f8-4fed-903e-81e89486b39b"
+    )
 
     # Metformina en embarazo: NO se descarta de forma absoluta; exige evaluación médica
     met_emb = prolog_engine.recomendar_medicamento(
@@ -522,4 +524,47 @@ def test_regresion_contexto_edad_pediatrica_y_metformina_embarazo(
 
     ficha_met = prolog_engine.recurso_medicamento("metformina")
     assert ficha_met["restricciones"]["embarazo"] == "requiere_evaluacion_medica"
-    assert ficha_met["dosis_referencia"]["url_fuente"] == "https://medlineplus.gov/druginfo/meds/a696005.html"
+    assert ficha_met["dosis_referencia"]["url_fuente"] == (
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=48846f1d-54df-479f-9f24-4c9adb1f8829"
+    )
+
+
+def test_validacion_enlaces_oficiales_detecta_errores_y_valida_coherencia() -> None:
+    import os
+    from servers.medicina.scripts.validar_fuentes import (
+        validate_live_urls,
+        validate_offline_references,
+    )
+
+    # Consistencia Prolog <-> README <-> catálogo oficial (siempre determinista)
+    assert validate_offline_references() == []
+
+    # Detecta enlace roto 404 histórico (ibuprofeno a682035.html)
+    readme_rotura = (
+        "https://medlineplus.gov/druginfo/meds/a682035.html\n"
+    )
+    errs_404_readme = validate_offline_references(readme_text=readme_rotura)
+    assert any("a682035.html" in e for e in errs_404_readme)
+
+    # Validación simulada de enlaces HTTP detecta 404 o contenido de medicamento incorrecto
+    def fake_fetcher(url: str) -> tuple[int, str, str]:
+        if "a682035.html" in url:
+            return 404, url, ""
+        if "0ae64cdb" in url:
+            return 200, url, "<html><title>Acetaminophen Extra Strength Caplet</title></html>"
+        return 200, url, "<html><title>Ibuprofen 400 mg</title></html>"
+
+    errs_http = validate_live_urls(
+        fetcher=fake_fetcher,
+        urls_keywords={
+            "https://medlineplus.gov/druginfo/meds/a682035.html": ["ibuprofen"],
+            "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0ae64cdb-4ea0-23af-e054-00144ff88e88": ["aspirin"],
+            "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28": ["ibuprofen", "400"],
+        },
+    )
+    assert any("HTTP 404" in e for e in errs_http)
+    assert any("aspirin" in e.lower() for e in errs_http)
+    assert not any("8ea0e303" in e for e in errs_http)
+
+    if os.getenv("VALIDATE_CLINICAL_URLS") == "1":
+        assert validate_live_urls() == []
