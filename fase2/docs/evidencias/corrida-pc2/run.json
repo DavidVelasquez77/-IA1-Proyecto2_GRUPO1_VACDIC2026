@@ -1,0 +1,146 @@
+{
+  "run_id": "pc2-final-001",
+  "estado": "completada",
+  "etapa_fallida": null,
+  "fecha_corte": "2026-11-29",
+  "zona_horaria": "America/Guatemala",
+  "inicio": "2026-12-22T13:43:01-06:00",
+  "fin": "2026-12-22T13:43:34-06:00",
+  "duracion_s": 33.78,
+  "parcial": false,
+  "origen": {
+    "practica": {
+      "directorio": "db/practica",
+      "archivos": [
+        {
+          "archivo": "cliente.csv",
+          "sha256": "b044e9616aae4db58bd0634ac5e49fc8f1a77d5471ea331eb31faf0e1e840248",
+          "filas": 124
+        },
+        {
+          "archivo": "detalle_venta.csv",
+          "sha256": "5bb467d0efb3f1580d3a493bdfd4fa1d7db089aeb3791af634d298286005c8d0",
+          "filas": 8942
+        },
+        {
+          "archivo": "producto.csv",
+          "sha256": "63d9e89a6b22ea85f7b4c148bb6c20258a0e3a77e33f8a90ae5f692a4daf6e4c",
+          "filas": 20
+        },
+        {
+          "archivo": "sucursal.csv",
+          "sha256": "194f5f458c0a9f30740388ce67e19613586156e60027124320a6203de607bac2",
+          "filas": 4
+        },
+        {
+          "archivo": "venta.csv",
+          "sha256": "512dcd27b442b6c5a624a25013da02388757fe73fc5e58885ac0f3c46142c56e",
+          "filas": 6160
+        }
+      ]
+    },
+    "postgres": {
+      "host": "127.0.0.1",
+      "base": "farmacia",
+      "leido_en": "2026-12-22T13:43:01-06:00",
+      "tablas": {}
+    }
+  },
+  "etapas": [
+    {
+      "nombre": "limpieza",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 1.42,
+      "archivos": [
+        "limpieza/cuarentena/detalle_venta.csv",
+        "limpieza/cuarentena/venta.csv",
+        "limpieza/datos/cliente.csv",
+        "limpieza/datos/detalle_venta.csv",
+        "limpieza/datos/producto.csv",
+        "limpieza/datos/sucursal.csv",
+        "limpieza/datos/venta.csv",
+        "limpieza/reporte_calidad.json",
+        "limpieza/reporte_calidad.md"
+      ]
+    },
+    {
+      "nombre": "pronostico",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 22.11,
+      "archivos": [
+        "pronostico/calidad_datos.json",
+        "pronostico/candidatos_estacionalidad.csv",
+        "pronostico/compras_estado.csv",
+        "pronostico/decisiones_precio_promocion.csv",
+        "pronostico/join_audit.csv",
+        "pronostico/metricas.png",
+        "pronostico/metricas_pronostico.csv",
+        "pronostico/metricas_pronostico_serie.csv",
+        "pronostico/panel_semanal.csv",
+        "pronostico/predicciones_backtest.csv",
+        "pronostico/pronostico_actual_detalle.csv",
+        "pronostico/pronostico_compras.csv",
+        "pronostico/quiebres.csv",
+        "pronostico/quiebres.png",
+        "pronostico/reporte-quiebres-pronostico.html",
+        "pronostico/run_pronostico.json",
+        "pronostico/series_por_corte.csv",
+        "pronostico/series_y_quiebres.png"
+      ]
+    },
+    {
+      "nombre": "compras",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 0.3,
+      "archivos": [
+        "compras/resumen_compras.json",
+        "compras/resumen_compras.md",
+        "compras/sin_correspondencia.csv"
+      ]
+    },
+    {
+      "nombre": "reglas",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 2.53,
+      "archivos": [
+        "reglas/metrics.json",
+        "reglas/reglas.json",
+        "reglas/reporte/reglas_reporte.html",
+        "reglas/reporte/reglas_reporte.md"
+      ]
+    },
+    {
+      "nombre": "abandono",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "duracion_s": 7.4,
+      "archivos": [
+        "abandono/metrics.json",
+        "abandono/model.onnx",
+        "abandono/reporte/abandono_reporte.html",
+        "abandono/reporte/clientes_riesgo_corte.csv",
+        "abandono/reporte/comparacion_modelos.csv",
+        "abandono/reporte/tabla_costos_validacion.csv"
+      ]
+    },
+    {
+      "nombre": "empaquetar",
+      "modo": "real",
+      "estado": "completada",
+      "codigo_salida": 0,
+      "archivos": [
+        "paquete/models/manifest.json"
+      ]
+    }
+  ],
+  "paquete": "paquete/models"
+}

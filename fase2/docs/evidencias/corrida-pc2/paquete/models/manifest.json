@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "run_id": "pc2-final-001",
+  "fecha_corte": "2026-11-29",
+  "es_fixture": false,
+  "generado_en": "2026-12-22T13:43:34-06:00",
+  "artefactos": {
+    "abandono": {
+      "modelo_version": "abandono-v1.0.0-20261129",
+      "sha256": {
+        "model.onnx": "717ee84454795e3598e516b3d69b59f3d72dd3c74ecc4df8ef5ee1386db46f6e",
+        "metrics.json": "0f40162954a136384ccec5128e1406202d34f177dc851e7bf55a188265cd9dd4"
+      },
+      "modelo": "abandono/model.onnx",
+      "metrics": "abandono/metrics.json"
+    },
+    "reglas": {
+      "reglas_version": "reglas-v1.0.0",
+      "sha256": {
+        "reglas.json": "ff7f4b3a24de37713497739bb52081c4c0b40642feb980a3f3040be2e7838e04",
+        "metrics.json": "07777e17c1511a63c64c95524fafe81d56cf526d0b1a0dbb278513064677485a"
+      },
+      "reglas": "reglas/reglas.json",
+      "metrics": "reglas/metrics.json"
+    }
+  }
+}

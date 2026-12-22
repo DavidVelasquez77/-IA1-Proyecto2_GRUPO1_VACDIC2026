@@ -1,0 +1,48 @@
+{
+  "run_id": "pc2-final-001",
+  "origen": {
+    "practica": {
+      "directorio": "db/practica",
+      "archivos": [
+        {
+          "archivo": "cliente.csv",
+          "sha256": "b044e9616aae4db58bd0634ac5e49fc8f1a77d5471ea331eb31faf0e1e840248",
+          "filas": 124
+        },
+        {
+          "archivo": "detalle_venta.csv",
+          "sha256": "5bb467d0efb3f1580d3a493bdfd4fa1d7db089aeb3791af634d298286005c8d0",
+          "filas": 8942
+        },
+        {
+          "archivo": "producto.csv",
+          "sha256": "63d9e89a6b22ea85f7b4c148bb6c20258a0e3a77e33f8a90ae5f692a4daf6e4c",
+          "filas": 20
+        },
+        {
+          "archivo": "sucursal.csv",
+          "sha256": "194f5f458c0a9f30740388ce67e19613586156e60027124320a6203de607bac2",
+          "filas": 4
+        },
+        {
+          "archivo": "venta.csv",
+          "sha256": "512dcd27b442b6c5a624a25013da02388757fe73fc5e58885ac0f3c46142c56e",
+          "filas": 6160
+        }
+      ]
+    },
+    "postgres": {
+      "host": "127.0.0.1",
+      "base": "farmacia",
+      "leido_en": "2026-12-22T13:43:01-06:00",
+      "tablas": {}
+    }
+  },
+  "archivos": {
+    "limpieza/reporte_calidad.json": "b41b0507caf59918267f04a44fb124e6e5ddb4e3676bab520dbe9f12c278d41b",
+    "limpieza/reporte_calidad.md": "d164248c39c6aa918b65b996f6210e361c8d9d97db9135007f42c7646375a33b",
+    "pronostico/reporte-quiebres-pronostico.html": "8d3e8393097ef83106fb898935a1a2eba1c08fc39338c0981735ec154262cbb7",
+    "pronostico/metricas_pronostico.csv": "8cb2cf9c2ddb28b1d86d9b36421f25177124f27d3778b5fc812e81c383c928d1",
+    "pronostico/pronostico_compras.csv": "a3b8091f0918a4c99b2d5cd65391c14627ee44aca89251c4b5c92ab5debcb3c5"
+  }
+}

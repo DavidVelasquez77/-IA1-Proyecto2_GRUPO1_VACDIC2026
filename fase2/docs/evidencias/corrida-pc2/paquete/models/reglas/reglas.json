@@ -1,0 +1,169 @@
+{
+  "schema_version": "1.0.0",
+  "reglas_version": "reglas-v1.0.0",
+  "run_id": "pc2-final-001",
+  "fecha_corte": "2026-11-29",
+  "es_fixture": false,
+  "parametros": {
+    "algoritmo": "fpgrowth",
+    "granularidad": "producto_id",
+    "min_support": 0.01,
+    "min_confidence": 0.2,
+    "min_lift": 1.0,
+    "max_len": 3,
+    "semanas_evaluacion": 5,
+    "solo_un_antecedente_en_consulta_simple": true,
+    "orden": [
+      "lift DESC",
+      "confianza DESC",
+      "soporte DESC",
+      "consecuente_id ASC"
+    ]
+  },
+  "reglas": [
+    {
+      "antecedentes": [
+        18
+      ],
+      "antecedentes_nombres": [
+        "Multiversina"
+      ],
+      "consecuentes": [
+        9
+      ],
+      "consecuentes_nombres": [
+        "Suero oral"
+      ],
+      "soporte": 0.02989,
+      "confianza": 0.758333,
+      "lift": 8.044411,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        9
+      ],
+      "antecedentes_nombres": [
+        "Suero oral"
+      ],
+      "consecuentes": [
+        18
+      ],
+      "consecuentes_nombres": [
+        "Multiversina"
+      ],
+      "soporte": 0.02989,
+      "confianza": 0.317073,
+      "lift": 8.044411,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        17
+      ],
+      "antecedentes_nombres": [
+        "Vibranium-C"
+      ],
+      "consecuentes": [
+        8
+      ],
+      "consecuentes_nombres": [
+        "Vitamina C"
+      ],
+      "soporte": 0.026113,
+      "confianza": 0.760766,
+      "lift": 6.872851,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        8
+      ],
+      "antecedentes_nombres": [
+        "Vitamina C"
+      ],
+      "consecuentes": [
+        17
+      ],
+      "consecuentes_nombres": [
+        "Vibranium-C"
+      ],
+      "soporte": 0.026113,
+      "confianza": 0.235905,
+      "lift": 6.872851,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        7
+      ],
+      "antecedentes_nombres": [
+        "Pañuelos desechables"
+      ],
+      "consecuentes": [
+        5
+      ],
+      "consecuentes_nombres": [
+        "Antigripal"
+      ],
+      "soporte": 0.1281,
+      "confianza": 0.945455,
+      "lift": 4.258042,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        5
+      ],
+      "antecedentes_nombres": [
+        "Antigripal"
+      ],
+      "consecuentes": [
+        7
+      ],
+      "consecuentes_nombres": [
+        "Pañuelos desechables"
+      ],
+      "soporte": 0.1281,
+      "confianza": 0.576923,
+      "lift": 4.258042,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        5
+      ],
+      "antecedentes_nombres": [
+        "Antigripal"
+      ],
+      "consecuentes": [
+        6
+      ],
+      "consecuentes_nombres": [
+        "Jarabe para la tos"
+      ],
+      "soporte": 0.089998,
+      "confianza": 0.405325,
+      "lift": 4.092913,
+      "tipo_regla": "simple"
+    },
+    {
+      "antecedentes": [
+        6
+      ],
+      "antecedentes_nombres": [
+        "Jarabe para la tos"
+      ],
+      "consecuentes": [
+        5
+      ],
+      "consecuentes_nombres": [
+        "Antigripal"
+      ],
+      "soporte": 0.089998,
+      "confianza": 0.908789,
+      "lift": 4.092913,
+      "tipo_regla": "simple"
+    }
+  ]
+}
