@@ -15,5 +15,9 @@ $$;
 ALTER ROLE robotin_auth PASSWORD :'auth_password';
 GRANT CONNECT ON DATABASE farmacia TO robotin_auth;
 GRANT USAGE ON SCHEMA farmacia TO robotin_auth;
-GRANT SELECT (usuario_id, usuario, hash_contrasena, rol, cliente_id, sucursal_id)
-  ON TABLE farmacia.usuario_app TO robotin_auth;
+CREATE OR REPLACE VIEW farmacia.vw_auth_usuarios AS
+SELECT usuario_id, usuario, hash_contrasena, rol, cliente_id, sucursal_id
+FROM farmacia.usuario_app;
+REVOKE SELECT (usuario_id, usuario, hash_contrasena, rol, cliente_id, sucursal_id)
+  ON TABLE farmacia.usuario_app FROM robotin_auth;
+GRANT SELECT ON farmacia.vw_auth_usuarios TO robotin_auth;

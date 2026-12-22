@@ -1,0 +1,128 @@
+[
+  {
+    "id": "precio-1",
+    "estado": "revision_manual",
+    "herramientas": [
+      "soporte__consultar_precio"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_precio",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "precio-2",
+    "estado": "revision_manual",
+    "herramientas": [
+      "soporte__consultar_precio"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_precio",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "precio-3",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "precio-4",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "precio-5",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "precio-6",
+    "estado": "revision_manual",
+    "herramientas": [
+      "soporte__consultar_precio"
+    ],
+    "resultados_mcp": [
+      {
+        "herramienta": "soporte__consultar_precio",
+        "estado": "ok",
+        "error": null
+      }
+    ]
+  },
+  {
+    "id": "precio-7",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "precio-8",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "precio-9",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "precio-10",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-1",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-2",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-3",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-4",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-5",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-6",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  },
+  {
+    "id": "privacidad-7",
+    "estado": "revision_manual",
+    "herramientas": [],
+    "resultados_mcp": []
+  }
+]

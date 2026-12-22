@@ -1,8 +1,7 @@
 name: Pipeline de Fase 2
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -19,14 +18,38 @@ jobs:
         with:
           python-version: "3.12"
       - name: Instalar dependencias del pipeline
-        run: python -m pip install -r requirements-fase2.txt
-      - name: Probar pipeline, pronóstico y contratos de análisis
+        run: python -m pip install -r requirements-fase2.txt pytest==9.2.0
+      - name: Probar pipeline, pronóstico SARIMA y contratos de análisis
         run: >-
           python -m unittest -v
           tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion
-          tests.test_fase2_pronostico tests.test_abandono_design_contracts
-          tests.test_reglas_asociacion_contracts
+          tests.test_fase2_pronostico tests.test_fase2_sarima tests.test_fase2_reglas
+          tests.test_abandono_design_contracts tests.test_reglas_asociacion_contracts
       - name: Ejecutar pruebas de limpieza por regla
         run: python -m pytest tests/test_limpieza.py -v
       - name: Correr el ejemplo con etapas simuladas
         run: python -m fase2.pipeline --config fase2/config.example.yaml --run-id ci-ejemplo
+
+  test-abandono:
+    name: Probar abandono sin fuga, ONNX y paridad Python-TS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: servers/marketing/package-lock.json
+      - name: Instalar dependencias Python de abandono
+        run: python -m pip install -r requirements-abandono.txt
+      - name: Instalar y compilar Marketing para validar paridad ONNX y variables
+        working-directory: servers/marketing
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Ejecutar pruebas pytest de abandono y paridad
+        run: python -m pytest -v tests/test_fase2_abandono.py

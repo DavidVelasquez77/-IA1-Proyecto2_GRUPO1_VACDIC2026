@@ -125,4 +125,135 @@ test(recursos_mcp_completos) :-
     get_dict(signos_alarma, Al, CatAl),
     assertion(CatAl \= []).
 
+test(dosis_verificables_vs_pendientes_y_vitamina_c) :-
+    forall(
+        member(P, [paracetamol, ibuprofeno, acido_acetilsalicilico, omeprazol, loratadina, amoxicilina, metformina, sales_de_rehidratacion, dimenhidrinato]),
+        (
+            motor:recurso_medicamento_json(P, Ficha),
+            assertion(get_dict(encontrado, Ficha, true)),
+            get_dict(dosis_referencia, Ficha, Dosis),
+            assertion(get_dict(disponible, Dosis, true)),
+            get_dict(fuente_oficial, Dosis, Fuente),
+            assertion((string(Fuente), Fuente \= "")),
+            get_dict(url_fuente, Dosis, Url),
+            assertion((string(Url), sub_string(Url, 0, 8, _, "https://"))),
+            get_dict(contexto, Dosis, Ctx),
+            assertion((string(Ctx), Ctx \= ""))
+        )
+    ),
+    forall(
+        member(PPend, [paracetamol_fenilefrina, dextrometorfano, acido_ascorbico, compuesto_analgesico_demo, betalactamico_demo, gammaglobulina_estabilizada, resonador_sonico_oral, acido_ascorbico_vibranio, antidoto_de_latveria]),
+        (
+            motor:recurso_medicamento_json(PPend, FichaP),
+            assertion(get_dict(encontrado, FichaP, true)),
+            get_dict(dosis_referencia, FichaP, DosisP),
+            assertion(get_dict(disponible, DosisP, false)),
+            assertion(get_dict(fuente_oficial, DosisP, @(none))),
+            assertion(get_dict(url_fuente, DosisP, @(none)))
+        )
+    ),
+    motor:recurso_medicamento_json(vitamina_c, FichaVitC),
+    assertion(get_dict(encontrado, FichaVitC, true)),
+    assertion(get_dict(principio_activo, FichaVitC, "acido_ascorbico")).
+
+test(contraindicaciones_interacciones_y_alergia_cruzada_ampliadas) :-
+    motor:verificar_interacciones_json([amoxicilina, warfarina], RAmox),
+    assertion(get_dict(estado, RAmox, "resultado_valido")),
+    get_dict(pares_con_interaccion, RAmox, PAmox),
+    assertion((member(X1, PAmox), get_dict(gravedad, X1, "moderada"))),
+    motor:verificar_interacciones_json([metformina, contraste_yodado], RMet),
+    assertion(get_dict(estado, RMet, "resultado_valido")),
+    get_dict(pares_con_interaccion, RMet, PMet),
+    assertion((member(X2, PMet), get_dict(gravedad, X2, "alta"))),
+    motor:verificar_interacciones_json([antidoto_de_latveria, paracetamol], RFic),
+    assertion(get_dict(estado, RFic, "informacion_insuficiente")),
+    motor:recomendar_medicamento_json(gripe, 30, 70.0, false, [paracetamol], [], RGripe),
+    get_dict(descartados, RGripe, DescGripe),
+    assertion((member(DA, DescGripe), get_dict(principio_activo, DA, "paracetamol_fenilefrina"), get_dict(categoria_descarte, DA, "alergia"))),
+    motor:recurso_medicamento_json(metformina, FMet),
+    get_dict(contraindicaciones, FMet, ContraMet),
+    assertion(ContraMet \= []).
+
+test(contexto_edad_pediatrica_no_devuelve_dosis_adulta) :-
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 8, 28.0, false, [], [], RespPed),
+    assertion(get_dict(estado, RespPed, "resultado_valido")),
+    get_dict(recomendaciones, RespPed, RecsPed),
+    assertion((
+        member(RPed, RecsPed),
+        get_dict(principio_activo, RPed, "paracetamol"),
+        get_dict(dosis_referencia, RPed, DosisPed),
+        get_dict(disponible, DosisPed, false),
+        get_dict(valor, DosisPed, @(none)),
+        get_dict(fuente_oficial, DosisPed, @(none)),
+        get_dict(url_fuente, DosisPed, @(none))
+    )),
+    motor:candidatos_alternativa_json(aspirina, dolor_fiebre_demo, 8, 28.0, false, [], [], AltPed),
+    get_dict(candidatos_seguros, AltPed, CandsPed),
+    assertion((
+        member(CPed, CandsPed),
+        get_dict(principio_activo, CPed, "paracetamol"),
+        get_dict(dosis_referencia, CPed, AltDosisPed),
+        get_dict(disponible, AltDosisPed, false)
+    )),
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 28, 70.0, false, [], [], RespAd),
+    get_dict(recomendaciones, RespAd, RecsAd),
+    assertion((
+        member(RAd, RecsAd),
+        get_dict(principio_activo, RAd, "paracetamol"),
+        get_dict(dosis_referencia, RAd, DosisAd),
+        get_dict(disponible, DosisAd, true),
+        get_dict(url_fuente, DosisAd, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=38db0b09-37f8-4fed-903e-81e89486b39b")
+    )),
+    motor:recomendar_medicamento_json(diarrea_aguda, 8, 28.0, false, [], [], RespSro),
+    get_dict(recomendaciones, RespSro, RecsSro),
+    assertion((
+        member(RSro, RecsSro),
+        get_dict(principio_activo, RSro, "sales_de_rehidratacion"),
+        get_dict(dosis_referencia, RSro, DosisSro),
+        get_dict(disponible, DosisSro, true)
+    )),
+    motor:recomendar_medicamento_json(mareo_multiversal, 30, 70.0, false, [], [], RespFic),
+    get_dict(recomendaciones, RespFic, RecsFic),
+    assertion((
+        member(RFicItem, RecsFic),
+        get_dict(principio_activo, RFicItem, "dimenhidrinato"),
+        get_dict(dosis_referencia, RFicItem, DosisFic),
+        get_dict(disponible, DosisFic, false)
+    )).
+
+test(metformina_embarazo_requiere_evaluacion_no_descarte_absoluto) :-
+    motor:recomendar_medicamento_json(diabetes_tipo_2, 30, 70.0, true, [], [], RespEmb),
+    assertion(get_dict(estado, RespEmb, "informacion_insuficiente")),
+    assertion(get_dict(descartados, RespEmb, [])),
+    assertion(get_dict(recomendaciones, RespEmb, [])),
+    get_dict(datos_faltantes, RespEmb, Falt),
+    assertion(member("evaluacion_medica_embarazo_metformina", Falt)),
+    motor:recurso_medicamento_json(metformina, FMet),
+    get_dict(restricciones, FMet, Rest),
+    assertion(get_dict(embarazo, Rest, "requiere_evaluacion_medica")).
+
+test(ibuprofeno_paciente_12_anios_sin_dosis_adulta_y_adulto_con_dosis) :-
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 12, 42.0, false, [], [], Resp12),
+    assertion(get_dict(estado, Resp12, "resultado_valido")),
+    get_dict(recomendaciones, Resp12, Recs12),
+    assertion((
+        member(RIbu12, Recs12),
+        get_dict(principio_activo, RIbu12, "ibuprofeno"),
+        get_dict(dosis_referencia, RIbu12, DosisIbu12),
+        get_dict(disponible, DosisIbu12, false),
+        get_dict(valor, DosisIbu12, @(none)),
+        get_dict(fuente_oficial, DosisIbu12, @(none)),
+        get_dict(url_fuente, DosisIbu12, @(none))
+    )),
+    motor:recomendar_medicamento_json(dolor_fiebre_demo, 30, 70.0, false, [], [], RespAd),
+    assertion(get_dict(estado, RespAd, "resultado_valido")),
+    get_dict(recomendaciones, RespAd, RecsAd),
+    assertion((
+        member(RIbuAd, RecsAd),
+        get_dict(principio_activo, RIbuAd, "ibuprofeno"),
+        get_dict(dosis_referencia, RIbuAd, DosisIbuAd),
+        get_dict(disponible, DosisIbuAd, true),
+        get_dict(url_fuente, DosisIbuAd, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28")
+    )).
+
 :- end_tests(medicina_motor).

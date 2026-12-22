@@ -13,6 +13,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from .auth import CLAVE_SCOPE, AuthOriginMiddleware, Identidad
 from .calendario import Calendario, CalendarioSimulado
 from .config import Config, ConfigError, load_config
+from .correos import DirectorioCorreos, DirectorioFijo
 from .errores import CitasError
 from .repositorio import Repositorio
 from .servicio import CitasService
@@ -82,7 +83,11 @@ def crear_servidor(citas: CitasService) -> MCPServer:
     def agendar_cita(
         servicio: str, sucursal: str, inicio: str, ctx: Context, cliente_id: int | None = None
     ) -> CallToolResult:
-        """Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla."""
+        """Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla.
+
+        Si el servidor tiene invitaciones activas, al reservar se envía una invitación de
+        calendario al correo registrado del cliente; la confirmación debe mencionarlo.
+        """
         return _resultado(ctx, lambda i: citas.agendar_cita(i, servicio, sucursal, inicio, cliente_id))
 
     @mcp.tool(annotations=ESCRITURA)
@@ -155,7 +160,18 @@ def crear_calendario(config: Config) -> Calendario:
         from .calendario_google import CalendarioGoogle
 
         return CalendarioGoogle.desde_archivo(config.google_credentials_file, config.calendar_timeout_s)
+    if config.calendar_mode == "oauth":
+        from .calendario_oauth import CalendarioGoogleOAuth
+
+        return CalendarioGoogleOAuth.desde_archivo(config.oauth_token_file, config.calendar_timeout_s)
     return CalendarioSimulado()
+
+
+def crear_directorio(config: Config) -> DirectorioCorreos | None:
+    """Correos solo si las invitaciones están activas; el archivo vive fuera del repositorio."""
+    if not config.invitaciones:
+        return None
+    return DirectorioFijo.desde_archivo(config.correos_file)
 
 
 def crear_app(config: Config, servicio: CitasService | None = None) -> Any:
@@ -164,7 +180,7 @@ def crear_app(config: Config, servicio: CitasService | None = None) -> Any:
         # El lock por sucursal y día se retiene mientras se llama a Google (hasta 3 llamadas con timeout).
         espera_ms = int((config.calendar_timeout_s * 3 + 5) * 1000)
         repositorio = Repositorio(config.database_url, statement_timeout_ms=espera_ms + 10000, lock_timeout_ms=espera_ms)
-        servicio = CitasService(config, repositorio, crear_calendario(config))
+        servicio = CitasService(config, repositorio, crear_calendario(config), correos=crear_directorio(config))
     # Origin lo valida AuthOriginMiddleware contra ALLOWED_ORIGINS; el host lo fija el despliegue.
     app = crear_servidor(servicio).streamable_http_app(
         streamable_http_path="/mcp", stateless_http=True, host=config.host, transport_security=_seguridad_transporte()
@@ -185,8 +201,14 @@ def main() -> None:
         config = load_config()
     except ConfigError as error:
         raise SystemExit(f"Configuración de Citas incompleta: {error}") from None
-    print(f"MCP Citas en http://{config.host}:{config.port}/mcp (calendario: {config.calendar_mode})")
-    uvicorn.run(crear_app(config), host=config.host, port=config.port, log_level="warning")
+    try:
+        app = crear_app(config)
+    except (OSError, ValueError) as error:
+        # Archivos de credenciales o correos ausentes o mal formados; no se imprime su contenido.
+        raise SystemExit(f"No se pudo preparar Citas: {error}") from None
+    invitaciones = "con invitaciones" if config.invitaciones else "sin invitaciones"
+    print(f"MCP Citas en http://{config.host}:{config.port}/mcp (calendario: {config.calendar_mode}, {invitaciones})")
+    uvicorn.run(app, host=config.host, port=config.port, log_level="warning")
 
 
 if __name__ == "__main__":

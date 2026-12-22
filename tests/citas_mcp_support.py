@@ -43,11 +43,11 @@ def token(rol: str, sub: str = "usuario-demo", vida_s: int = 300, **claims: obje
 
 
 def insertar_cita(db, cita_id: int, cliente_id: int, sucursal_id: int, servicio_id: str, inicio: str, fin: str,
-                  estado: str = "confirmada") -> None:
+                  estado: str = "activa") -> None:
     with db.admin() as conn:
         conn.execute(
             "INSERT INTO agenda.cita (cita_id, cliente_id, sucursal_id, servicio_id, inicio, fin, estado,"
-            " google_event_id, creada_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'prueba')",
+            " google_event_id, creada_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'cliente')",
             (cita_id, cliente_id, sucursal_id, servicio_id, inicio, fin, estado, f"evento{cita_id}"),
         )
 

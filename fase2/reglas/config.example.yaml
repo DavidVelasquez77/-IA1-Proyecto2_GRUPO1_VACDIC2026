@@ -1,0 +1,33 @@
+# Configuración standalone de ejemplo para fase2/reglas (#18).
+# NO colocar contraseñas ni cadenas de conexión en este archivo.
+# Por defecto lee el paquete de ejemplo oficial; en producción usar origen.postgres.url_env o --csv-dir.
+version: 1
+
+origen:
+  sql_dump: db/farmacia/paquete/02_datos_ejemplo.sql
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+
+salida:
+  directorio: docs/fase-2/resultados/reglas
+
+fecha_corte: "2026-11-01"
+zona_horaria: America/Guatemala
+
+reglas:
+  run_id: "reglas-p2-20261101-001"
+  reglas_version: "reglas-v1.0.0-p2"
+  es_fixture: false
+  algoritmo: fpgrowth
+  min_support: 0.01
+  min_confidence: 0.20
+  min_lift: 1.0
+  max_len: 3
+  top_k: 5
+  semanas_evaluacion: 5
+  output_models_dir: docs/fase-2/resultados/reglas
+  output_reports_dir: docs/fase-2/resultados/reglas

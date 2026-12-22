@@ -5,6 +5,7 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from datetime import date, timedelta
 import math
+import time
 from typing import Any
 
 import numpy as np
@@ -18,6 +19,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from .config import ForecastConfig
 from .data import build_context_index
+from .sarima import SarimaForecast, candidate_evidence_json, forecast_sarima
 
 NUMERIC = [
     "lag_1", "lag_2", "lag_4", "media_4", "media_8", "n_obs_4", "n_obs_8",
@@ -25,7 +27,7 @@ NUMERIC = [
     "foto_cero_stock_al_origen", "horizonte", "semana_objetivo_sin", "semana_objetivo_cos",
 ]
 CATEGORICAL = ["producto_id", "sucursal_id", "categoria", "principio_activo", "tipo_laboratorio", "region"]
-MODEL_NAMES = ("ingenuo", "ridge", "bosque_aleatorio")
+MODEL_NAMES = ("ingenuo", "ridge", "bosque_aleatorio", "sarima")
 
 
 def _date(value: Any) -> date:
@@ -244,10 +246,27 @@ def _folds(panel: pd.DataFrame, config: ForecastConfig, evaluation_end: date) ->
     return spaced[-config.folds:]
 
 
-def _metric(model: str, scope: str, horizon: int, records: pd.DataFrame, eligible: int) -> dict[str, Any]:
+def _metric(
+    model: str, scope: str, horizon: int, records: pd.DataFrame, eligible: int,
+) -> dict[str, Any]:
+    fit_keys = ["corte", "producto_id", "sucursal_id"] if model == "sarima" else ["corte", "horizonte"]
+    fit_rows = records.drop_duplicates(fit_keys) if not records.empty else records
+    if not fit_rows.empty:
+        fit_values = pd.to_numeric(fit_rows["tiempo_ajuste_ms"], errors="coerce")
+        fit_values = fit_values[np.isfinite(fit_values) & (fit_values > 0)]
+        fit_ms = float(fit_values.mean()) if not fit_values.empty else np.nan
+    else:
+        fit_ms = np.nan
     if records.empty:
         return {"modelo": model, "subconjunto": scope, "horizonte": horizon, "n": 0,
-                "elegibles": int(eligible), "cobertura": 0.0, "mae": np.nan, "rmse": np.nan}
+                "elegibles": int(eligible), "cobertura": 0.0, "mae": np.nan, "rmse": np.nan,
+                "n_entrenamiento_promedio": np.nan, "tiempo_ajuste_ms_promedio": fit_ms}
+    values = pd.to_numeric(records["pronosticado"], errors="coerce")
+    records = records.loc[np.isfinite(values)].copy()
+    if records.empty:
+        return {"modelo": model, "subconjunto": scope, "horizonte": horizon, "n": 0,
+                "elegibles": int(eligible), "cobertura": 0.0, "mae": np.nan, "rmse": np.nan,
+                "n_entrenamiento_promedio": np.nan, "tiempo_ajuste_ms_promedio": fit_ms}
     error = records["real"].astype(float) - records["pronosticado"].astype(float)
     return {
         "modelo": model,
@@ -258,7 +277,52 @@ def _metric(model: str, scope: str, horizon: int, records: pd.DataFrame, eligibl
         "cobertura": float(len(records) / eligible) if eligible else 0.0,
         "mae": float(error.abs().mean()),
         "rmse": float(np.sqrt((error ** 2).mean())),
+        "n_entrenamiento_promedio": float(records["n_entrenamiento"].mean()),
+        "tiempo_ajuste_ms_promedio": fit_ms,
     }
+
+
+def metrics_by_series(predictions: pd.DataFrame) -> pd.DataFrame:
+    """Métricas y cobertura por modelo, serie e horizonte, incluidos fallos SARIMA."""
+    columns = [
+        "modelo", "producto_id", "sucursal_id", "horizonte", "n", "elegibles", "cobertura",
+        "mae", "rmse", "n_entrenamiento_promedio", "tiempo_ajuste_ms_promedio", "motivos_sin_pronostico",
+    ]
+    if predictions.empty:
+        return pd.DataFrame(columns=columns)
+    rows: list[dict[str, Any]] = []
+    keys = ["modelo", "producto_id", "sucursal_id", "horizonte"]
+    for group_key, group in predictions.groupby(keys, sort=True, dropna=False):
+        model, product_id, branch_id, horizon = group_key
+        forecast = pd.to_numeric(group["pronosticado"], errors="coerce")
+        valid_mask = np.isfinite(forecast)
+        valid = group.loc[valid_mask]
+        errors = valid["real"].astype(float) - valid["pronosticado"].astype(float)
+        reasons = sorted({str(value) for value in group.loc[~valid_mask, "motivo_modelo"] if str(value)})
+        rows.append({
+            "modelo": model, "producto_id": product_id, "sucursal_id": branch_id, "horizonte": horizon,
+            "n": int(len(valid)), "elegibles": int(len(group)),
+            "cobertura": float(len(valid) / len(group)) if len(group) else 0.0,
+            "mae": float(errors.abs().mean()) if len(errors) else np.nan,
+            "rmse": float(np.sqrt((errors ** 2).mean())) if len(errors) else np.nan,
+            "n_entrenamiento_promedio": float(valid["n_entrenamiento"].mean()) if len(valid) else 0.0,
+            "tiempo_ajuste_ms_promedio": float(group["tiempo_ajuste_ms"].mean()) if len(group) else 0.0,
+            "motivos_sin_pronostico": " | ".join(reasons),
+        })
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _common_predictions(predictions: pd.DataFrame, models: tuple[str, ...]) -> pd.DataFrame:
+    if predictions.empty or not models:
+        return pd.DataFrame(columns=predictions.columns)
+    numeric = pd.to_numeric(predictions["pronosticado"], errors="coerce")
+    valid = predictions.loc[np.isfinite(numeric) & predictions["modelo"].isin(models)]
+    if valid.empty:
+        return pd.DataFrame(columns=predictions.columns)
+    key_cols = key_cols_for_common()
+    counts = valid.groupby(key_cols)["modelo"].nunique()
+    common_keys = counts[counts == len(models)].reset_index()[key_cols]
+    return valid[valid["modelo"].isin(models)].merge(common_keys, on=key_cols, how="inner", validate="many_to_one")
 
 
 def compare_models(
@@ -276,6 +340,10 @@ def compare_models(
         cutoff = cutoff_week + timedelta(days=6)
         eligible_keys, scope = series_scope_at_cutoff(panel, cutoff, config)
         scope_rows.append({"corte": cutoff.isoformat(), **scope})
+        sarima_by_key: dict[tuple[int, int], SarimaForecast] = {}
+        if "sarima" in config.models:
+            for key in sorted(eligible_keys):
+                sarima_by_key[key] = forecast_sarima(states[key], cutoff_week, config)
         for horizon in range(1, config.horizon + 1):
             target_week = cutoff_week + timedelta(weeks=horizon)
             targets = panel[(panel["week_start"] == target_week) & panel["demand_eligible"].astype(bool)]
@@ -288,12 +356,15 @@ def compare_models(
             train_mask = all_meta["semana_objetivo"].map(lambda d: d + timedelta(days=6) <= cutoff) if not all_meta.empty else pd.Series(dtype=bool)
             x_train = all_x.loc[train_mask.to_numpy()].reset_index(drop=True)
             y_train = all_y.loc[train_mask.to_numpy()].reset_index(drop=True)
-            fitted: dict[str, Pipeline] = {}
+            fitted: dict[str, tuple[Pipeline, float]] = {}
             for model_name in ("ridge", "bosque_aleatorio"):
+                if model_name not in config.models:
+                    continue
                 if len(x_train) >= 12:
                     estimator = make_estimator(model_name, config)
+                    fit_start = time.perf_counter()
                     estimator.fit(x_train, y_train)
-                    fitted[model_name] = estimator
+                    fitted[model_name] = (estimator, (time.perf_counter() - fit_start) * 1000)
 
             for target in targets.itertuples(index=False):
                 key = (int(target.producto_id), int(target.sucursal_id))
@@ -301,71 +372,139 @@ def compare_models(
                 state = states[key]
                 base = _baseline_from_state(state, cutoff_week, config)
                 features = _feature_from_state(state, cutoff_week, target_week, horizon, config)
-                if base is not None:
+                x_test = pd.DataFrame([features], columns=NUMERIC + CATEGORICAL) if features is not None else None
+                for model_name in config.models:
+                    estimate = np.nan
+                    status = "sin_pronostico"
+                    reason = ""
+                    train_count = 0
+                    fit_ms = 0.0
+                    seasonal_period: int | None = None
+                    seasonal_evidence = ""
+                    if model_name == "ingenuo":
+                        if base is not None and np.isfinite(base):
+                            estimate = max(0.0, float(base))
+                            status = "pronosticado"
+                        else:
+                            reason = "menos_de_cuatro_semanas_validas_para_referencia"
+                    elif model_name in {"ridge", "bosque_aleatorio"}:
+                        fitted_row = fitted.get(model_name)
+                        if fitted_row is None:
+                            reason = "entrenamiento_insuficiente_menos_de_12_filas"
+                        elif x_test is None:
+                            reason = "historia_insuficiente_para_variables"
+                            train_count = len(x_train)
+                            fit_ms = fitted_row[1]
+                        else:
+                            estimator, fit_ms = fitted_row
+                            train_count = len(x_train)
+                            raw = float(estimator.predict(x_test)[0])
+                            if np.isfinite(raw):
+                                estimate = max(0.0, raw)
+                                status = "prediccion_negativa_truncada" if raw < 0 else "pronosticado"
+                                reason = "prediccion_negativa_truncada_a_cero" if raw < 0 else ""
+                            else:
+                                reason = "prediccion_no_finita"
+                    elif model_name == "sarima":
+                        result = sarima_by_key.get(key)
+                        if result is None:
+                            reason = "serie_no_elegible_al_corte"
+                        else:
+                            status = result.status
+                            reason = result.reason
+                            train_count = result.n_training
+                            fit_ms = result.fit_ms
+                            seasonal_period = result.seasonal_period
+                            seasonal_evidence = candidate_evidence_json(result.candidate_assessments)
+                            if result.values is not None and len(result.values) >= horizon:
+                                estimate = result.values[horizon - 1]
+                    if np.isfinite(estimate):
+                        if status == "sin_pronostico":
+                            status = "pronosticado"
+                        else:
+                            status = "pronosticado" if status == "ajustado" else status
                     all_predictions.append({
                         "corte": cutoff.isoformat(), "producto_id": key[0], "sucursal_id": key[1],
                         "horizonte": horizon, "semana_inicio": target_week.isoformat(),
-                        "modelo": "ingenuo", "real": float(target.units),
-                        "pronosticado": max(0.0, float(base)), "n_entrenamiento": 0,
-                    })
-                if features is None:
-                    continue
-                x_test = pd.DataFrame([features], columns=NUMERIC + CATEGORICAL)
-                for model_name, estimator in fitted.items():
-                    estimate = max(0.0, float(estimator.predict(x_test)[0]))
-                    all_predictions.append({
-                        "corte": cutoff.isoformat(), "producto_id": key[0], "sucursal_id": key[1],
-                        "horizonte": horizon, "semana_inicio": target_week.isoformat(),
-                        "modelo": model_name, "real": float(target.units),
-                        "pronosticado": estimate, "n_entrenamiento": int(len(x_train)),
+                        "modelo": model_name, "real": float(target.units), "pronosticado": estimate,
+                        "n_entrenamiento": int(train_count), "tiempo_ajuste_ms": float(fit_ms),
+                        "periodo_estacional": seasonal_period,
+                        "evidencia_estacional": seasonal_evidence,
+                        "estado_modelo": status, "motivo_modelo": reason,
                     })
 
-    predictions = pd.DataFrame(all_predictions)
+    prediction_columns = [
+        "corte", "producto_id", "sucursal_id", "horizonte", "semana_inicio", "modelo", "real",
+        "pronosticado", "n_entrenamiento", "tiempo_ajuste_ms", "periodo_estacional",
+        "evidencia_estacional", "estado_modelo", "motivo_modelo",
+    ]
+    predictions = pd.DataFrame(all_predictions, columns=prediction_columns)
     metrics: list[dict[str, Any]] = []
-    for model_name in MODEL_NAMES:
+    for model_name in config.models:
         model_predictions = predictions[predictions["modelo"] == model_name] if not predictions.empty else pd.DataFrame()
         for h in range(1, config.horizon + 1):
             records = model_predictions[model_predictions["horizonte"] == h] if not model_predictions.empty else pd.DataFrame()
             metrics.append(_metric(model_name, "cobertura_propia", h, records, target_counts[h]))
         metrics.append(_metric(model_name, "cobertura_propia", 0, model_predictions, sum(target_counts.values())))
 
-    if predictions.empty:
-        common = predictions
-    else:
-        key_cols = ["corte", "producto_id", "sucursal_id", "horizonte", "semana_inicio"]
-        counts = predictions.groupby(key_cols)["modelo"].nunique()
-        common_keys = counts[counts == len(MODEL_NAMES)].reset_index()[key_cols]
-        common = predictions.merge(common_keys, on=key_cols, how="inner", validate="many_to_one")
-    common_count = (int(common[key_cols_for_common()].drop_duplicates().shape[0]) if not common.empty else 0)
-    common_h_counts = {
-        h: int(common[common["horizonte"] == h][key_cols_for_common()].drop_duplicates().shape[0]) if not common.empty else 0
-        for h in range(1, config.horizon + 1)
+    core_models = tuple(name for name in ("ingenuo", "ridge", "bosque_aleatorio") if name in config.models)
+    common_sets = {
+        "interseccion_comun": tuple(config.models),
+        "interseccion_modelos_base": core_models,
     }
-    for model_name in MODEL_NAMES:
-        own = common[common["modelo"] == model_name] if not common.empty else pd.DataFrame()
-        for h in range(1, config.horizon + 1):
-            records = own[own["horizonte"] == h] if not own.empty else pd.DataFrame()
-            metrics.append(_metric(model_name, "interseccion_comun", h, records, common_h_counts[h]))
-        metrics.append(_metric(model_name, "interseccion_comun", 0, own, common_count))
+    all_common = _common_predictions(predictions, tuple(config.models))
+    base_common = _common_predictions(predictions, core_models)
+    all_common_n = int(all_common[key_cols_for_common()].drop_duplicates().shape[0]) if not all_common.empty else 0
+    base_common_n = int(base_common[key_cols_for_common()].drop_duplicates().shape[0]) if not base_common.empty else 0
+    all_common_share = all_common_n / base_common_n if base_common_n else 0.0
+    use_sarima_for_selection = (
+        "sarima" in config.models
+        and all_common_n >= config.sarima_auto_min_common_n
+        and all_common_share >= config.sarima_auto_min_common_share
+    )
+    # Auto can fall back to the core models when SARIMA coverage is small.
+    # A manually selected SARIMA is compared only on the four-model sample.
+    selection_models = (
+        tuple(config.models)
+        if use_sarima_for_selection or config.selected_model == "sarima"
+        else core_models
+    )
+    if not selection_models:
+        selection_models = tuple(config.models)
+    common_sets["interseccion_seleccion"] = selection_models
+
+    for subset_name, subset_models in common_sets.items():
+        common = _common_predictions(predictions, subset_models)
+        for model_name in config.models:
+            own = common[common["modelo"] == model_name] if not common.empty else pd.DataFrame()
+            for h in range(1, config.horizon + 1):
+                records = own[own["horizonte"] == h] if not own.empty else pd.DataFrame()
+                metrics.append(_metric(model_name, subset_name, h, records, target_counts[h]))
+            metrics.append(_metric(model_name, subset_name, 0, own, sum(target_counts.values())))
 
     metric_frame = pd.DataFrame(metrics)
     metric_frame["mejora_vs_ingenuo_pct"] = np.nan
-    for horizon in range(0, config.horizon + 1):
-        base = metric_frame[(metric_frame["modelo"] == "ingenuo") &
-                            (metric_frame["subconjunto"] == "interseccion_comun") &
-                            (metric_frame["horizonte"] == horizon)]
-        if base.empty or pd.isna(base.iloc[0]["mae"]) or float(base.iloc[0]["mae"]) <= 0:
-            continue
-        baseline_mae = float(base.iloc[0]["mae"])
-        mask = (metric_frame["subconjunto"] == "interseccion_comun") & (metric_frame["horizonte"] == horizon)
-        metric_frame.loc[mask, "mejora_vs_ingenuo_pct"] = (
-            baseline_mae - metric_frame.loc[mask, "mae"]
-        ) / baseline_mae * 100
+    for subset_name in common_sets:
+        for horizon in range(0, config.horizon + 1):
+            base = metric_frame[(metric_frame["modelo"] == "ingenuo") &
+                                (metric_frame["subconjunto"] == subset_name) &
+                                (metric_frame["horizonte"] == horizon)]
+            if base.empty or pd.isna(base.iloc[0]["mae"]) or float(base.iloc[0]["mae"]) <= 0:
+                continue
+            baseline_mae = float(base.iloc[0]["mae"])
+            mask = (metric_frame["subconjunto"] == subset_name) & (metric_frame["horizonte"] == horizon)
+            metric_frame.loc[mask, "mejora_vs_ingenuo_pct"] = (
+                baseline_mae - metric_frame.loc[mask, "mae"]
+            ) / baseline_mae * 100
     metric_frame["cumple_meta_15pct"] = metric_frame["mejora_vs_ingenuo_pct"] >= 15.0
+    metric_frame["modelos_comparados"] = ""
+    metric_frame.loc[metric_frame["subconjunto"] == "interseccion_comun", "modelos_comparados"] = "|".join(config.models)
+    metric_frame.loc[metric_frame["subconjunto"] == "interseccion_modelos_base", "modelos_comparados"] = "|".join(core_models)
+    metric_frame.loc[metric_frame["subconjunto"] == "interseccion_seleccion", "modelos_comparados"] = "|".join(selection_models)
 
     chosen = config.selected_model
     if chosen == "auto":
-        common_global = metric_frame[(metric_frame["subconjunto"] == "interseccion_comun") &
+        common_global = metric_frame[(metric_frame["subconjunto"] == "interseccion_seleccion") &
                                      (metric_frame["horizonte"] == 0)].dropna(subset=["mae"])
         chosen = str(common_global.sort_values(["mae", "modelo"]).iloc[0]["modelo"]) if not common_global.empty else "ingenuo"
     return metric_frame, predictions, folds, chosen, pd.DataFrame(scope_rows)
@@ -382,49 +521,97 @@ def forecast_current(panel: pd.DataFrame, config: ForecastConfig, model_name: st
     maps = {key: series for key, series in all_maps.items() if key in eligible_keys}
     states = {key: _history_state(series) for key, series in maps.items()}
     results: list[dict[str, Any]] = []
+    sarima_by_key: dict[tuple[int, int], SarimaForecast] = {}
+    if model_name == "sarima":
+        # SARIMAX produces all four horizons from one fit per series and cutoff.
+        sarima_by_key = {key: forecast_sarima(state, cutoff_week, config) for key, state in states.items()}
+    fitted: dict[int, tuple[Pipeline | None, int, float, str]] = {}
+    if model_name in {"ridge", "bosque_aleatorio"}:
+        train_cutoff = min(config.cutoff, config.coverage_end)
+        for horizon in range(1, config.horizon + 1):
+            train_x, train_y, _ = training_rows(panel, train_cutoff, horizon, config)
+            if len(train_x) < 12:
+                fitted[horizon] = (None, int(len(train_x)), 0.0, "entrenamiento_insuficiente_menos_de_12_filas")
+                continue
+            estimator = make_estimator(model_name, config)
+            fit_start = time.perf_counter()
+            try:
+                estimator.fit(train_x, train_y)
+                fitted[horizon] = (estimator, int(len(train_x)), (time.perf_counter() - fit_start) * 1000, "")
+            except Exception as exc:
+                fitted[horizon] = (None, int(len(train_x)), (time.perf_counter() - fit_start) * 1000,
+                                   f"fallo_ajuste:{type(exc).__name__}")
+
     for horizon in range(1, config.horizon + 1):
         target_week = cutoff_week + timedelta(weeks=horizon)
-        train_x = pd.DataFrame(columns=NUMERIC + CATEGORICAL)
-        train_y = pd.Series(dtype=float)
-        if model_name in {"ridge", "bosque_aleatorio"}:
-            train_cutoff = min(config.cutoff, config.coverage_end)
-            train_x, train_y, _ = training_rows(panel, train_cutoff, horizon, config)
-        estimator = None
-        if model_name in {"ridge", "bosque_aleatorio"} and len(train_x) >= 12:
-            estimator = make_estimator(model_name, config)
-            estimator.fit(train_x, train_y)
         for key, series in maps.items():
             state = states[key]
-            features = _feature_from_state(state, cutoff_week, target_week, horizon, config)
+            features = _feature_from_state(state, cutoff_week, target_week, horizon, config) if model_name in {"ridge", "bosque_aleatorio"} else None
             chosen = model_name
             prediction: float | None = None
             reason = ""
+            status = "pronosticado"
+            train_count = 0
+            fit_ms = 0.0
+            seasonal_period: int | None = None
+            seasonal_evidence = ""
             if model_name == "ingenuo":
                 prediction = _baseline_from_state(state, cutoff_week, config)
                 if prediction is None:
                     reason = "menos de cuatro semanas válidas para la referencia"
-            elif features is None or estimator is None:
+                    status = "sin_pronostico"
+            elif model_name == "sarima":
+                result = sarima_by_key[key]
+                train_count, fit_ms = result.n_training, result.fit_ms
+                reason, status = result.reason, result.status
+                seasonal_period = result.seasonal_period
+                seasonal_evidence = candidate_evidence_json(result.candidate_assessments)
+                if result.values is not None and len(result.values) >= horizon:
+                    prediction = result.values[horizon - 1]
+            else:
+                estimator, train_count, fit_ms, fit_reason = fitted[horizon]
+                if features is None or estimator is None:
+                    reason = fit_reason or "historia_insuficiente_para_variables"
+                    status = "sin_pronostico"
+                else:
+                    raw = float(estimator.predict(pd.DataFrame([features], columns=NUMERIC + CATEGORICAL))[0])
+                    if np.isfinite(raw):
+                        prediction = max(0.0, raw)
+                        status = "prediccion_negativa_truncada" if raw < 0 else "pronosticado"
+                        reason = "prediccion_negativa_truncada_a_cero" if raw < 0 else ""
+                    else:
+                        reason = "prediccion_no_finita"
+                        status = "sin_pronostico"
+            if prediction is None or not np.isfinite(prediction):
                 if config.baseline_fallback:
                     prediction = _baseline_from_state(state, cutoff_week, config)
                     if prediction is not None:
-                        chosen = "ingenuo_respaldo"
-                        reason = "respaldo ingenuo por historia o entrenamiento insuficiente"
+                        chosen = "ingenuo_respaldo_sarima" if model_name == "sarima" else "ingenuo_respaldo"
+                        prior_reason = reason
+                        reason = f"respaldo_ingenuo:{prior_reason}" if prior_reason else "respaldo_ingenuo"
+                        status = "pronosticado_respaldo"
                     else:
-                        reason = "historia o entrenamiento insuficiente y no hay referencia disponible"
+                        reason = f"{reason};sin_referencia_ingenua" if reason else "sin_referencia_ingenua"
+                        status = "sin_pronostico"
                 else:
-                    reason = "historia o entrenamiento insuficiente para el modelo elegido"
-            else:
-                prediction = max(0.0, float(estimator.predict(pd.DataFrame([features], columns=NUMERIC + CATEGORICAL))[0]))
+                    if not reason:
+                        reason = "historia_o_entrenamiento_insuficiente_para_modelo_elegido"
+                    status = "sin_pronostico"
             results.append({
                 "producto_id": key[0], "sucursal_id": key[1], "semana_inicio": target_week.isoformat(),
                 "horizonte": horizon, "unidades_pronosticadas": prediction,
                 "modelo_usado": chosen if prediction is not None else "",
-                "estado": "pronosticado" if prediction is not None else "sin_pronostico",
+                "estado": status if prediction is not None else "sin_pronostico",
                 "motivo": reason,
+                "n_entrenamiento": train_count,
+                "tiempo_ajuste_ms": fit_ms,
+                "periodo_estacional": seasonal_period,
+                "evidencia_estacional": seasonal_evidence,
             })
     return pd.DataFrame(results, columns=[
         "producto_id", "sucursal_id", "semana_inicio", "horizonte", "unidades_pronosticadas",
-        "modelo_usado", "estado", "motivo",
+        "modelo_usado", "estado", "motivo", "n_entrenamiento", "tiempo_ajuste_ms",
+        "periodo_estacional", "evidencia_estacional",
     ])
 
 

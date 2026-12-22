@@ -1,0 +1,6 @@
+# Dependencias extendidas para entrenamiento, exportación ONNX y pruebas de abandono (#19).
+-r requirements-fase2.txt
+skl2onnx==1.21.0
+onnx==1.24.0
+onnxruntime==1.32.0
+pytest==9.2.0

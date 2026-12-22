@@ -1,0 +1,9 @@
+{
+  "tipo": "modelo_herramientas_marketing",
+  "error": null,
+  "eventos": [
+    {"card": "marketing", "capability": "evaluar_k", "outcome": "ok", "error_code": null},
+    {"card": "marketing", "capability": "segmentar_clientes", "outcome": "ok", "error_code": null},
+    {"card": "marketing", "capability": "describir_segmento", "outcome": "ok", "error_code": null}
+  ]
+}

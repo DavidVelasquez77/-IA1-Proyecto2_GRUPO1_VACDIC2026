@@ -1,0 +1,211 @@
+"""Generación reproducible de reportes Markdown y HTML para fase2/reglas (#18)."""
+
+from __future__ import annotations
+
+import html
+from pathlib import Path
+from typing import Any
+
+from .config import RulesConfig
+
+
+def build_markdown_report(
+    *,
+    config: RulesConfig,
+    reglas_payload: dict[str, Any],
+    metrics_payload: dict[str, Any],
+    min_observed: str | None,
+    max_observed: str | None,
+) -> str:
+    datos = metrics_payload["datos"]
+    ev = metrics_payload["evaluacion_top_5"]
+    res = metrics_payload["resumen_reglas"]
+    rules = reglas_payload["reglas"]
+    proposals = metrics_payload.get("propuestas_comerciales", [])
+    baseline = metrics_payload.get("baseline_top_10", [])
+
+    lines: list[str] = [
+        "# Reporte reproducible: Minería de reglas de asociación (`fase2/reglas/` · Issue #18)",
+        "",
+        f"- **Run ID:** `{config.run_id}`",
+        f"- **Versión de reglas:** `{config.reglas_version}` (`schema_version`: `{config.schema_version}`)",
+        f"- **Origen de datos:** `{config.source_mode}`",
+        f"- **Rango observado:** `{min_observed}` a `{max_observed}`",
+        f"- **Corte temporal estricto (`America/Guatemala`):** `<= {config.cutoff.isoformat()}` (entrenamiento) vs `> {config.cutoff.isoformat()}` (prueba; `semanas_evaluacion={config.eval_weeks}`)",
+        f"- **Parámetros:** algoritmo=`{config.algorithm}`, `min_support={config.min_support}`, `min_confidence={config.min_confidence}`, filtro estricto `lift > {max(1.0, config.min_lift)}`, `max_len={config.max_len}`, `top_k={config.top_k}`",
+        "",
+        "---",
+        "",
+        "## 1. Calidad de datos y separación temporal (sin fuga)",
+        "",
+        "| Métrica de preparación | Valor |",
+        "| --- | ---: |",
+        f"| Ventas totales leídas | {datos['ventas_totales_leidas']} |",
+        f"| Registros inválidos excluidos | {datos['registros_invalidos_excluidos']} |",
+        f"| Líneas inválidas excluidas (`cantidad<=0` o `precio<0`) | {datos['lineas_invalidas_excluidas']} |",
+        f"| Canastas vacías excluidas | {datos['canastas_vacias_excluidas']} |",
+        f"| Canastas anónimas incluidas (`cliente_id IS NULL`) | {datos['canastas_anonimas']} |",
+        f"| Canastas de entrenamiento (`<= fecha_corte`) | {datos['canastas_train']} |",
+        f"| Canastas de 1 ítem en entrenamiento | {datos['canastas_un_item_train']} |",
+        f"| Canastas de prueba totales (`> fecha_corte`) | {datos['canastas_prueba_totales']} |",
+        f"| Canastas evaluables en prueba (`\\|B\\| >= 2`) | {datos['canastas_evaluables_prueba']} |",
+        f"| Canastas insuficientes (`\\|B\\| = 1`) en prueba | {datos['canastas_insuficientes_un_item_prueba']} |",
+        f"| Total de consultas evaluadas `Q` | {datos['total_consultas_evaluadas']} |",
+        "",
+        "---",
+        "",
+        "## 2. Evaluación `acierto@5` contra línea base de más vendidos",
+        "",
+        "| Métrica | Valor |",
+        "| --- | ---: |",
+        f"| `acierto_reglas` (`acierto@5` global sobre todo `Q`) | {ev['acierto_reglas']:.4f} ({ev['acierto_reglas']*100:.2f} %) |",
+        f"| `acierto_top_5_sobre_cubiertas` (solo consultas con candidato) | {ev['acierto_top_5_sobre_cubiertas']:.4f} ({ev['acierto_top_5_sobre_cubiertas']*100:.2f} %) |",
+        f"| `acierto_baseline_mas_vendidos` (Top-5 entrenamiento) | {ev['acierto_baseline_mas_vendidos']:.4f} ({ev['acierto_baseline_mas_vendidos']*100:.2f} %) |",
+        f"| `mejora_relativa_pct` (global vs baseline) | {ev['mejora_relativa_pct']:.2f} % |",
+        f"| `cobertura_reglas` (`consultas_con_candidatos / Q`) | {ev['cobertura_reglas']:.4f} ({ev['cobertura_reglas']*100:.2f} %) |",
+        f"| Consultas con / sin candidatos | {ev['consultas_con_candidatos_reglas']} / {ev['consultas_sin_candidatos_reglas']} |",
+        f"| Total reglas exportadas (`simple` / `multi_antecedente`) | {res['total_reglas_exportadas']} ({res['reglas_simples']} / {res['reglas_multi_antecedente']}) |",
+        f"| `lift` máximo / mediana | {res['lift_max']:.4f} / {res['lift_mediana']:.4f} |",
+        "",
+        f"> **Lectura técnica del resultado:** El algoritmo FP-Growth únicamente genera recomendaciones para productos con asociaciones estadísticas válidas (`lift > 1.0`), dejando sin candidatos las compras de productos aislados o ruido aleatorio (`{ev['consultas_sin_candidatos_reglas']}` consultas sin candidato; cobertura = **{ev['cobertura_reglas']*100:.2f} %**). Al evaluar globalmente (`acierto_reglas = {ev['acierto_reglas']*100:.2f} %`), esas consultas sin candidatos puntúan `0` frente al baseline (`{ev['acierto_baseline_mas_vendidos']*100:.2f} %`), que siempre rellena 5 espacios con los más vendidos; sin embargo, dentro del bloque cubierto por reglas, la tasa de acierto efectiva (`acierto_top_5_sobre_cubiertas = {ev['acierto_top_5_sobre_cubiertas']*100:.2f} %`) refleja la precisión real cuando existe patrón de co-compra.",
+        "",
+        "### Línea base de más vendidos (solo entrenamiento)",
+        "",
+        "| Posición | `producto_id` | Producto | Ventas distintas | Unidades |",
+        "| ---: | ---: | --- | ---: | ---: |",
+    ]
+    for b in baseline[:10]:
+        lines.append(f"| {b['posicion']} | {b['producto_id']} | {b['nombre']} | {b['ventas']} | {b['unidades']} |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 3. Reglas minadas (`lift > 1.0`, orden determinista)",
+        "",
+        "| # | Antecedentes | Consecuentes | Tipo | Soporte | Confianza | Lift |",
+        "| ---: | --- | --- | --- | ---: | ---: | ---: |",
+    ])
+    for idx, r in enumerate(rules, start=1):
+        ants = ", ".join(f"{pid} ({nom})" for pid, nom in zip(r["antecedentes"], r["antecedentes_nombres"]))
+        cons = ", ".join(f"{pid} ({nom})" for pid, nom in zip(r["consecuentes"], r["consecuentes_nombres"]))
+        lines.append(
+            f"| {idx} | {ants} | {cons} | `{r['tipo_regla']}` | {r['soporte']:.4f} | {r['confianza']:.4f} | {r['lift']:.4f} |"
+        )
+    if not rules:
+        lines.append("| — | Sin reglas que superen los umbrales y `lift > 1.0` | — | — | — | — | — |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 4. Propuestas concretas de combos y acomodo en tienda",
+        "",
+    ])
+    for p in proposals:
+        lines.append(f"### {p['titulo']}")
+        lines.append(f"- **Estrategia:** {p['accion_comercial']}")
+        lines.append(
+            f"- **Evidencia estadística:** regla líder `{p['regla_principal']}` · "
+            f"soporte = **{p['soporte']:.4f}** ({p['soporte']*100:.2f} %), "
+            f"confianza = **{p['confianza_principal']:.4f}** ({p['confianza_principal']*100:.2f} %), "
+            f"lift = **{p['lift']:.4f}**."
+        )
+        lines.append(
+            f"- **Economía del combo (por unidad de cada producto):** "
+            f"precio conjunto **Q {p['precio_conjunto_q']:.2f}**, costo conjunto **Q {p['costo_conjunto_q']:.2f}**, "
+            f"**margen conjunto Q {p['margen_unitario_conjunto_q']:.2f}** (**{p['margen_pct']:.2f} %**)."
+        )
+        lines.append("- **Desglose de productos:**")
+        for prod in p["productos"]:
+            receta_txt = "requiere receta" if prod["requiere_receta"] else "venta libre OTC"
+            lines.append(
+                f"  - ID `{prod['producto_id']}` · **{prod['nombre']}** ({prod['presentacion']}, {receta_txt}): "
+                f"precio Q {prod['precio_venta']:.2f}, costo Q {prod['costo']:.2f}, **margen unitario Q {prod['margen_unitario']:.2f}**."
+            )
+        lines.append("")
+
+    if proposals:
+        top_p = proposals[0]
+        lines.extend([
+            "## 5. Interpretación crítica: asociación observada vs. causalidad",
+            "",
+            f"- La regla de mayor *lift* (`{top_p['regla_principal']}`, `lift = {top_p['lift']:.4f}`) refleja una **co-compra observada en el historial de tickets**, no una relación causal ni clínica obligatoria. En datos transaccionales de farmacia, un *lift* alto suele originarse por necesidades sintomáticas simultáneas de temporada (p. ej. cuadros gripales o malestar digestivo/cinetosis), promociones conjuntas o cercanía en mostrador, y siempre debe respetar en producción el filtro vigente de receta médica y stock (`Marketing` + `Base de datos`).",
+            "",
+        ])
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_reports(
+    reports_dir: Path,
+    *,
+    config: RulesConfig,
+    reglas_payload: dict[str, Any],
+    metrics_payload: dict[str, Any],
+    min_observed: str | None,
+    max_observed: str | None,
+) -> tuple[Path, Path]:
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    md_text = build_markdown_report(
+        config=config,
+        reglas_payload=reglas_payload,
+        metrics_payload=metrics_payload,
+        min_observed=min_observed,
+        max_observed=max_observed,
+    )
+    md_path = reports_dir / "reglas_reporte.md"
+    md_tmp = md_path.with_suffix(".md.tmp")
+    md_tmp.write_text(md_text, encoding="utf-8")
+    md_tmp.replace(md_path)
+
+    ev = metrics_payload["evaluacion_top_5"]
+    datos = metrics_payload["datos"]
+    rules_rows = "".join(
+        f"<tr><td>{i}</td><td>{html.escape(', '.join(r['antecedentes_nombres']))}</td>"
+        f"<td>{html.escape(', '.join(r['consecuentes_nombres']))}</td>"
+        f"<td><code>{html.escape(r['tipo_regla'])}</code></td>"
+        f"<td>{r['soporte']:.4f}</td><td>{r['confianza']:.4f}</td><td>{r['lift']:.4f}</td></tr>"
+        for i, r in enumerate(reglas_payload["reglas"], start=1)
+    )
+    props_html = "".join(
+        f"<section><h3>{html.escape(p['titulo'])}</h3>"
+        f"<p><strong>Estrategia:</strong> {html.escape(p['accion_comercial'])}<br>"
+        f"<strong>Soporte:</strong> {p['soporte']:.4f} · <strong>Confianza:</strong> {p['confianza_principal']:.4f} · "
+        f"<strong>Lift:</strong> {p['lift']:.4f}<br>"
+        f"<strong>Precio conjunto:</strong> Q {p['precio_conjunto_q']:.2f} · <strong>Costo:</strong> Q {p['costo_conjunto_q']:.2f} · "
+        f"<strong>Margen conjunto:</strong> Q {p['margen_unitario_conjunto_q']:.2f} ({p['margen_pct']:.2f}%)</p></section>"
+        for p in metrics_payload.get("propuestas_comerciales", [])
+    )
+    html_doc = f"""<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reporte Reglas de Asociación · {html.escape(config.run_id)}</title>
+<style>
+body {{ font-family: system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #0f172a; }}
+table {{ border-collapse: collapse; width: 100%; margin: 1rem 0; }}
+th, td {{ border: 1px solid #cbd5e1; padding: 0.45rem 0.65rem; text-align: left; font-size: 0.92rem; }}
+th {{ background: #f1f5f9; }}
+code {{ background: #f1f5f9; padding: 0.1rem 0.3rem; border-radius: 4px; }}
+</style>
+</head>
+<body>
+<h1>Reporte de Reglas de Asociación (<code>{html.escape(config.reglas_version)}</code>)</h1>
+<p><strong>Run ID:</strong> <code>{html.escape(config.run_id)}</code> · <strong>Corte:</strong> {html.escape(config.cutoff.isoformat())} ({html.escape(config.timezone)}) · <strong>Origen:</strong> {html.escape(config.source_mode)}</p>
+<h2>Evaluación Top-5 vs Baseline</h2>
+<p>Canastas entrenamiento: <strong>{datos['canastas_train']}</strong> · Consultas prueba evaluadas: <strong>{datos['total_consultas_evaluadas']}</strong> · Cobertura: <strong>{ev['cobertura_reglas']:.4f}</strong></p>
+<p><code>acierto@5</code> global reglas: <strong>{ev['acierto_reglas']:.4f}</strong> · sobre cubiertas: <strong>{ev['acierto_top_5_sobre_cubiertas']:.4f}</strong> · baseline más vendidos: <strong>{ev['acierto_baseline_mas_vendidos']:.4f}</strong></p>
+<h2>Reglas exportadas (lift &gt; 1.0)</h2>
+<table><thead><tr><th>#</th><th>Antecedentes</th><th>Consecuentes</th><th>Tipo</th><th>Soporte</th><th>Confianza</th><th>Lift</th></tr></thead>
+<tbody>{rules_rows or '<tr><td colspan="7">Sin reglas exportadas</td></tr>'}</tbody></table>
+<h2>Propuestas comerciales sustentadas</h2>
+{props_html or '<p>No hay propuestas disponibles sin reglas activas.</p>'}
+</body>
+</html>
+"""
+    html_path = reports_dir / "reglas_reporte.html"
+    html_tmp = html_path.with_suffix(".html.tmp")
+    html_tmp.write_text(html_doc, encoding="utf-8")
+    html_tmp.replace(html_path)
+    return md_path, html_path

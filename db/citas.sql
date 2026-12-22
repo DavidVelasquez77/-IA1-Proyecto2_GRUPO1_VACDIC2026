@@ -33,9 +33,10 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cita_intervalo_valido') THEN
         ALTER TABLE agenda.cita ADD CONSTRAINT cita_intervalo_valido CHECK (fin > inicio);
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cita_estado_valido') THEN
-        ALTER TABLE agenda.cita ADD CONSTRAINT cita_estado_valido
-            CHECK (estado IN ('confirmada', 'cancelada', 'atendida', 'no_asistio'));
+    -- El paquete oficial fija estado IN ('activa', 'cancelada') y guarda la asistencia en
+    -- asistio. El MCP expone confirmada/atendida/no_asistio a partir de esas dos columnas.
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'cita_estado_valido') THEN
+        ALTER TABLE agenda.cita DROP CONSTRAINT cita_estado_valido;
     END IF;
     -- Dos citas activas de la misma sucursal no comparten ningún instante de [inicio, fin).
     -- Una cita cancelada deja de contar y libera el intervalo.
@@ -59,6 +60,10 @@ CREATE TABLE IF NOT EXISTS agenda.reconciliacion_calendar (
 );
 -- Calendario del evento: permite resolver un alta revertida, que ya no tiene fila de cita.
 ALTER TABLE agenda.reconciliacion_calendar ADD COLUMN IF NOT EXISTS calendario_google text;
+-- Invitaciones por OAuth (#31): una invitación no confirmada queda como caso propio.
+ALTER TABLE agenda.reconciliacion_calendar DROP CONSTRAINT IF EXISTS reconciliacion_calendar_operacion_check;
+ALTER TABLE agenda.reconciliacion_calendar ADD CONSTRAINT reconciliacion_calendar_operacion_check
+    CHECK (operacion IN ('alta', 'cancelacion', 'asistencia', 'invitacion'));
 
 -- 4. Claims de la transacción. El servidor los fija con set_config(..., true)
 --    a partir del JWT verificado; fuera de una transacción quedan vacíos.

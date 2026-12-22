@@ -1,0 +1,24 @@
+{
+  "tipo": "secuencia_controlada_sin_modelo",
+  "estado": "secuencia_completada",
+  "eventos": [
+    {
+      "card": "medicina",
+      "capability": "diagnosticar",
+      "outcome": "ok",
+      "error_code": null
+    },
+    {
+      "card": "medicina",
+      "capability": "recomendar_medicamento",
+      "outcome": "ok",
+      "error_code": null
+    },
+    {
+      "card": "medicina",
+      "capability": "revisar_existencias",
+      "outcome": "ok",
+      "error_code": null
+    }
+  ]
+}

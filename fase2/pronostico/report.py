@@ -16,6 +16,29 @@ import pandas as pd
 
 from .config import ForecastConfig
 
+VALID_FORECAST_STATUSES = {
+    "pronosticado", "prediccion_negativa_truncada", "ajustado", "ajustado_con_truncamiento",
+}
+BACKUP_FORECAST_STATUSES = {"pronosticado_respaldo"}
+
+
+def forecast_status_counts(current_predictions: pd.DataFrame) -> dict[str, int]:
+    if current_predictions.empty or "estado" not in current_predictions:
+        return {"validos": 0, "respaldos": 0, "sin_pronostico": 0}
+    if "unidades_pronosticadas" in current_predictions:
+        values = pd.to_numeric(current_predictions["unidades_pronosticadas"], errors="coerce")
+        finite = np.isfinite(values)
+    else:
+        finite = pd.Series(True, index=current_predictions.index)
+    statuses = current_predictions["estado"]
+    valid = statuses.isin(VALID_FORECAST_STATUSES) & finite
+    backup = statuses.isin(BACKUP_FORECAST_STATUSES) & finite
+    return {
+        "validos": int(valid.sum()),
+        "respaldos": int(backup.sum()),
+        "sin_pronostico": int((~(valid | backup)).sum()),
+    }
+
 
 def _table(frame: pd.DataFrame, limit: int | None = None) -> str:
     if frame.empty:
@@ -25,16 +48,17 @@ def _table(frame: pd.DataFrame, limit: int | None = None) -> str:
 
 
 def _plot_metrics(metrics: pd.DataFrame, path: Path) -> None:
-    subset = metrics[(metrics["subconjunto"] == "interseccion_comun") & (metrics["horizonte"] == 0)].copy()
+    subset = metrics[(metrics["subconjunto"] == "interseccion_seleccion") & (metrics["horizonte"] == 0)].copy()
     fig, ax = plt.subplots(figsize=(8.6, 4.8))
     if subset.empty or subset["mae"].isna().all():
         ax.text(0.5, 0.5, "Sin subconjunto común medible", ha="center", va="center")
         ax.set_axis_off()
     else:
         subset = subset.dropna(subset=["mae"])
-        bars = ax.bar(subset["modelo"], subset["mae"], color=["#476f95", "#429681", "#db9553"][:len(subset)])
+        colors = {"ingenuo": "#476f95", "ridge": "#429681", "bosque_aleatorio": "#db9553", "sarima": "#8864a9"}
+        bars = ax.bar(subset["modelo"], subset["mae"], color=[colors.get(name, "#78838b") for name in subset["modelo"]])
         ax.set_ylabel("MAE · unidades por producto-sucursal-semana")
-        ax.set_title("MAE global en la intersección de modelos")
+        ax.set_title("MAE global en la intersección usada para selección")
         ax.grid(axis="y", alpha=0.25)
         for bar, value in zip(bars, subset["mae"]):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{value:.2f}", ha="center", va="bottom")
@@ -112,6 +136,7 @@ def write_report(
     join_audit: pd.DataFrame,
     breaks: pd.DataFrame,
     metrics: pd.DataFrame,
+    series_metrics: pd.DataFrame,
     backtest_predictions: pd.DataFrame,
     current_predictions: pd.DataFrame,
     purchase_audit: pd.DataFrame,
@@ -119,6 +144,7 @@ def write_report(
     folds: list[Any],
     chosen_model: str,
     config: ForecastConfig,
+    seasonality_candidates: pd.DataFrame | None = None,
 ) -> Path:
     metrics_plot = output_dir / "metricas.png"
     series_plot = output_dir / "series_y_quiebres.png"
@@ -127,14 +153,16 @@ def write_report(
     _plot_series(panel, series_plot)
     _plot_breaks(breaks, breaks_plot)
 
-    global_common = metrics[(metrics["subconjunto"] == "interseccion_comun") & (metrics["horizonte"] == 0)]
-    selected_row = global_common[global_common["modelo"] == chosen_model]
-    selected_mae = float(selected_row.iloc[0]["mae"]) if not selected_row.empty and pd.notna(selected_row.iloc[0]["mae"]) else None
-    baseline = global_common[global_common["modelo"] == "ingenuo"]
-    baseline_mae = float(baseline.iloc[0]["mae"]) if not baseline.empty and pd.notna(baseline.iloc[0]["mae"]) else None
+    selected_common = metrics[(metrics["subconjunto"] == "interseccion_seleccion") & (metrics["horizonte"] == 0)]
+    selected_row = selected_common[selected_common["modelo"] == chosen_model]
+    selected_n = int(selected_row.iloc[0]["n"]) if not selected_row.empty else 0
+    selected_mae = float(selected_row.iloc[0]["mae"]) if selected_n > 0 and pd.notna(selected_row.iloc[0]["mae"]) else None
+    baseline = selected_common[selected_common["modelo"] == "ingenuo"]
+    baseline_n = int(baseline.iloc[0]["n"]) if not baseline.empty else 0
+    baseline_mae = float(baseline.iloc[0]["mae"]) if baseline_n > 0 and pd.notna(baseline.iloc[0]["mae"]) else None
     improvement = ((baseline_mae - selected_mae) / baseline_mae * 100) if baseline_mae is not None and selected_mae is not None and baseline_mae else None
     folds_text = ", ".join(value.isoformat() for value in folds) if folds else "sin cortes completos disponibles"
-    future_rows = current_predictions[current_predictions["estado"] == "pronosticado"]
+    forecast_counts = forecast_status_counts(current_predictions)
     purchase_complete = int((purchase_audit["estado"] == "calculada").sum()) if not purchase_audit.empty else 0
     quality_rows = "".join(
         f"<li><strong>{escape(str(key))}:</strong> {escape(str(value))}</li>"
@@ -142,6 +170,29 @@ def write_report(
     )
     series_scope = pd.DataFrame(quality.get("series_por_corte", []))
     improvement_text = f"{improvement:.2f}%" if improvement is not None else "no calculable por falta de intersección común"
+    selected_models = str(selected_row.iloc[0]["modelos_comparados"]) if not selected_row.empty else "sin subconjunto comparable"
+    manual_sarima_without_evidence = config.selected_model == "sarima" and (selected_n == 0 or selected_mae is None)
+    selected_label = (
+        "SARIMA · selección manual sin evidencia comparable"
+        if manual_sarima_without_evidence else chosen_model
+    )
+    if manual_sarima_without_evidence:
+        selection_summary = (
+            "SARIMA fue solicitado manualmente, pero no hay predicciones en una intersección comparable; "
+            "no se presenta como ganador validado."
+        )
+    else:
+        selection_summary = (
+            f"baseline MAE {baseline_mae if baseline_mae is not None else 'n/d'}; "
+            f"modelo {escape(chosen_model)} MAE {selected_mae if selected_mae is not None else 'n/d'}; "
+            f"mejora relativa {improvement_text}. Meta de 15%: "
+            f"{('alcanzada' if improvement is not None and improvement >= 15 else 'no alcanzada' if improvement is not None else 'sin evidencia común suficiente')}."
+        )
+    sarima_info = quality.get("sarima", {})
+    sarima_omissions = sarima_info.get("motivos_sin_ajuste", {})
+    sarima_omission_rows = "".join(
+        f"<li>{escape(str(reason))}: {int(count)} intento(s)</li>" for reason, count in sorted(sarima_omissions.items())
+    ) or "<li>No hubo exclusiones por falta o fallo de ajuste.</li>"
     if breaks.empty:
         break_interval = "sin alertas"
         post_cut_break_weeks = 0
@@ -171,13 +222,13 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <h1>Quiebres de ventas, pronóstico y compras sugeridas</h1>
 <p>Fase 2 · #23 · corte {escape(config.cutoff.isoformat())} · zona interpretada {escape(config.timezone)}</p>
 <div class="cards">
-<div class="card">Modelo seleccionado<strong>{escape(chosen_model)}</strong></div>
+<div class="card">Modelo seleccionado<strong>{escape(selected_label)}</strong></div>
 <div class="card">Cortes externos<strong>{len(folds)}</strong></div>
 <div class="card">Predicciones backtest<strong>{len(backtest_predictions)}</strong></div>
-<div class="card">Filas de horizonte actual<strong>{len(current_predictions)} · válidas {len(future_rows)}</strong></div>
+<div class="card">Filas de horizonte actual<strong>{len(current_predictions)} · válidas {forecast_counts['validos']} · respaldos {forecast_counts['respaldos']} · sin pronóstico {forecast_counts['sin_pronostico']}</strong></div>
 <div class="card">Combinaciones de compra completas<strong>{purchase_complete}</strong></div>
 </div>
-<div class="summary"><strong>Resultado medido de selección:</strong> baseline MAE {baseline_mae if baseline_mae is not None else 'n/d'}; modelo {escape(chosen_model)} MAE {selected_mae if selected_mae is not None else 'n/d'}; mejora relativa {improvement_text}. Meta de 15%: {('alcanzada' if improvement is not None and improvement >= 15 else 'no alcanzada' if improvement is not None else 'sin evidencia común suficiente')}.</div>
+<div class="summary"><strong>Resultado medido de selección:</strong> {selection_summary}</div>
 <p class="small">Cortes dominicales usados: {escape(folds_text)}. Las cuatro semanas de un corte se evalúan juntas, sin leer ventas observadas entre horizontes al generar predicciones.</p>
 
 <h2>Calidad de datos y cobertura</h2><ul>{quality_rows}</ul>
@@ -194,9 +245,19 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <img src="quiebres.png" alt="Alertas de quiebres por semana">
 {_table(breaks.sort_values('semana_inicio') if not breaks.empty else breaks, 30)}
 <h2>Series observadas</h2><img src="series_y_quiebres.png" alt="Series de mayor volumen con semanas desconocidas en blanco">
-<h2>Comparación temporal</h2><img src="metricas.png" alt="MAE de la intersección común">
-<p>La métrica propia usa todas las predicciones disponibles del modelo. La intersección común usa exactamente los mismos cortes, series y horizontes para los tres modelos; n y cobertura se publican junto con cada valor.</p>
+<h2>Comparación temporal</h2><img src="metricas.png" alt="MAE de la intersección usada para selección">
+<p>La métrica propia usa todas las predicciones válidas del modelo. La intersección común compara los cuatro modelos en exactamente los mismos cortes, series y horizontes. Si SARIMA reduce demasiado esa muestra, la selección automática usa la intersección común de baseline, Ridge y bosque. Si SARIMA se fija manualmente, la métrica comparable permanece en la intersección de los cuatro; puede quedar sin observaciones y no sustenta una comparación. La fila de selección identifica los modelos comparados; no se elige un ganador usando muestras distintas. También se publican cobertura, n y tiempo promedio de ajuste.</p>
+<p>Modelos usados para la selección: {escape(selected_models)}. El conjunto de comparación con los cuatro modelos conserva su propia intersección para mostrar la cobertura alcanzada por SARIMA.</p>
 {_table(metrics.round(4))}
+<h2>Métricas por serie y horizonte</h2>
+<p>El CSV de métricas por serie incluye MAE, RMSE, n, cobertura, tiempo promedio y motivos cuando no hubo pronóstico. Las filas de SARIMA que no entrenaron permanecen identificables en predicciones_backtest.csv mediante estado_modelo y motivo_modelo.</p>
+{_table(series_metrics.round(4), 200)}
+<h2>SARIMA semanal</h2>
+<p>Orden AR configurado: {escape(str(config.sarima_order))}; periodos estacionales candidatos: {escape(str(config.sarima_candidate_periods))}. Un periodo se habilita por serie y corte solo cuando tiene {config.sarima_candidate_validation_folds} bloques internos de {config.horizon} semanas, mejora al menos {config.sarima_candidate_min_improvement_pct:.1f}% la MAE de la media de las últimas semanas y gana en al menos dos tercios de los bloques. Todas esas semanas terminan al corte externo o antes. El periodo anual s=52 no se adopta automáticamente y no se puede validar con una historia de unas 78 semanas.</p>
+<p>El ajuste se hace una vez por serie y corte para generar el horizonte completo. Una serie corta, discontinua, con fallo o sin convergencia conserva su motivo; si está habilitado, el pronóstico actual puede usar `ingenuo_respaldo_sarima`, que no cuenta como SARIMA entrenado. Si la intersección SARIMA queda por debajo de n={config.sarima_auto_min_common_n} o de {config.sarima_auto_min_common_share:.0%} de la intersección base, `auto` elige entre baseline, Ridge y bosque.</p>
+<ul>{sarima_omission_rows}</ul>
+<p>El CSV `candidatos_estacionalidad.csv` conserva MAE, mejora, estabilidad y motivo por serie y corte. Esta evaluación seasonal-naive es un filtro de evidencia para no forzar un periodo; no es una prueba de causalidad.</p>
+{_table(seasonality_candidates if seasonality_candidates is not None else pd.DataFrame(), 200)}
 <h2>Pronóstico y tabla de compras</h2>
 <p>Compra sugerida = ceil(max(0, suma de los cuatro pronósticos + stock de seguridad − existencias al corte)). El mismo total se repite por semana. Nivel de servicio {config.service_level:.3f} y plazo {config.lead_time_weeks:g} semanas son supuestos de demostración, no política aprobada. Cuando falta predicción, foto, o sigma estimable, el total queda vacío y el motivo aparece en compras_estado.csv.</p>
 {_table(purchase_audit, 100)}
@@ -208,8 +269,7 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <li>Una foto de inventario puntual no demuestra existencias durante toda la semana; los ceros con foto sin stock se excluyen de evaluación de demanda.</li>
 <li>Precio y costo de producto no tienen vigencia histórica; importe neto no es margen.</li>
 <li>El modelo aleatorio es fijo por semilla; no se hizo partición aleatoria ni ajuste con los cortes de prueba.</li>
-<li>La selección automática usa el MAE de esta misma intersección de cortes; confirme el modelo elegido en un periodo futuro antes de adoptar decisiones operativas.</li>
-<li>SARIMA pertenece al issue #33.</li></ul>
+<li>La selección automática usa una intersección temporal común; confirme el modelo elegido en un periodo futuro antes de adoptar decisiones operativas.</li></ul>
 <p class="small">Los artefactos de datos se guardaron en esta carpeta local de salida y no forman parte del repositorio.</p>
 </body></html>"""
     destination = output_dir / "reporte-quiebres-pronostico.html"

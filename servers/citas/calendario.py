@@ -44,6 +44,16 @@ class Calendario(Protocol):
     def actualizar_privado(self, calendario: str, evento: str, privado: dict[str, str]) -> None: ...
 
 
+class Invitador(Protocol):
+    """Calendario capaz de invitar (OAuth de usuario o simulado)."""
+
+    def invitar(self, calendario: str, evento: str, correo: str, recordatorio_min: int) -> None:
+        """Deja al correo como único asistente con su recordatorio; repetirlo no duplica la invitación."""
+
+    def invitados(self, calendario: str, evento: str) -> list[str] | None:
+        """Correos invitados en minúsculas, o None si el evento no existe."""
+
+
 class CalendarioSimulado:
     """Calendario en memoria con bloques manuales e inyección de fallos.
 
@@ -58,6 +68,8 @@ class CalendarioSimulado:
         self.timeouts: set[str] = set()
         self.aplicar_antes_de_timeout = False
         self.llamadas: list[str] = []
+        # Correos que Google habría enviado: (tipo, evento). Permite comprobar que no hay duplicados.
+        self.correos_enviados: list[tuple[str, str]] = []
 
     def bloquear(self, calendario: str, inicio: datetime, fin: datetime) -> None:
         self.bloques.setdefault(calendario, []).append((inicio, fin))
@@ -91,7 +103,9 @@ class CalendarioSimulado:
 
     def eliminar(self, calendario: str, evento: str) -> None:
         self._revisar("eliminar")
-        self.eventos.pop((calendario, evento), None)
+        anterior = self.eventos.pop((calendario, evento), None)
+        if anterior and anterior.get("invitados"):
+            self.correos_enviados.append(("cancelacion", evento))
         self._timeout_despues("eliminar")
 
     def actualizar_privado(self, calendario: str, evento: str, privado: dict[str, str]) -> None:
@@ -99,3 +113,20 @@ class CalendarioSimulado:
         if (calendario, evento) not in self.eventos:
             raise CalendarioError("evento inexistente")
         self.eventos[(calendario, evento)]["privado"].update(privado)
+
+    def invitar(self, calendario: str, evento: str, correo: str, recordatorio_min: int) -> None:
+        self._revisar("invitar")
+        datos = self.eventos.get((calendario, evento))
+        if datos is None:
+            raise CalendarioError("evento inexistente")
+        correo = correo.lower()
+        if correo not in datos.get("invitados", []):
+            self.correos_enviados.append(("invitacion", evento))
+        datos["invitados"] = [correo]
+        datos["recordatorio_min"] = recordatorio_min
+        self._timeout_despues("invitar")
+
+    def invitados(self, calendario: str, evento: str) -> list[str] | None:
+        self._revisar("invitados")
+        datos = self.eventos.get((calendario, evento))
+        return None if datos is None else list(datos.get("invitados", []))

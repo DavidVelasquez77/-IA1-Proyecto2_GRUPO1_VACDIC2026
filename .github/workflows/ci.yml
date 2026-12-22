@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contratos:
+    name: Contratos y configuración
+    uses: ./.github/workflows/contracts.yml
+
+  fase1:
+    name: Fase 1 · Robotín y tarjetas MCP
+    needs: [contratos]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/fase1.yml
+
+  fase2:
+    name: Fase 2 · Datos y modelos
+    needs: [contratos]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/fase2.yml
+
+  ci-check:
+    name: CI Check
+    if: ${{ always() }}
+    needs: [contratos, fase1, fase2]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar resultado de todas las fases
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python - <<'PYTHON'
+          import json
+          import os
+          import sys
+          results = json.loads(os.environ['RESULTS'])
+          for name, job in results.items():
+              print(f"{name}: {job['result']}")
+          sys.exit(0 if all(job['result'] == 'success' for job in results.values()) else 1)
+          PYTHON

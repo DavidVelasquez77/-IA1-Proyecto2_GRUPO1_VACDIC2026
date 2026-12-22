@@ -15,6 +15,18 @@ from .errores import CitasError
 from .tiempo import Intervalo
 
 
+# Estado del contrato MCP a partir de las columnas oficiales (estado activa/cancelada y asistio).
+ESTADO_API = (
+    "CASE WHEN c.estado = 'cancelada' THEN 'cancelada' WHEN c.asistio IS TRUE THEN 'atendida'"
+    " WHEN c.asistio IS FALSE THEN 'no_asistio' ELSE 'confirmada' END AS estado"
+)
+
+
+def estado_db(estado: str) -> str:
+    """confirmada, atendida y no_asistio se guardan como activa; cancelada se conserva."""
+    return "cancelada" if estado == "cancelada" else "activa"
+
+
 class Repositorio:
     def __init__(self, url: str, statement_timeout_ms: int = 15000, lock_timeout_ms: int = 5000) -> None:
         self.url = url
@@ -125,18 +137,19 @@ class Transaccion:
     def citas_futuras_propias(self, desde: datetime) -> list[dict[str, Any]]:
         """RLS limita la consulta al cliente_id del JWT."""
         return self._todos(
-            "SELECT c.cita_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, c.estado,"
+            "SELECT c.cita_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, " + ESTADO_API + ","
             " (SELECT min(h.sucursal_nombre) FROM agenda.horario_atencion h WHERE h.sucursal_id = c.sucursal_id)"
             " AS sucursal_nombre FROM agenda.cita c"
-            " WHERE c.estado = 'confirmada' AND c.inicio >= %s ORDER BY c.inicio, c.cita_id",
+            " WHERE c.estado = 'activa' AND c.asistio IS NULL AND c.inicio >= %s ORDER BY c.inicio, c.cita_id",
             (desde,),
         )
 
     def agenda(self, sucursal_id: int, desde: datetime, hasta: datetime) -> list[dict[str, Any]]:
         """RLS limita al farmacéutico a su sucursal; el gerente lee todas."""
         return self._todos(
-            "SELECT cita_id, cliente_id, servicio_id, inicio, fin, estado, asistio FROM agenda.cita"
-            " WHERE sucursal_id = %s AND inicio >= %s AND inicio < %s ORDER BY inicio, cita_id",
+            "SELECT c.cita_id, c.cliente_id, c.servicio_id, c.inicio, c.fin, " + ESTADO_API + ", c.asistio"
+            " FROM agenda.cita c WHERE c.sucursal_id = %s AND c.inicio >= %s AND c.inicio < %s"
+            " ORDER BY c.inicio, c.cita_id",
             (sucursal_id, desde, hasta),
         )
 
@@ -164,7 +177,7 @@ class Transaccion:
                 self.conn.execute(
                     "INSERT INTO agenda.cita (cita_id, cliente_id, sucursal_id, servicio_id, inicio, fin, estado,"
                     " google_event_id, creada_por) VALUES (%(cita_id)s, %(cliente_id)s, %(sucursal_id)s,"
-                    " %(servicio_id)s, %(inicio)s, %(fin)s, 'confirmada', %(google_event_id)s, %(creada_por)s)",
+                    " %(servicio_id)s, %(inicio)s, %(fin)s, 'activa', %(google_event_id)s, %(creada_por)s)",
                     cita,
                 )
         except (psycopg.errors.ExclusionViolation, psycopg.errors.DeadlockDetected):
@@ -173,7 +186,7 @@ class Transaccion:
     def cita_para_cambio(self, cita_id: int) -> dict[str, Any] | None:
         """Bloquea la fila; RLS oculta citas ajenas o de otra sucursal."""
         return self._uno(
-            "SELECT c.cita_id, c.cliente_id, c.sucursal_id, c.servicio_id, c.inicio, c.fin, c.estado, c.asistio,"
+            "SELECT c.cita_id, c.cliente_id, c.sucursal_id, c.servicio_id, c.inicio, c.fin, " + ESTADO_API + ", c.asistio,"
             " c.google_event_id, s.plazo_cancelacion_horas FROM agenda.cita c"
             " JOIN agenda.servicio s USING (servicio_id) WHERE c.cita_id = %s FOR UPDATE OF c",
             (cita_id,),
@@ -181,7 +194,7 @@ class Transaccion:
 
     def actualizar_cita(self, cita_id: int, estado: str, asistio: bool | None) -> None:
         self.conn.execute(
-            "UPDATE agenda.cita SET estado = %s, asistio = %s WHERE cita_id = %s", (estado, asistio, cita_id)
+            "UPDATE agenda.cita SET estado = %s, asistio = %s WHERE cita_id = %s", (estado_db(estado), asistio, cita_id)
         )
 
     def registrar_reconciliacion(self, cita_id: int | None, evento: str | None, operacion: str, detalle: str,

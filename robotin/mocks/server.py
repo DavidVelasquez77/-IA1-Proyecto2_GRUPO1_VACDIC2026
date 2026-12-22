@@ -290,10 +290,21 @@ def create_server(card: str) -> FastMCP:
 
 
 class AuthOriginMiddleware:
-    def __init__(self, app: Any, secret: str, allowed_origin: str):
+    def __init__(
+        self,
+        app: Any,
+        secret: str,
+        allowed_origin: str,
+        denied_role: str | None = None,
+        role_error_code: str = "FORBIDDEN_ROLE",
+        role_error_format: str = "top_level",
+    ):
         self.app = app
         self.secret = secret
         self.allowed_origin = allowed_origin
+        self.denied_role = denied_role
+        self.role_error_code = role_error_code
+        self.role_error_format = role_error_format
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope.get("type") != "http" or scope.get("path", "").rstrip("/") != "/mcp":
@@ -301,11 +312,15 @@ class AuthOriginMiddleware:
             return
         headers = {key.decode("latin1").lower(): value.decode("latin1") for key, value in scope.get("headers", [])}
         if headers.get("origin") != self.allowed_origin:
-            await self._reject(send, 403, "origin_rejected")
+            await self._reject(
+                send,
+                403,
+                {"error_code": "ORIGIN_NOT_ALLOWED", "message": "fixture origin rejection"},
+            )
             return
         authorization = headers.get("authorization", "")
         if not authorization.startswith("Bearer "):
-            await self._reject(send, 401, "token_required")
+            await self._reject(send, 401, {"error_code": "UNAUTHORIZED", "message": "fixture token required"})
             return
         try:
             claims = jwt.decode(
@@ -323,13 +338,21 @@ class AuthOriginMiddleware:
             if role == "farmaceutico" and not isinstance(claims.get("sucursal_id"), int):
                 raise jwt.InvalidTokenError("sucursal_id")
         except jwt.PyJWTError:
-            await self._reject(send, 401, "invalid_token")
+            await self._reject(send, 401, {"error_code": "UNAUTHORIZED", "message": "fixture invalid token"})
+            return
+        if role == self.denied_role:
+            message = "FIXTURE_PRIVATE_ERROR_BODY"
+            if self.role_error_format == "nested":
+                payload = {"error": {"code": self.role_error_code, "message": message}}
+            else:
+                payload = {"error_code": self.role_error_code, "message": message}
+            await self._reject(send, 403, payload)
             return
         await self.app(scope, receive, send)
 
     @staticmethod
-    async def _reject(send: Any, status: int, code: str) -> None:
-        body = json.dumps({"error": code}).encode("utf-8")
+    async def _reject(send: Any, status: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload).encode("utf-8")
         await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})
 
