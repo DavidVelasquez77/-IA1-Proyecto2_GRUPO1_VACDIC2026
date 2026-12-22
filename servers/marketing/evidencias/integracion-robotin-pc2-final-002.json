@@ -1,0 +1,224 @@
+{
+  "fecha_verificacion": "2026-12-22",
+  "nota_cliente": "Ejecutado vía cliente MCP Streamable HTTP oficial contra PC2 :8003/mcp usando exactamente el contrato JWT de Robotín (daito estaba offline al momento de la prueba; listo para confirmar desde Robotín GUI en PC4).",
+  "endpoint_marketing": "http://dadev-ideapad-flex-5-14iau7.taile87106.ts.net:8003/mcp",
+  "run_id": "pc2-final-002",
+  "fecha_corte": "2026-11-29",
+  "sin_token_http": 401,
+  "contraste_python_vs_marketing_vivo": [
+    {
+      "caso": "alto_riesgo",
+      "cliente_id": 23,
+      "fecha_corte": "2026-11-29",
+      "prob_python_onnx": 0.99375,
+      "prob_marketing_mcp": 0.99375,
+      "diff_abs": 3.934e-07,
+      "en_riesgo_python": true,
+      "en_riesgo_marketing": true,
+      "paridad_ok": true
+    },
+    {
+      "caso": "cliente_1",
+      "cliente_id": 1,
+      "fecha_corte": "2026-11-29",
+      "prob_python_onnx": 0.180487,
+      "prob_marketing_mcp": 0.180487,
+      "diff_abs": 3.671e-08,
+      "en_riesgo_python": false,
+      "en_riesgo_marketing": false,
+      "paridad_ok": true
+    }
+  ],
+  "gerente": {
+    "riesgo_abandono_alto": {
+      "cliente_id": 23,
+      "probabilidad_abandono": 0.99375,
+      "umbral": 0.55,
+      "en_riesgo": true,
+      "factores_principales": [
+        {
+          "variable": "recencia_dias",
+          "valor": 265,
+          "efecto": "aumenta_riesgo",
+          "explicacion": "Lleva 265 días sin comprar (referencia promedio: 22.6 días)."
+        },
+        {
+          "variable": "frecuencia_90d",
+          "valor": 0,
+          "efecto": "aumenta_riesgo",
+          "explicacion": "Registra 0 compra(s) en los últimos 90 días (referencia: 5.7)."
+        },
+        {
+          "variable": "ticket_promedio_90d",
+          "valor": 0,
+          "efecto": "aumenta_riesgo",
+          "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 71.75)."
+        }
+      ],
+      "version_modelo": "abandono-v1.0.0-20261129",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false
+    },
+    "riesgo_abandono_cliente1": {
+      "cliente_id": 1,
+      "probabilidad_abandono": 0.180487,
+      "umbral": 0.55,
+      "en_riesgo": false,
+      "factores_principales": [
+        {
+          "variable": "recencia_dias",
+          "valor": 15,
+          "efecto": "reduce_riesgo",
+          "explicacion": "Lleva 15 días sin comprar (referencia promedio: 22.6 días)."
+        },
+        {
+          "variable": "antiguedad_dias",
+          "valor": 466,
+          "efecto": "aumenta_riesgo",
+          "explicacion": "antiguedad_dias observable al corte: 466.00 (referencia: 169.07)."
+        },
+        {
+          "variable": "frecuencia_90d",
+          "valor": 7,
+          "efecto": "reduce_riesgo",
+          "explicacion": "Registra 7 compra(s) en los últimos 90 días (referencia: 5.7)."
+        }
+      ],
+      "version_modelo": "abandono-v1.0.0-20261129",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false
+    },
+    "clientes_en_riesgo_top5_resumen": {
+      "version_modelo": "abandono-v1.0.0-20261129",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "total_devueltos": 5,
+      "clientes_ids": [
+        23,
+        31,
+        91,
+        16,
+        37
+      ]
+    },
+    "productos_relacionados_multiversina": {
+      "producto_consultado": "Multiversina",
+      "producto_resuelto_id": 18,
+      "recomendaciones": [
+        {
+          "producto_id": 9,
+          "producto": "Suero oral",
+          "presentacion": "sobre 1 L",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.02989,
+          "confianza": 0.758333,
+          "lift": 8.044411
+        }
+      ],
+      "filtrados_omitidos": 0,
+      "reglas_version": "reglas-v1.0.0",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "nota_negocio": "Recomendación comercial basada en historial de co-compra; no sustituye a la tarjeta de Medicina."
+    },
+    "productos_relacionados_antigripal": {
+      "producto_consultado": "Antigripal",
+      "producto_resuelto_id": 5,
+      "recomendaciones": [
+        {
+          "producto_id": 7,
+          "producto": "Pañuelos desechables",
+          "presentacion": "caja x 100",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.1281,
+          "confianza": 0.576923,
+          "lift": 4.258042
+        },
+        {
+          "producto_id": 6,
+          "producto": "Jarabe para la tos",
+          "presentacion": "frasco 120 ml",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.089998,
+          "confianza": 0.405325,
+          "lift": 4.092913
+        }
+      ],
+      "filtrados_omitidos": 0,
+      "reglas_version": "reglas-v1.0.0",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "nota_negocio": "Recomendación comercial basada en historial de co-compra; no sustituye a la tarjeta de Medicina."
+    }
+  },
+  "cliente_15": {
+    "tools_visibles": [
+      "productos_relacionados"
+    ],
+    "riesgo_abandono_denegado": true,
+    "recurso_abandono_denegado": "MCP error -32600: MCP error -32600: FORBIDDEN_ROLE: el rol cliente no tiene acceso a recursos de Marketing.",
+    "productos_relacionados_multiversina": {
+      "producto_consultado": "Multiversina",
+      "producto_resuelto_id": 18,
+      "recomendaciones": [
+        {
+          "producto_id": 9,
+          "producto": "Suero oral",
+          "presentacion": "sobre 1 L",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.02989,
+          "confianza": 0.758333,
+          "lift": 8.044411
+        }
+      ],
+      "filtrados_omitidos": 0,
+      "reglas_version": "reglas-v1.0.0",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+    },
+    "productos_relacionados_antigripal": {
+      "producto_consultado": "Antigripal",
+      "producto_resuelto_id": 5,
+      "recomendaciones": [
+        {
+          "producto_id": 7,
+          "producto": "Pañuelos desechables",
+          "presentacion": "caja x 100",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.1281,
+          "confianza": 0.576923,
+          "lift": 4.258042
+        },
+        {
+          "producto_id": 6,
+          "producto": "Jarabe para la tos",
+          "presentacion": "frasco 120 ml",
+          "requiere_receta": false,
+          "disponible": true,
+          "soporte": 0.089998,
+          "confianza": 0.405325,
+          "lift": 4.092913
+        }
+      ],
+      "filtrados_omitidos": 0,
+      "reglas_version": "reglas-v1.0.0",
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+    },
+    "sin_costo_ni_margen_en_cliente": true
+  }
+}
