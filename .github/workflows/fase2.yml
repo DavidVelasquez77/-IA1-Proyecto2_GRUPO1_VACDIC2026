@@ -27,6 +27,8 @@ jobs:
           tests.test_abandono_design_contracts tests.test_reglas_asociacion_contracts
       - name: Correr el ejemplo con etapas simuladas
         run: python -m fase2.pipeline --config fase2/config.example.yaml --run-id ci-ejemplo
+      - name: Probar órdenes de compra CSV por proveedor
+        run: python -m unittest discover -s tests -p "test_fase2_compras.py" -v
 
   test-abandono:
     name: Probar abandono sin fuga, ONNX y paridad Python-TS
