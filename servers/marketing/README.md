@@ -48,10 +48,49 @@ curl -sS http://127.0.0.1:8003/healthz
 
 > **Imagen Docker:** usa `node:22-bookworm-slim` (glibc), requerido por los binarios nativos de `onnxruntime-node`.
 
-### Cómo actualizar artefactos (traspaso con Bruce en `#20`)
-1. Copiar o montar la carpeta de corrida versionada (`manifest.json`, `abandono/model.onnx`, `abandono/metrics.json`, `reglas/reglas.json`, `reglas/metrics.json`).
-2. Actualizar `MARKETING_MODELS_DIR_HOST=/ruta/a/corrida` y `MARKETING_REQUIRE_RUN_MATCH=true` en `servers/marketing/.env`.
-3. Recrear únicamente el servicio de Marketing (`up -d --force-recreate marketing-mcp`) y verificar `/healthz`, `marketing://modelos/abandono` y `marketing://reglas-asociacion`.
+### Cómo validar, activar y revertir artefactos reales (`#20`)
+
+Estructura canónica esperada de una misma corrida del pipeline (`contracts/pipeline.md`, p. ej. `fase2/docs/evidencias/corrida-pc2/paquete/models/`):
+
+```text
+<paquete>/models/
+├── manifest.json             # schema_version 1.x, run_id, fecha_corte, es_fixture, artefactos + SHA-256
+├── abandono/
+│   ├── model.onnx            # Pipeline scikit-learn exportado con skl2onnx (zipmap=False)
+│   └── metrics.json          # version_modelo/modelo_version, run_id, fecha_corte, tensores y paridad_python
+└── reglas/
+    ├── reglas.json           # reglas_version, run_id, fecha_corte, reglas (soporte, confianza, lift)
+    └── metrics.json          # reglas_version, run_id, fecha_corte, evaluacion_top_5, propuestas_comerciales
+```
+
+1. **Validar antes de activar** (sin tocar la versión vigente ni el contenedor):
+   ```bash
+   cd servers/marketing
+   npm run build
+   npm run validate-package -- ../../fase2/docs/evidencias/corrida-pc2/paquete/models
+   ```
+   Verifica `manifest.json` canónico, `schema_version` (`1.x`), rutas sin path traversal, hashes **SHA-256** de los 4 archivos, consistencia de `run_id`, `fecha_corte`, `es_fixture`, `modelo_version` y `reglas_version`, rangos de `reglas.json`, apertura real de `model.onnx` en `onnxruntime-node` y paridad `<= 1e-5` (completo y con `NaN`).
+
+2. **Activar una corrida validada** (conservando siempre la versión anterior en `models-activos/releases/`):
+   ```bash
+   bash servers/marketing/scripts/activar-paquete.sh \
+     --paquete fase2/docs/evidencias/corrida-pc2/paquete/models \
+     --restart
+   ```
+   El script valida el candidato, lo copia a `servers/marketing/models-activos/releases/<run_id>/models` (gitignored), respalda `servers/marketing/.env` en `models-activos/.env.prev`, fija `MARKETING_REQUIRE_RUN_MATCH=true`, reinicia **únicamente `marketing-mcp`** y comprueba que `/healthz` reporte el nuevo `manifest_run_id`, `manifest_fecha_corte` y `sha256_verified: true`. Si `/healthz` falla, revierte automáticamente.
+
+3. **Verificar cambio de versión como `gerente`:**
+   * `GET http://<HOST>:8003/healthz` (revisar `manifest_run_id`, `manifest_fecha_corte`, `es_fixture: false`, `sha256_verified: true`).
+   * Recursos `marketing://modelos/abandono` y `marketing://reglas-asociacion` (como `gerente`).
+   * Tools `riesgo_abandono(cliente_id)`, `clientes_en_riesgo(n)` y `productos_relacionados(producto, n)` contrastando roles `gerente` vs `cliente`.
+
+4. **Procedimiento de reversión (rollback) en un solo paso:**
+   ```bash
+   bash servers/marketing/scripts/activar-paquete.sh --rollback --restart
+   ```
+   Restaura `servers/marketing/.env` desde `models-activos/.env.prev`, recupera `active_run_id` anterior y recrea únicamente `marketing-mcp`, dejando intacta la carpeta `releases/<run_id>/` fallida para diagnóstico.
+
+5. **Nota sobre `paquete/reportes/indice.json` (`#22`):** el formato publicado por Bruce (`run_id`, `origen` sin secretos y `archivos` con SHA-256) es consistente y mantiene `paquete/models/` separado para montaje directo en Marketing.
 
 ---
 
@@ -96,3 +135,6 @@ Para la **captura visual GUI**, ejecutar `npx -y @modelcontextprotocol/inspector
 * [evidencias/kmeans-reporte.json](evidencias/kmeans-reporte.json) — evaluación de `k` (`2..8`), segmentación y campañas propuestas sobre los `120` clientes reales de `base_datos_p2`.
 * [evidencias/inspector-roles-verificacion.json](evidencias/inspector-roles-verificacion.json) — respuestas reales por rol (`cliente`, `farmaceutico`, `gerente`), filtros de receta en `productos_relacionados`, `riesgo_abandono`, `clientes_en_riesgo` y recursos.
 * [evidencias/inspector-cli-salida.txt](evidencias/inspector-cli-salida.txt) — salida real de `npx @modelcontextprotocol/inspector --cli`.
+* [evidencias/activacion-pc2-final-002.json](evidencias/activacion-pc2-final-002.json) — comparación antes (`fixture-dev-001`) vs después (`pc2-final-002`), reporte completo del validador con SHA-256 y recursos de `gerente`.
+* [evidencias/integracion-robotin-pc2-final-002.json](evidencias/integracion-robotin-pc2-final-002.json) — consultas reales contra `:8003/mcp` con contraste Python ONNX vs Marketing vivo (`diff <= 3.94e-7`), roles `gerente` vs `cliente` y rechazo `401`.
+* [evidencias/rollback-y-rechazos-verificacion.json](evidencias/rollback-y-rechazos-verificacion.json) — rechazo controlado de paquetes incompletos, corridas mezcladas, `schema_version` incompatible y SHA-256 alterado, más reversión (`--rollback`).

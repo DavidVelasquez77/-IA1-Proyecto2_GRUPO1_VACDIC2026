@@ -1,0 +1,36 @@
+{
+  "fecha_ejecucion": "2026-12-22",
+  "paquete_version": "base_datos_robotin_Calificación (db/farmacia/paquete/)",
+  "instancia_primaria_intacta": "basedatos-farmacia-1 (100.93.229.44:5433)",
+  "segunda_instancia": {
+    "nombre_contenedor": "farmacia-qa2",
+    "imagen": "postgres:16",
+    "volumen": "farmacia_qa2_datos",
+    "bind_local": "127.0.0.1:5435->5432/tcp"
+  },
+  "paquete_sha256": {
+    "00_crear_base.sql": "f501ec4d1678364cf4cb216b162dc0f29f7d247369ea65cfeb9146168ee2f53c",
+    "01_esquema.sql": "c71c62dca4454e02375e499bb4041837b7f21928addf591729ef3908cb794921",
+    "02_datos_ejemplo.sql": "b544c05d398ef88dc3958b59eee1160c63d1c6d660ca07490c8188a4aeb25f5d",
+    "03_verificar.sql": "56e7a396ba6816cb1b86a0fe740074686f130d1906e67b7d4bb7e87b392fb57a"
+  },
+  "roles_sql_sha256": "9aadfdbb714e29fcbb73af7ae268afcddccee34882c803311b8d4ee60eae9808",
+  "tiempos_segundos": {
+    "arranque_postgres_ready": 1.75,
+    "carga_esquema_y_datos": 0.94,
+    "aplicacion_roles_sql": 0.22,
+    "reaplicacion_roles_sql_idempotencia": 0.21,
+    "total_carga_segunda_instancia": 4.01
+  },
+  "verificacion_03_verificar": {
+    "pruebas_ok": 10,
+    "total_pruebas": 10,
+    "salida": "SET\n           prueba           |        esperado        |        obtenido        | resultado \n----------------------------+------------------------+------------------------+-----------\n ventas                     | 6100                   | 6100                   | OK\n detalle_venta              | 8862                   | 8862                   | OK\n clientes                   | 120                    | 120                    | OK\n productos                  | 19                     | 19                     | OK\n enfermedades               | 12                     | 12                     | OK\n cliente 15                 | Peter Parker           | Peter Parker           | OK\n cliente 27                 | Victor von Doom        | Victor von Doom        | OK\n acentos                    | Ácido acetilsalicílico | Ácido acetilsalicílico | OK\n cuentas que inician sesión | 5                      | 5                      | OK\n contraseña incorrecta      | 0                      | 0                      | OK\n(10 rows)"
+  },
+  "paridad_esquema_vs_primaria": {
+    "coincide_identico": true,
+    "esquema_sha256": "8b629cbe71a13aec74ec67610439c15dc778623669a74500e05d63f3a334b989",
+    "objetos_contados": 30
+  },
+  "diferencias_esquema_observadas": "Ninguna respecto a la instancia primaria; db/farmacia/paquete/ coincide byte a byte con base_datos_robotin_Calificación."
+}

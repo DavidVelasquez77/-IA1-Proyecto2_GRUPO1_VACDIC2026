@@ -23,6 +23,10 @@ class Config:
     calendar_timeout_s: float = 8.0
     host: str = "127.0.0.1"
     port: int = 8005
+    oauth_token_file: str | None = None
+    invitaciones: bool = False
+    correos_file: str | None = None
+    recordatorio_min: int = 60
 
 
 def _entero(env: Mapping[str, str], nombre: str, defecto: int, minimo: int = 1) -> int:
@@ -45,11 +49,27 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         raise ConfigError("Faltan variables de entorno: " + ", ".join(faltan))
     origenes = tuple(o.strip().rstrip("/") for o in env["ALLOWED_ORIGINS"].split(",") if o.strip())
     modo = env.get("CITAS_CALENDAR_MODE", "simulado").strip() or "simulado"
-    if modo not in {"simulado", "google"}:
-        raise ConfigError("CITAS_CALENDAR_MODE debe ser simulado o google")
+    if modo not in {"simulado", "google", "oauth"}:
+        raise ConfigError("CITAS_CALENDAR_MODE debe ser simulado, google u oauth")
     credenciales = env.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip() or None
     if modo == "google" and not credenciales:
         raise ConfigError("CITAS_CALENDAR_MODE=google requiere GOOGLE_APPLICATION_CREDENTIALS")
+    token_oauth = env.get("CITAS_OAUTH_TOKEN_FILE", "").strip() or None
+    if modo == "oauth" and not token_oauth:
+        raise ConfigError("CITAS_CALENDAR_MODE=oauth requiere CITAS_OAUTH_TOKEN_FILE")
+    texto_inv = env.get("CITAS_INVITACIONES", "no").strip().lower() or "no"
+    if texto_inv not in {"si", "no"}:
+        raise ConfigError("CITAS_INVITACIONES debe ser si o no")
+    invitaciones = texto_inv == "si"
+    correos = env.get("CITAS_CORREOS_FILE", "").strip() or None
+    if invitaciones and modo == "google":
+        # Una cuenta de servicio no puede invitar asistentes sin delegación de dominio.
+        raise ConfigError("CITAS_INVITACIONES=si requiere CITAS_CALENDAR_MODE=oauth o simulado")
+    if invitaciones and not correos:
+        raise ConfigError("CITAS_INVITACIONES=si requiere CITAS_CORREOS_FILE")
+    recordatorio = _entero(env, "CITAS_RECORDATORIO_MIN", 60, minimo=0)
+    if recordatorio > 40320:
+        raise ConfigError("CITAS_RECORDATORIO_MIN no puede pasar de 40320 (4 semanas)")
     try:
         timeout = float(env.get("CITAS_CALENDAR_TIMEOUT_S", "8") or 8)
     except ValueError:
@@ -67,4 +87,8 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         calendar_timeout_s=timeout,
         host=env.get("CITAS_HOST", "127.0.0.1").strip() or "127.0.0.1",
         port=_entero(env, "CITAS_PORT", 8005),
+        oauth_token_file=token_oauth,
+        invitaciones=invitaciones,
+        correos_file=correos,
+        recordatorio_min=recordatorio,
     )

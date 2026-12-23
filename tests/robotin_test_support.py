@@ -18,10 +18,21 @@ TEST_ORIGIN = "http://localhost:8501"
 class RunningMockMCP:
     """Serve one repository FastMCP simulator over real local HTTP."""
 
-    def __init__(self, card: str, secret: str = TEST_SECRET, origin: str = TEST_ORIGIN):
+    def __init__(
+        self,
+        card: str,
+        secret: str = TEST_SECRET,
+        origin: str = TEST_ORIGIN,
+        denied_role: str | None = None,
+        role_error_code: str = "FORBIDDEN_ROLE",
+        role_error_format: str = "top_level",
+    ):
         self.card = card
         self.secret = secret
         self.origin = origin
+        self.denied_role = denied_role
+        self.role_error_code = role_error_code
+        self.role_error_format = role_error_format
         self.socket: socket.socket | None = None
         self.server: uvicorn.Server | None = None
         self.thread: threading.Thread | None = None
@@ -42,7 +53,14 @@ class RunningMockMCP:
             stateless_http=True,
             host_origin_protection=None,
         )
-        secured = AuthOriginMiddleware(app, self.secret, self.origin)
+        secured = AuthOriginMiddleware(
+            app,
+            self.secret,
+            self.origin,
+            denied_role=self.denied_role,
+            role_error_code=self.role_error_code,
+            role_error_format=self.role_error_format,
+        )
         config = uvicorn.Config(secured, log_level="critical", access_log=False)
         self.server = uvicorn.Server(config)
         self.thread = threading.Thread(

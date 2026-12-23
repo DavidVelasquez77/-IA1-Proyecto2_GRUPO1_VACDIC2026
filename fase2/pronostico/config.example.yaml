@@ -1,0 +1,57 @@
+# DEMO EXPLÍCITA para la copia sintética descrita en docs/fase-2/diseno-quiebres-y-pronostico.md.
+# Los dos true son supuestos exclusivos de esa base de demostración, no evidencia de producción.
+# La URL se inyecta en FASE2_DATABASE_URL; no colocar credenciales aquí.
+version: 1
+
+origen:
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+    ventas_completas: true
+    inventario_disponibilidad_verificada: true
+
+fecha_corte: "2026-11-29"
+zona_horaria: America/Guatemala
+
+pronostico:
+  horizonte_semanas: 4
+  modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
+  modelo_elegido: auto
+  respaldo_ingenuo: true
+  historia_minima_semanas: 12
+  ventana_historia_semanas: 26
+  cortes_temporales: 4
+  paso_cortes_semanas: 4
+  ridge_alpha: 10.0
+  bosque:
+    arboles: 50
+    profundidad_maxima: 8
+    semilla: 23
+  sarima:
+    orden: [1, 0, 0]
+    orden_estacional: [1, 0, 0, 52]
+    ciclos_estacionales_minimos: 2
+    iteraciones_maximas: 50
+    periodos_candidatos: [4, 13, 26, 52]
+    cortes_validacion_interna: 3
+    mejora_minima_temporal_pct: 10.0
+    seleccion_min_n_comun: 12
+    seleccion_min_proporcion_comun: 0.5
+
+quiebres:
+  ventana_semanas: 8
+  historia_minima: 6
+  cambio_relativo: 0.30
+  cambio_minimo_unidades: 3
+
+compras:
+  nivel_servicio: 0.95
+  plazo_reposicion_semanas: 2
+  minimo_errores_sigma: 2
+  # Supuestos de demostración; no son una política aprobada de Farmacia.
+
+salida:
+  directorio: salidas/fase2/pronostico

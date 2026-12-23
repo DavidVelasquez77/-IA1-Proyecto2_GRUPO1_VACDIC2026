@@ -8,6 +8,11 @@ origen:
     url_env: FASE2_DATABASE_URL
     esquema: farmacia
     # tablas: [venta, detalle_venta, producto, sucursal, inventario]   # se cuentan al arrancar
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+    ventas_completas: false
+    inventario_disponibilidad_verificada: false
   practica:
     directorio: fase2/docs/muestras/limpia   # Cambiar por la carpeta practica/ del paquete
     formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]
@@ -18,10 +23,21 @@ salida:
 fecha_corte: "2026-11-29"
 zona_horaria: America/Guatemala
 
+quiebres:
+  ventana_semanas: 8
+  historia_minima: 6
+  cambio_relativo: 0.30
+  cambio_minimo_unidades: 3
+
+compras:
+  nivel_servicio: 0.95
+  plazo_reposicion_semanas: 2
+  minimo_errores_sigma: 2
+
 etapas:
   limpieza:
-    modo: simulada                      # #22 cambia a: modo: real + comando: [python, -m, fase2.limpieza]
-    fixture_dir: tests/fixtures/pipeline/limpieza
+    modo: real                          # #22: limpia los CSV de origen.practica.directorio
+    comando: [python, -m, fase2.limpieza]
     depende_de: []
     salidas_obligatorias:
       - datos/cliente.csv
@@ -30,6 +46,10 @@ etapas:
       - datos/sucursal.csv
       - datos/venta.csv
       - reporte_calidad.json
+    parametros:
+      equivalencias: fase2/limpieza/equivalencias.csv   # tabla versionada de valores equivalentes (R09/R16)
+      atipico_factor_iqr: 3.0                           # R21: límite Q3 + k·IQR
+      atipico_veces_mediana: 5.0                        # R21: y al menos k veces la mediana
   pronostico:
     modo: simulada                      # David (#23): comando: [python, -m, fase2.pronostico] y usa_postgres: true
     fixture_dir: docs/fase-2/fixtures
@@ -38,6 +58,27 @@ etapas:
     parametros:
       horizonte_semanas: 4
       modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
+      modelo_elegido: auto
+      respaldo_ingenuo: true
+      historia_minima_semanas: 12
+      ventana_historia_semanas: 26
+      cortes_temporales: 4
+      paso_cortes_semanas: 4
+      ridge_alpha: 10.0
+      bosque:
+        arboles: 50
+        profundidad_maxima: 8
+        semilla: 23
+      sarima:
+        orden: [1, 0, 0]
+        orden_estacional: [1, 0, 0, 52]
+        ciclos_estacionales_minimos: 2
+        iteraciones_maximas: 50
+        periodos_candidatos: [4, 13, 26, 52]
+        cortes_validacion_interna: 3
+        mejora_minima_temporal_pct: 10.0
+        seleccion_min_n_comun: 12
+        seleccion_min_proporcion_comun: 0.5
   compras:
     modo: simulada                      # Gahel (#32)
     fixture_dir: tests/fixtures/pipeline/compras

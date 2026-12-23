@@ -11,6 +11,8 @@ Por caso abierto, según la operación:
   cancelacion evento ausente y cita confirmada: se termina la cancelación local.
               Evento presente: la cancelación no ocurrió; la cita sigue confirmada.
   asistencia  se copia al evento el estado de asistencia guardado en la base.
+  invitacion  cita confirmada con evento: se invita al cliente si aún no figura como asistente.
+              Cita cancelada o sin evento: no se envía nada.
 Un caso que no se puede resolver (Calendar caído) queda abierto para la siguiente corrida.
 """
 
@@ -26,6 +28,8 @@ import psycopg
 from psycopg.rows import dict_row
 
 from .calendario import Calendario, CalendarioError
+from .correos import DirectorioCorreos
+from .repositorio import ESTADO_API
 
 
 @dataclass
@@ -35,9 +39,12 @@ class Resumen:
 
 
 class Reconciliador:
-    def __init__(self, url: str, calendario: Calendario) -> None:
+    def __init__(self, url: str, calendario: Calendario, correos: DirectorioCorreos | None = None,
+                 recordatorio_min: int = 60) -> None:
         self.url = url
         self.calendario = calendario
+        self.correos = correos
+        self.recordatorio_min = recordatorio_min
 
     def casos(self) -> list[dict[str, Any]]:
         with psycopg.connect(self.url, row_factory=dict_row) as conn:
@@ -67,7 +74,7 @@ class Reconciliador:
         cita = None
         if caso["cita_id"] is not None:
             cita = conn.execute(
-                "SELECT c.cita_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, c.estado, c.google_event_id, s.nombre"
+                "SELECT c.cita_id, c.cliente_id, c.servicio_id, c.sucursal_id, c.inicio, c.fin, " + ESTADO_API + ", c.google_event_id, s.nombre"
                 " FROM agenda.cita c JOIN agenda.servicio s USING (servicio_id) WHERE c.cita_id = %s FOR UPDATE OF c",
                 (caso["cita_id"],),
             ).fetchone()
@@ -86,6 +93,8 @@ class Reconciliador:
             if not existe:
                 privado = {"cita_id": str(cita["cita_id"]), "servicio_id": cita["servicio_id"], "sucursal_id": str(cita["sucursal_id"])}
                 self.calendario.insertar(calendario, evento, cita["inicio"], cita["fin"], f"Cita Robotín: {cita['nombre']}", privado)
+                if cita["estado"] == "confirmada" and self.correos is not None:
+                    return "evento recreado para la cita activa; " + self._invitar(calendario, evento, cita["cliente_id"])
                 return "evento recreado para la cita activa"
             return "cita y evento coherentes"
 
@@ -102,7 +111,23 @@ class Reconciliador:
             if cita["estado"] in ("atendida", "no_asistio"):
                 self.calendario.actualizar_privado(calendario, evento, {"asistencia": cita["estado"]})
                 return f"asistencia {cita['estado']} copiada al evento"
+        if caso["operacion"] == "invitacion":
+            if cita is None or cita["estado"] != "confirmada" or not existe:
+                return "cita no activa o sin evento: no se invita"
+            return self._invitar(calendario, evento, cita["cliente_id"])
         return "sin cambios necesarios"
+
+    def _invitar(self, calendario: str, evento: str, cliente_id: int) -> str:
+        """Invita sin duplicar; el texto devuelto nunca incluye el correo."""
+        if self.correos is None:
+            return "invitaciones desactivadas: sin cambios"
+        correo = self.correos.correo_de(cliente_id)
+        if not correo:
+            return "cliente sin correo válido: no se invita"
+        if correo.lower() in (self.calendario.invitados(calendario, evento) or []):
+            return "invitación ya presente"
+        self.calendario.invitar(calendario, evento, correo, self.recordatorio_min)
+        return "invitación enviada"
 
     @staticmethod
     def _calendario_de(conn: psycopg.Connection, cita: dict[str, Any]) -> str | None:
@@ -122,14 +147,18 @@ def main(argv: list[str] | None = None) -> int:
         print("Defina CITAS_RECONCILIACION_DATABASE_URL (rol robotin_citas_reconciliador)", file=sys.stderr)
         return 2
     from .config import ConfigError, load_config
-    from .server import crear_calendario
+    from .server import crear_calendario, crear_directorio
 
     try:
         config = load_config({**os.environ, "CITAS_DATABASE_URL": url, "ROBOTIN_JWT_SECRET": "no-se-usa", "ALLOWED_ORIGINS": "-"})
     except ConfigError as error:
         print(f"Configuración incompleta: {error}", file=sys.stderr)
         return 2
-    reconciliador = Reconciliador(url, crear_calendario(config))
+    try:
+        reconciliador = Reconciliador(url, crear_calendario(config), crear_directorio(config), config.recordatorio_min)
+    except (OSError, ValueError) as error:
+        print(f"No se pudo preparar la reconciliación: {error}", file=sys.stderr)
+        return 2
     if args.listar:
         for caso in reconciliador.casos():
             print(f"{caso['reconciliacion_id']}\t{caso['operacion']}\tcita {caso['cita_id']}\t{caso['creada_en']:%Y-%m-%d %H:%M}")

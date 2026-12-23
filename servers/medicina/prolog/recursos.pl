@@ -73,14 +73,38 @@ recurso_ficha_medicamento(PrincipioRaw, Payload) :-
             atom_string(Regla, ReglaStr),
             InterDict = _{con: OtroStr, gravedad: GravStr, regla_id: ReglaStr, explicacion: Exp}
         ), Interacciones),
-        (   reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, _)
-        ->  Dosis = _{disponible: true, valor: ValorStr, fuente_oficial: FuenteStr}
+        (   reglas_academicas:dosis_oficial_ficha(Principio, ValorStr, FuenteStr, UrlStr, ContextoStr)
+        ->  Dosis = _{
+                disponible: true,
+                valor: ValorStr,
+                fuente_oficial: FuenteStr,
+                url_fuente: UrlStr,
+                contexto: ContextoStr,
+                motivo: "Dosis de referencia respaldada por fuente oficial verificable."
+            },
+            AvisoPendientes = "Ficha clínica con dosis de referencia verificable y reglas académicas de seguridad; validar edad, peso y juicio clínico antes de administrar."
         ;   Dosis = _{
                 disponible: false,
                 valor: @(none),
                 fuente_oficial: @(none),
-                motivo: "Pendiente de fuente oficial en el paquete del auxiliar."
-            }
+                url_fuente: @(none),
+                contexto: @(none),
+                motivo: "Dosis de referencia sin documentar: pendiente de ficha verificable o concentración específica del producto."
+            },
+            AvisoPendientes = "Datos clínicos oficiales parciales o pendientes de fuente verificable; no inventar dosis ni seguridad no documentada."
+        ),
+        (   reglas_academicas:medicamento_limite_edad(Principio, EdadMin, EdadMax, _)
+        ->  (EdadMin == no_aplica -> EMinOut = @(none) ; EMinOut = EdadMin),
+            (EdadMax == no_aplica -> EMaxOut = @(none) ; EMaxOut = EdadMax)
+        ;   EMinOut = @(none),
+            EMaxOut = @(none)
+        ),
+        (   reglas_academicas:medicamento_limite_embarazo(Principio, EmbSeg, _)
+        ->  (   EmbSeg == si -> EmbOut = "documentado_compatible_academico"
+            ;   EmbSeg == evaluacion_medica -> EmbOut = "requiere_evaluacion_medica"
+            ;   EmbOut = "no_recomendado_o_contraindicado"
+            )
+        ;   EmbOut = "pendiente_fuente_oficial"
         ),
         atom_string(Principio, PStr),
         atom_string(Clase, ClaseStr),
@@ -95,9 +119,10 @@ recurso_ficha_medicamento(PrincipioRaw, Payload) :-
             indicaciones: Indicaciones,
             contraindicaciones: Contraindicaciones,
             interacciones: Interacciones,
+            restricciones: _{edad_minima: EMinOut, edad_maxima: EMaxOut, embarazo: EmbOut},
             dosis_referencia: Dosis,
             fuente: OrigenStr,
-            aviso_datos_pendientes: "Las dosis oficiales, contraindicaciones e interacciones completas siguen pendientes de actualización oficial del auxiliar."
+            aviso_datos_pendientes: AvisoPendientes
         }
     ;   atom_string(Principio, PStr),
         Payload = _{

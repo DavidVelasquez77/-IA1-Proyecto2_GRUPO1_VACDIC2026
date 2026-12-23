@@ -1,0 +1,22 @@
+# Configuración standalone de ejemplo para fase2/compras (#32).
+# NO colocar contraseñas ni cadenas de conexión en este archivo.
+version: 1
+
+origen:
+  sql_dump: db/farmacia/paquete/02_datos_ejemplo.sql
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+
+salida:
+  directorio: docs/fase-2/resultados/compras/corrida-real-2026-11-29
+
+fecha_corte: "2026-11-29"
+zona_horaria: America/Guatemala
+
+compras_orden:
+  run_id: "compras-p2-20261129-001"
+  compras_version: "compras-v1.0.0-p2"
+  es_fixture: false
+  pronostico_csv: docs/fase-2/resultados/pronostico-compras-2026-11-29.csv
+  output_dir: docs/fase-2/resultados/compras/corrida-real-2026-11-29

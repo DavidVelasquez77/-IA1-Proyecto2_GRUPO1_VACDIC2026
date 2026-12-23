@@ -40,7 +40,9 @@ if modo == 'falla':
     print('error simulado'); sys.exit(7)
 for name in os.environ.get('ARCHIVOS', '').split(','):
     if name:
-        (salida / name).write_text('x', encoding='utf-8')
+        # COPIAR_<archivo> permite entregar un contenido válido (por ejemplo, el CSV de pronóstico).
+        fuente = os.environ.get('COPIAR_' + name.replace('.', '_').replace('-', '_'))
+        (salida / name).write_bytes(Path(fuente).read_bytes() if fuente else b'x')
 if modo == 'metrics':
     run_id = os.environ['ROBOTIN_RUN_ID'] if os.environ.get('METRICS_OK') else 'otra-corrida'
     (salida / 'metrics.json').write_text(json.dumps({
@@ -65,6 +67,8 @@ class RunnerTestCase(unittest.TestCase):
         self.addCleanup(os.chdir, self.cwd)
         self.config = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
         self.config["salida"]["directorio"] = str(self.tmp / "salidas")
+        # La limpieza real (#22) se invoca con el mismo intérprete de las pruebas.
+        self.config["etapas"]["limpieza"]["comando"] = [sys.executable, "-m", "fase2.limpieza"]
         self.script = self.tmp / "etapa.py"
         self.script.write_text(STAGE_SCRIPT, encoding="utf-8")
 
@@ -86,7 +90,8 @@ class ConfigValidationTests(RunnerTestCase):
     def test_example_config_is_valid(self) -> None:
         code, output = run_cli("--config", self.write_config(), "--validar")
         self.assertEqual(code, EXIT_OK, output)
-        self.assertIn("limpieza(simulada)", output)
+        self.assertIn("limpieza(real)", output)
+        self.assertIn("abandono(simulada)", output)
 
     def test_missing_required_field(self) -> None:
         for field in ("fecha_corte", "zona_horaria", "etapas", "salida"):
@@ -196,7 +201,8 @@ class ExecutionTests(RunnerTestCase):
         self.assertEqual(run["estado"], "completada")
         self.assertEqual([e["nombre"] for e in run["etapas"]],
                          ["limpieza", "pronostico", "compras", "reglas", "abandono", "empaquetar"])
-        self.assertIn("compras/orden-proveedor-demo.csv", run["etapas"][2]["archivos"])
+        exported = {Path(path).as_posix() for path in run["etapas"][2]["archivos"]}
+        self.assertIn("compras/orden-proveedor-demo.csv", exported)
         manifest = json.loads((run_dir / "paquete/models/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["run_id"], "run-prueba-001")
         self.assertEqual(manifest["fecha_corte"], "2026-11-29")
@@ -276,10 +282,14 @@ class ExecutionTests(RunnerTestCase):
         # Todas las etapas reales: es_fixture false.
         for nombre in ("limpieza", "pronostico", "compras"):
             self.real_stage(nombre)
-        archivos = ",".join(["model.onnx", "reglas.json", "pronostico-compras-ejemplo.csv", "orden.csv",
+        archivos = ",".join(["model.onnx", "reglas.json", "pronostico_compras.csv", "orden.csv",
                              "sin_correspondencia.csv", "reporte_calidad.json"])
         self.config["etapas"]["limpieza"]["salidas_obligatorias"] = ["reporte_calidad.json"]
-        with mock.patch.dict(os.environ, {**env, "ES_FIXTURE": "0", "ARCHIVOS": archivos}):
+        self.config["etapas"]["pronostico"]["salidas_obligatorias"] = ["pronostico_compras.csv"]
+        # El pronóstico real se valida contra su contrato: se entrega el CSV versionado de #23.
+        csv_valido = str(ROOT / "docs/fase-2/resultados/pronostico-compras-2026-11-29.csv")
+        with mock.patch.dict(os.environ, {**env, "ES_FIXTURE": "0", "ARCHIVOS": archivos,
+                                          "COPIAR_pronostico_compras_csv": csv_valido}):
             code, output = run_cli("--config", self.write_config(), "--run-id", "run-real-total")
         self.assertEqual(code, EXIT_OK, output)
         manifest = json.loads((self.run_dir("run-real-total") / "paquete/models/manifest.json").read_text(encoding="utf-8"))
@@ -331,7 +341,8 @@ class ExecutionTests(RunnerTestCase):
         run = json.loads((self.run_dir("run-swap") / "run.json").read_text(encoding="utf-8"))
         modos = {e["nombre"]: e["modo"] for e in run["etapas"]}
         self.assertEqual(modos["reglas"], "real")
-        self.assertEqual({modos[n] for n in ("limpieza", "pronostico", "compras", "abandono")}, {"simulada"})
+        self.assertEqual(modos["limpieza"], "real")
+        self.assertEqual({modos[n] for n in ("pronostico", "compras", "abandono")}, {"simulada"})
         self.assertEqual(code, EXIT_OUTPUT)
 
 

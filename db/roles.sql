@@ -113,6 +113,15 @@ JOIN farmacia.laboratorio l ON l.laboratorio_id = p.laboratorio_id;
 COMMENT ON VIEW farmacia.vw_catalogo_farmaceutico IS
   'Catálogo farmacéutico completo sin costo, ventas ni datos de clientes.';
 
+CREATE OR REPLACE VIEW farmacia.vw_producto_costo AS
+SELECT
+    p.producto_id,
+    p.costo
+FROM farmacia.producto p;
+
+COMMENT ON VIEW farmacia.vw_producto_costo IS
+  'Costo unitario por producto para análisis gerencial y margen en Reglas (solo gerente).';
+
 CREATE OR REPLACE VIEW farmacia.vw_medicamentos_indicaciones AS
 SELECT
     e.enfermedad_id,
@@ -435,6 +444,7 @@ GRANT SELECT ON
     farmacia.vw_catalogo_publico,
     farmacia.vw_sucursales_publicas,
     farmacia.vw_catalogo_farmaceutico,
+    farmacia.vw_producto_costo,
     farmacia.vw_inventario_vigente,
     farmacia.vw_medicamentos_indicaciones,
     farmacia.vw_inventario_historico,

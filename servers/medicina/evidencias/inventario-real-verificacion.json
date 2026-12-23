@@ -1,0 +1,319 @@
+{
+    "verificado_en":  "2026-12-20T23:34:30Z",
+    "servicio_origen":  "medicina-mcp",
+    "servicio_destino":  "base-datos-mcp (Streamable HTTP /mcp)",
+    "vista":  "farmacia.vw_inventario_vigente",
+    "paquete_datos":  "db/farmacia/paquete (base_datos_p2)",
+    "token_servicio":  {
+                           "algoritmo":  "HS256",
+                           "iss":  "robotin",
+                           "sub":  "svc-medicina",
+                           "rol":  "farmaceutico",
+                           "sucursal_id_omitido":  true,
+                           "auto_renovacion":  true
+                       },
+    "ground_truth_postgresql":  {
+                                    "filas_en_cero_en_foto_vigente":  0,
+                                    "nota_cero_unidades":  "En la foto vigente 2026-11-30 de base_datos_p2 no hay filas con existencias = 0; el manejo de existencias_cero y existencias_cero_todas_sucursales se valida en la suite controlada (test_inventory_mcp_integration.py).",
+                                    "acetaminofen_zona10":  [
+                                                                {
+                                                                    "producto_id":  3,
+                                                                    "producto":  "Acetaminofén",
+                                                                    "principio_activo":  "paracetamol",
+                                                                    "presentacion":  "tabletas 500 mg x 24",
+                                                                    "sucursal_id":  2,
+                                                                    "sucursal":  "Zona 10",
+                                                                    "fecha_vigencia":  "2026-11-30",
+                                                                    "existencias":  78
+                                                                }
+                                                            ],
+                                    "acetaminofen_todas":  [
+                                                               {
+                                                                   "producto_id":  3,
+                                                                   "producto":  "Acetaminofén",
+                                                                   "principio_activo":  "paracetamol",
+                                                                   "presentacion":  "tabletas 500 mg x 24",
+                                                                   "sucursal_id":  1,
+                                                                   "sucursal":  "Zona 1",
+                                                                   "fecha_vigencia":  "2026-11-30",
+                                                                   "existencias":  96
+                                                               },
+                                                               {
+                                                                   "producto_id":  3,
+                                                                   "producto":  "Acetaminofén",
+                                                                   "principio_activo":  "paracetamol",
+                                                                   "presentacion":  "tabletas 500 mg x 24",
+                                                                   "sucursal_id":  2,
+                                                                   "sucursal":  "Zona 10",
+                                                                   "fecha_vigencia":  "2026-11-30",
+                                                                   "existencias":  78
+                                                               },
+                                                               {
+                                                                   "producto_id":  3,
+                                                                   "producto":  "Acetaminofén",
+                                                                   "principio_activo":  "paracetamol",
+                                                                   "presentacion":  "tabletas 500 mg x 24",
+                                                                   "sucursal_id":  3,
+                                                                   "sucursal":  "Quetzaltenango",
+                                                                   "fecha_vigencia":  "2026-11-30",
+                                                                   "existencias":  45
+                                                               },
+                                                               {
+                                                                   "producto_id":  3,
+                                                                   "producto":  "Acetaminofén",
+                                                                   "principio_activo":  "paracetamol",
+                                                                   "presentacion":  "tabletas 500 mg x 24",
+                                                                   "sucursal_id":  4,
+                                                                   "sucursal":  "Escuintla",
+                                                                   "fecha_vigencia":  "2026-11-30",
+                                                                   "existencias":  25
+                                                               }
+                                                           ],
+                                    "acido_acetilsalicilico_todas":  [
+                                                                         {
+                                                                             "producto_id":  1,
+                                                                             "producto":  "Aspirina",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  1,
+                                                                             "sucursal":  "Zona 1",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  26
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  1,
+                                                                             "producto":  "Aspirina",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  2,
+                                                                             "sucursal":  "Zona 10",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  31
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  1,
+                                                                             "producto":  "Aspirina",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  3,
+                                                                             "sucursal":  "Quetzaltenango",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  31
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  1,
+                                                                             "producto":  "Aspirina",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  4,
+                                                                             "sucursal":  "Escuintla",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  57
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  2,
+                                                                             "producto":  "Ácido acetilsalicílico",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  1,
+                                                                             "sucursal":  "Zona 1",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  72
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  2,
+                                                                             "producto":  "Ácido acetilsalicílico",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  2,
+                                                                             "sucursal":  "Zona 10",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  76
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  2,
+                                                                             "producto":  "Ácido acetilsalicílico",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  3,
+                                                                             "sucursal":  "Quetzaltenango",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  85
+                                                                         },
+                                                                         {
+                                                                             "producto_id":  2,
+                                                                             "producto":  "Ácido acetilsalicílico",
+                                                                             "principio_activo":  "ácido acetilsalicílico",
+                                                                             "presentacion":  "tabletas 500 mg x 20",
+                                                                             "sucursal_id":  4,
+                                                                             "sucursal":  "Escuintla",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  26
+                                                                         }
+                                                                     ]
+                                },
+    "observado_medicina_vs_esperado":  {
+                                           "una_sucursal":  {
+                                                                "estado":  "resultado_valido",
+                                                                "total_filas":  1,
+                                                                "item":  {
+                                                                             "producto_id":  3,
+                                                                             "producto":  "Acetaminofén",
+                                                                             "principio_activo":  "paracetamol",
+                                                                             "presentacion":  "tabletas 500 mg x 24",
+                                                                             "requiere_receta":  false,
+                                                                             "sucursal_id":  2,
+                                                                             "sucursal":  "Zona 10",
+                                                                             "region":  "Metropolitana",
+                                                                             "estado_sucursal":  "abierta",
+                                                                             "fecha_vigencia":  "2026-11-30",
+                                                                             "existencias":  78
+                                                                         }
+                                                            },
+                                           "todas_sucursales":  {
+                                                                    "estado":  "resultado_valido",
+                                                                    "total_filas_consultadas":  4,
+                                                                    "total_filas":  4,
+                                                                    "sucursales_sin_existencias":  [
+
+                                                                                                   ],
+                                                                    "items":  [
+                                                                                  {
+                                                                                      "producto_id":  3,
+                                                                                      "producto":  "Acetaminofén",
+                                                                                      "principio_activo":  "paracetamol",
+                                                                                      "presentacion":  "tabletas 500 mg x 24",
+                                                                                      "requiere_receta":  false,
+                                                                                      "sucursal_id":  1,
+                                                                                      "sucursal":  "Zona 1",
+                                                                                      "region":  "Metropolitana",
+                                                                                      "estado_sucursal":  "abierta",
+                                                                                      "fecha_vigencia":  "2026-11-30",
+                                                                                      "existencias":  96
+                                                                                  },
+                                                                                  {
+                                                                                      "producto_id":  3,
+                                                                                      "producto":  "Acetaminofén",
+                                                                                      "principio_activo":  "paracetamol",
+                                                                                      "presentacion":  "tabletas 500 mg x 24",
+                                                                                      "requiere_receta":  false,
+                                                                                      "sucursal_id":  2,
+                                                                                      "sucursal":  "Zona 10",
+                                                                                      "region":  "Metropolitana",
+                                                                                      "estado_sucursal":  "abierta",
+                                                                                      "fecha_vigencia":  "2026-11-30",
+                                                                                      "existencias":  78
+                                                                                  },
+                                                                                  {
+                                                                                      "producto_id":  3,
+                                                                                      "producto":  "Acetaminofén",
+                                                                                      "principio_activo":  "paracetamol",
+                                                                                      "presentacion":  "tabletas 500 mg x 24",
+                                                                                      "requiere_receta":  false,
+                                                                                      "sucursal_id":  3,
+                                                                                      "sucursal":  "Quetzaltenango",
+                                                                                      "region":  "Occidente",
+                                                                                      "estado_sucursal":  "abierta",
+                                                                                      "fecha_vigencia":  "2026-11-30",
+                                                                                      "existencias":  45
+                                                                                  },
+                                                                                  {
+                                                                                      "producto_id":  3,
+                                                                                      "producto":  "Acetaminofén",
+                                                                                      "principio_activo":  "paracetamol",
+                                                                                      "presentacion":  "tabletas 500 mg x 24",
+                                                                                      "requiere_receta":  false,
+                                                                                      "sucursal_id":  4,
+                                                                                      "sucursal":  "Escuintla",
+                                                                                      "region":  "Sur",
+                                                                                      "estado_sucursal":  "abierta",
+                                                                                      "fecha_vigencia":  "2026-11-30",
+                                                                                      "existencias":  25
+                                                                                  }
+                                                                              ]
+                                                                },
+                                           "no_encontrado":  {
+                                                                 "estado":  "sin_resultados",
+                                                                 "motivo":  "no_encontrado",
+                                                                 "vista":  "farmacia.vw_inventario_vigente",
+                                                                 "requiere_precision":  false,
+                                                                 "paginas_consultadas":  1,
+                                                                 "resultado_parcial":  false,
+                                                                 "truncado":  false,
+                                                                 "total_filas_consultadas":  0,
+                                                                 "items":  [
+
+                                                                           ],
+                                                                 "sucursales_sin_existencias":  [
+
+                                                                                                ],
+                                                                 "total_filas":  0
+                                                             },
+                                           "ambiguedad_principio_activo":  {
+                                                                               "estado":  "resultado_valido",
+                                                                               "motivo":  "multiples_productos_sin_fusionar",
+                                                                               "requiere_precision":  true,
+                                                                               "total_filas":  8,
+                                                                               "productos_distintos":  [
+                                                                                                           "1:Aspirina",
+                                                                                                           "2:Ácido acetilsalicílico"
+                                                                                                       ]
+                                                                           },
+                                           "paginacion_truncado_true":  {
+                                                                            "limite_por_pagina":  2,
+                                                                            "pagina_1":  {
+                                                                                             "paginas_consultadas":  1,
+                                                                                             "truncado":  true,
+                                                                                             "resultado_parcial":  true,
+                                                                                             "total_filas_consultadas":  2
+                                                                                         },
+                                                                            "recorrido_completo":  {
+                                                                                                       "paginas_consultadas":  4,
+                                                                                                       "truncado":  false,
+                                                                                                       "resultado_parcial":  false,
+                                                                                                       "total_filas_consultadas":  8
+                                                                                                   }
+                                                                        },
+                                           "sugerir_alternativa_real":  {
+                                                                            "estado":  "resultado_valido",
+                                                                            "sucursal":  "Zona 10",
+                                                                            "alternativas_productos":  [
+                                                                                                           {
+                                                                                                               "producto_id":  4,
+                                                                                                               "producto":  "Ibuprofeno",
+                                                                                                               "existencias":  30,
+                                                                                                               "fecha_vigencia":  "2026-11-30"
+                                                                                                           },
+                                                                                                           {
+                                                                                                               "producto_id":  3,
+                                                                                                               "producto":  "Acetaminofén",
+                                                                                                               "existencias":  78,
+                                                                                                               "fecha_vigencia":  "2026-11-30"
+                                                                                                           }
+                                                                                                       ]
+                                                                        },
+                                           "desconexion_servidor_basedatos":  {
+                                                                                  "desconectado_revisar_existencias":  {
+                                                                                                                           "estado":  "servicio_indisponible",
+                                                                                                                           "error_code":  "INVENTORY_UNAVAILABLE",
+                                                                                                                           "disponible_servicio":  false,
+                                                                                                                           "vista":  "farmacia.vw_inventario_vigente",
+                                                                                                                           "items":  [
+
+                                                                                                                                     ],
+                                                                                                                           "message":  "El servidor MCP de Base de datos no respondió dentro del tiempo límite; no es posible confirmar existencias."
+                                                                                                                       },
+                                                                                  "desconectado_sugerir_alternativa":  {
+                                                                                                                           "estado":  "servicio_indisponible",
+                                                                                                                           "error_code":  "INVENTORY_UNAVAILABLE",
+                                                                                                                           "disponible_servicio":  false,
+                                                                                                                           "vista":  "farmacia.vw_inventario_vigente",
+                                                                                                                           "sucursal":  "Zona 10",
+                                                                                                                           "alternativas_disponibles":  [
+
+                                                                                                                                                        ],
+                                                                                                                           "message":  "El servidor MCP de Base de datos no respondió dentro del tiempo límite; no es posible confirmar existencias."
+                                                                                                                       }
+                                                                              }
+                                       }
+}

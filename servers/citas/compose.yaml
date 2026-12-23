@@ -14,8 +14,8 @@ services:
       - "${CITAS_DB_BIND:-127.0.0.1}:5434:5432"
     volumes:
       - citas-data:/var/lib/postgresql/data
-      # Carpeta citas/ del paquete base_datos_robotin_Calificación (fuera del repositorio).
-      - ${CITAS_PAQUETE_DIR:?Defina CITAS_PAQUETE_DIR}:/paquete:ro
+      # Scripts oficiales de Citas; por defecto la copia versionada en db/citas/paquete.
+      - ${CITAS_PAQUETE_DIR:-../../db/citas/paquete}:/paquete:ro
       - ../../db/citas.sql:/robotin/citas.sql:ro
       - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
@@ -40,9 +40,15 @@ services:
       CITAS_PASO_MIN: ${CITAS_PASO_MIN:-15}
       CITAS_DIAS_MAXIMOS: ${CITAS_DIAS_MAXIMOS:-60}
       CITAS_CALENDAR_TIMEOUT_S: ${CITAS_CALENDAR_TIMEOUT_S:-8}
+      CITAS_OAUTH_TOKEN_FILE: ${CITAS_OAUTH_TOKEN_EN_CONTENEDOR:-}
+      CITAS_INVITACIONES: ${CITAS_INVITACIONES:-no}
+      CITAS_CORREOS_FILE: ${CITAS_CORREOS_EN_CONTENEDOR:-}
+      CITAS_RECORDATORIO_MIN: ${CITAS_RECORDATORIO_MIN:-60}
     volumes:
       # Credenciales de la cuenta de servicio, solo en PC3. Sin modo google se monta /dev/null.
       - ${CITAS_GOOGLE_CREDENTIALS_HOST:-/dev/null}:/run/secrets/google-calendar.json:ro
+      - ${CITAS_OAUTH_TOKEN_HOST:-/dev/null}:/run/secrets/citas-oauth.json:ro
+      - ${CITAS_CORREOS_HOST:-/dev/null}:/run/secrets/citas-correos.json:ro
     ports:
       - "${CITAS_MCP_BIND:-0.0.0.0}:8005:8005"
 

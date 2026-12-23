@@ -1,5 +1,20 @@
 # Robotín local para issues #12 y #34
 
+## Usar Claude como modelo
+
+Claude es una opción de pago para el agente. La clave se guarda en el archivo privado de entorno de PC4. Abra `%LOCALAPPDATA%\Robotin\issue12.env` y complete `ANTHROPIC_API_KEY` con su clave de la API de Anthropic. Mantenga `ROBOTIN_LLM_PROVIDER=claude` y ajuste `ANTHROPIC_MODEL` si desea otro modelo disponible. La configuración inicial usa `claude-sonnet-5-6`.
+
+Sin clave, Robotín utiliza Ollama y lo indica en la barra lateral. Con la clave, las preguntas y resultados de herramientas incluidos en el contexto se envían a la API de Anthropic. Las llamadas pueden generar costos.
+
+Después de guardar el archivo, desde la raíz del repositorio recree Robotín para cargar el entorno.
+
+```powershell
+$envFile = Join-Path $env:LOCALAPPDATA 'Robotin\issue12.env'
+docker compose --env-file $envFile -f robotin/compose.pc4.yml up -d --build --no-deps robotin
+```
+
+No comparta la clave por el chat ni la agregue a Git. Consulte la [integración de LangChain](https://reference.langchain.com/python/langchain-anthropic/chat_models/ChatAnthropic) y los [modelos disponibles](https://platform.claude.com/docs/en/models/overview).
+
 Esta carpeta contiene el primer cliente ejecutable de Robotín y cinco servidores MCP de demostración. Todo resultado de esos servidores es ficticio. Los simuladores no hacen consultas SQL, no llaman servicios externos y no representan recomendaciones médicas.
 
 ## Memoria local de conversación (#34)
@@ -19,7 +34,7 @@ El archivo SQLite contiene texto de conversación y debe protegerse como dato lo
 | PC3 | Bruce | Citas MCP, PostgreSQL Citas | 8005, 5434 en el mapa general |
 | PC4 | David | Cliente Robotín | 8501 |
 
-Cada servidor usa Streamable HTTP en `/mcp`. Los simuladores de este issue escuchan en loopback para el demo local. `contracts/servers.yaml` y `contracts/roles.yaml` son la fuente común de endpoints y capacidades. El cliente descubre herramientas, recursos, plantillas y prompts, y filtra todo según el rol. Los mocks validan JWT y `Origin`; el filtro y el bloqueo de invocación directa por rol se prueban en Robotín. La autorización por rol dentro de cada servidor real queda para #13.
+Cada servidor usa Streamable HTTP en `/mcp`. Los simuladores de este issue escuchan en loopback para el demo local. `contracts/servers.yaml` y `contracts/roles.yaml` son la fuente común de endpoints y capacidades. El cliente descubre herramientas, recursos, plantillas y prompts, y filtra todo según el rol. Los mocks validan JWT y `Origin`; Robotín también bloquea la invocación directa de una capacidad no autorizada. Los servidores reales de Base de datos y Citas ya están en el repositorio con sus controles por rol; sus endpoints remotos aún requieren una prueba desde PC4. La disponibilidad de los otros servidores se registra en la guía del #13.
 
 En la red del grupo, instalen Tailscale en cada PC, autentiquen los equipos en la misma tailnet y permitan los puertos de los procesos en el firewall del host. En `MEDICINA_MCP_URL`, `SOPORTE_MCP_URL`, `MARKETING_MCP_URL`, `BASE_DATOS_MCP_URL` y `CITAS_MCP_URL` pongan las IP `100.x.y.z` o nombres MagicDNS de PC1, PC2 y PC3, siempre con el puerto acordado y `/mcp`. PC4 usa esas URLs al lanzar Robotín. La dirección de Postgres de Farmacia se configura separadamente en `ROBOTIN_AUTH_DSN`.
 
@@ -73,7 +88,7 @@ Requisitos para esta configuración: Windows con Docker Desktop Compose 2.24.4 o
 
    Si el compose del paquete utiliza otro nombre de servicio, consulte `docker compose ... config --services` y sustituya `farmacia` en el overlay. La imagen ejecuta automáticamente los tres SQL que montan esquema y datos ficticios en un volumen nuevo. Configure un password local para el rol administrador del contenedor mediante `PHARMACY_POSTGRES_PASSWORD` antes de iniciar. El password `postgres` del compose del curso es solo un valor de muestra y no debe usarse fuera de esta base aislada.
 
-   Cree un login de solo lectura para la app. El password es local y se introduce de forma oculta con `Get-Credential`:
+   Cree un login de solo lectura para la app. El script prepara `farmacia.vw_auth_usuarios` y retira el acceso directo previo a `usuario_app`. Si ya tenía una copia aislada del demo, vuelva a ejecutar el script para actualizar sus permisos. El password es local y se introduce de forma oculta con `Get-Credential`:
 
    ```powershell
    $credential = Get-Credential -UserName robotin_auth -Message 'Password local de robotin_auth'
@@ -110,11 +125,11 @@ Requisitos para esta configuración: Windows con Docker Desktop Compose 2.24.4 o
    python -m streamlit run robotin/app.py --server.address 127.0.0.1 --server.port 8501
    ```
 
-   Para contenedorizar Robotín, ejecute `docker build -f robotin/Dockerfile -t robotin-issue12 .` y `docker run --rm -p 127.0.0.1:8501:8501 --env-file "$env:LOCALAPPDATA\Robotin\issue12.env" -e ROBOTIN_AUDIT_LOG=/tmp/robotin-issue12-audit.jsonl robotin-issue12`. Con Docker, use DSN y URLs con `host.docker.internal`. La guía corre los MCP en la PC anfitriona y deja el puerto de PostgreSQL publicado solo en loopback. Docker Desktop permite al contenedor local acceder a esos puertos mediante el host gateway. No ejecute a la vez un segundo cliente en el mismo puerto.
+   Para contenedorizar Robotín con MCP ejecutados en el host, ejecute `docker build -f robotin/Dockerfile -t robotin-issue12 .` y `docker run --rm -p 127.0.0.1:8501:8501 --env-file "$env:LOCALAPPDATA\Robotin\issue12.env" -e ROBOTIN_AUDIT_LOG=/tmp/robotin-issue12-audit.jsonl robotin-issue12`. En ese modo, configure las cinco URLs como `http://host.docker.internal:<puerto>/mcp` y el DSN con el host gateway. El paso 4 usa `127.0.0.1` porque Robotín corre directamente en Windows. No ejecute a la vez un segundo cliente en el mismo puerto.
 
 ### Stack de PC4 con Docker Compose
 
-El Compose de PC4 crea el proyecto independiente `robotin-issue12-pc4` y levanta la interfaz y las cinco tarjetas en la misma red. Construye una vez la imagen y la reutiliza en los simuladores. Robotín usa nombres DNS internos `medicina`, `soporte`, `marketing`, `base_datos` y `citas`. Los puertos acordados también quedan publicados en `127.0.0.1` para diagnóstico local. La interfaz se publica solo en `127.0.0.1:8501`. `.dockerignore` excluye archivos de entorno locales, secretos, cachés y trazas, y permite incluir `robotin/.env.example` como muestra.
+El Compose de PC4 crea el proyecto independiente `robotin-issue12-pc4` y levanta la interfaz y las cinco tarjetas simuladas en la misma red. Construye una vez la imagen y la reutiliza en los simuladores. Por defecto Robotín usa DNS interno de Compose (`medicina`, `soporte`, `marketing`, `base_datos` y `citas`). Cada URL se puede sobrescribir por separado con su variable `*_MCP_URL` del archivo local de entorno para dirigir esa tarjeta a un servidor real por Tailscale. Los puertos acordados también quedan publicados en `127.0.0.1` para diagnóstico local. La interfaz se publica solo en `127.0.0.1:8501`. `.dockerignore` excluye archivos de entorno locales, secretos, cachés y trazas, y permite incluir `robotin/.env.example` como muestra.
 
 El volumen nombrado `robotin_memory` conserva el archivo SQLite de memoria entre reinicios del cliente. Los límites de retención y turnos se pueden sobrescribir con `ROBOTIN_MEMORY_RETENTION_DAYS` y `ROBOTIN_MEMORY_MAX_TURNS` en el archivo local de entorno. El volumen `robotin_audit` existente continúa separado. Farmacia sigue usando su propio proyecto, contenedor y volumen.
 
@@ -129,7 +144,9 @@ docker compose --env-file $envFile -f robotin/compose.pc4.yml up -d --build
 docker compose --env-file $envFile -f robotin/compose.pc4.yml ps
 ```
 
-El archivo indicado por `--env-file` debe contener las credenciales locales completas; Compose las inyecta al iniciar y el archivo no se copia a la imagen. Use `config -q` si solo quiere validar la configuración sin mostrar sus valores. No use `down -v`: `down` detiene PC4 y conserva los volúmenes de auditoría y memoria. Farmacia sigue bajo su proyecto separado y conserva su base.
+El archivo indicado por `--env-file` debe contener las credenciales locales completas; Compose las inyecta al iniciar y el archivo no se copia a la imagen. Para una tarjeta real, sustituya solo su URL, por ejemplo `BASE_DATOS_MCP_URL=http://<magicdns-pc2>:8004/mcp` o `CITAS_MCP_URL=http://<magicdns-pc3>:8005/mcp`. Mantenga las demás URLs en los nombres de servicio para continuar con simuladores. Configure `ROBOTIN_ORIGIN` con el origen real de la UI y agréguelo a la allowlist de cada servidor real. Configure también `ROBOTIN_AUTH_DSN` para la copia autorizada de Farmacia y el usuario `robotin_auth`; este acceso es solo para login. Las consultas de negocio usan Base de datos por MCP.
+
+La URL seleccionada es la única que usa Robotín. Si un servidor real configurado no responde, su tarjeta aparece caída; Robotín no la sustituye por su simulador. Los cinco simuladores pueden seguir levantados para probar las tarjetas que aún no se cambiaron. Use `config -q` para validar la composición sin mostrar sus valores. No use `down -v`: `down` detiene PC4 y conserva los volúmenes de auditoría y memoria. Farmacia sigue bajo su proyecto Compose independiente y conserva su base.
 
 Abra `http://localhost:8501` e inicie sesión con una de las cuentas ficticias. El panel consulta las capacidades autorizadas de las cinco tarjetas. Pruebe un prompt desde “Prompts MCP” y un turno del chat. Para comprobar memoria entre reinicios, haga una pregunta de texto simple sin solicitar una herramienta, cierre PC4 con `docker compose --env-file $envFile -f robotin/compose.pc4.yml down` y vuelva a iniciarlo con el comando `up -d --build` de arriba. Al autenticar la misma cuenta, la conversación permitida vuelve a mostrarse desde `robotin_memory`. El comando `down` conserva los volúmenes de auditoría y memoria. Farmacia y su volumen quedan bajo el proyecto Compose independiente del paso 3.
 
@@ -147,9 +164,9 @@ Desde la raíz del repositorio:
 
 ```powershell
 python scripts/validate_contracts.py
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p "test_robotin*.py" -v
 ```
 
-El primer comando comprueba la forma del catálogo de endpoints y la matriz de roles compartida. La suite incluye además casos del cliente, JWT, controles de capacidad, confirmaciones, trazas, AppTest y un cliente MCP Streamable HTTP contra el simulador del repositorio. Las pruebas de memoria usan SQLite temporal, reloj controlado, dos identidades y sesiones nuevas de AppTest con una instancia nueva del almacén. Usan un modelo determinista y claves JWT ficticias. No requieren Groq, Ollama ni Calendar. `contracts.yml` ejecuta solo las pruebas de contratos con PyYAML. `robotin.yml` instala las dependencias fijadas y ejecuta la suite completa.
+El primer comando comprueba la forma del catálogo de endpoints y la matriz de roles compartida. La suite incluye casos del cliente, JWT, controles de capacidad, confirmaciones, trazas, AppTest y clientes MCP Streamable HTTP contra los cinco simuladores del repositorio. Las pruebas de memoria usan SQLite temporal, reloj controlado, dos identidades y sesiones nuevas de AppTest con una instancia nueva del almacén. Usan un modelo determinista y claves JWT ficticias. No requieren Groq, Ollama ni Calendar. `contracts.yml` ejecuta solo las pruebas de contratos con PyYAML. `robotin.yml` instala las dependencias fijadas y ejecuta la suite completa.
 
-Todavía requieren verificación con los integrantes responsables los esquemas reales de herramientas, recursos y prompts MCP, los claims y autenticación de servicio de Medicina y Marketing, y si `sub=usuario_id` satisface los consumidores. Hay una discrepancia documental para revisar en #13. `jwt-y-capacidades.md` deja pendiente el `sub` de servicio, mientras `medicina.md` especifica `svc-medicina` y `marketing.md` especifica `svc-marketing`. El cliente de este issue solo emite JWT de usuario y no crea esos tokens entre servidores. Las firmas de Citas se infirieron del PR2 para permitir pruebas locales y se reemplazarán al integrar el contrato del servidor. Base de datos y Citas tienen simulaciones basadas en el PDF, no sustituyen sus servidores reales. #13 debe probar contratos, validación de roles en servidores y permisos de extremo a extremo. El paquete `langchain[mcp]` está en beta según la documentación de LangChain, por lo que su API debe revisarse al conectar los servidores reales.
+Pendiente del #13: cerrar con el equipo los claims, emisor y renovación de los tokens de servicio Medicina y Marketing; Robotín no emite esos tokens entre servidores. Medicina (#5 y #9), Soporte (#6), Marketing (#10), Base de datos (#8) y Citas (#11, con el complemento #31) ya están fusionados en `origin/main`. Desde PC4 se verificaron por Tailscale Base de datos y Marketing en PC2, y Medicina y Soporte en PC1. La consulta de inventario de Medicina encontró 78 unidades de Acetaminofén en Zona 10 a través de `vw_inventario_vigente`. Citas en PC3 respondió disponibilidad para el cliente ficticio 15; la reserva y cancelación por Calendar OAuth siguen sin ejecutarse porque enviarían invitaciones reales. La prueba de Medicina en Docker local con inventario fixture y las 89 pruebas de Citas con PostgreSQL temporal y calendario simulado son evidencia de ejecución local, no de integración por Tailscale. La [guía distribuida](../docs/arquitectura-distribuida.md#lista-reproducible-para-completar-la-integración-desde-pc4) registra la evidencia por PC, las variables por tarjeta y los pasos que permanecen pendientes. Las llamadas recientes usaron JWT de prueba, no inicio de sesión desde la interfaz. El cliente local advierte que la llave compartida actual es menor a 32 bytes; se recomienda reemplazarla por una aleatoria de al menos 32 bytes en todos los servicios antes de la demostración. El paquete `langchain[mcp]` está en beta según la documentación de LangChain, por lo que su API debe revisarse al conectar los servidores reales.

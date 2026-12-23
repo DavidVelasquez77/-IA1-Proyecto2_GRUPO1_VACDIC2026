@@ -106,3 +106,6 @@ websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
 pywin32==312; platform_system == "Windows"
+langchain-anthropic==1.9.1
+anthropic==2.24.0
+jiter==0.21.0

@@ -10,7 +10,7 @@ import jwt
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from robotin.agent import create_chat_model, final_text, run_turn
+from robotin.agent import create_chat_model, final_text, run_turn_with_timeout
 from robotin.audit import AuditLogger, sanitize
 from robotin.auth import (
     AuthenticatedSession,
@@ -27,6 +27,7 @@ from robotin.mcp_gateway import (
     template_arguments,
 )
 from robotin.memory import ConversationStore
+from robotin.ui import apply_styles, brand, chat_intro, service_card
 
 
 _PENDING_ACTIONS_KEY = "robotin_pending_actions"
@@ -54,6 +55,7 @@ def _reset_user_state() -> None:
         "robotin_memory_context_tainted",
         _PENDING_ACTIONS_KEY,
         "robotin_test_model",
+        "robotin_selected_provider",
     )
     for key in keys:
         st.session_state.pop(key, None)
@@ -231,12 +233,39 @@ def _chat_model(settings: Any) -> Any:
         test_model = st.session_state.get("robotin_test_model")
         if test_model is not None:
             return test_model
-    return create_chat_model(settings)
+    provider = st.session_state.get("robotin_selected_provider")
+    return create_chat_model(settings, provider=provider)
+
+
+def _render_model_selector(settings: Any) -> None:
+    options = ["ollama"]
+    if settings.anthropic_api_key:
+        options.insert(0, "claude")
+    if settings.groq_api_key:
+        options.append("groq")
+    preferred = settings.llm_provider if settings.llm_provider in options else "ollama"
+    labels = {"claude": "Claude", "ollama": "Ollama", "groq": "Groq"}
+    selected = st.selectbox(
+        "Modelo de IA", options, index=options.index(preferred),
+        format_func=lambda value: labels[value], key="robotin_selected_provider",
+    )
+    models = {
+        "claude": getattr(settings, "anthropic_model", ""),
+        "ollama": settings.ollama_model,
+        "groq": settings.llm_model,
+    }
+    st.caption(f"Modelo seleccionado · {models[selected]}")
+    if selected == "claude":
+        st.caption("Claude procesa la conversación mediante la API de Anthropic.")
+    elif selected == "ollama":
+        st.caption("Ollama utiliza el servidor configurado por el equipo.")
+    if not settings.anthropic_api_key:
+        st.caption("Claude requiere una clave API configurada.")
 
 
 def _render_login(settings: Any) -> None:
-    st.title("Robotín")
-    st.caption("Asistente académico de Farmacia. Inicia sesión con una cuenta ficticia de la copia local.")
+    st.subheader("Iniciar sesión")
+    st.caption("Accede con tu cuenta de prueba para ver los servicios disponibles para tu rol.")
     if not settings.auth_dsn or not settings.jwt_secret:
         st.error("Falta configurar ROBOTIN_AUTH_DSN o ROBOTIN_JWT_SECRET en el entorno local.")
     with st.form("robotin_login", clear_on_submit=False):
@@ -252,30 +281,26 @@ def _render_login(settings: Any) -> None:
     error = st.session_state.get("robotin_login_error", "")
     if error:
         st.error(error)
-    st.info("Las credenciales ficticias están documentadas en el README del paquete base_datos_robotin_Calificación.")
+    st.caption("¿Necesitas acceso? Utiliza una cuenta de prueba habilitada en Farmacia.")
 
 
 def _render_server_status(snapshot: dict[str, CardSnapshot], gateway: MCPGateway, session: AuthenticatedSession) -> None:
     with st.sidebar:
-        st.subheader("Tarjetas MCP")
+        st.subheader("Servicios")
+        st.caption("Disponibilidad según tu sesión y rol.")
         if st.button("Actualizar estado", use_container_width=True):
             st.session_state.robotin_snapshot = None
             st.rerun()
         for card, config in gateway.settings.servers.items():
             item = snapshot.get(card)
             status = item.status if item else "sin consultar"
-            owner = config.get("owner", "")
-            st.write(f"**{card}** · {owner} · {status}")
+            service_card(card, status)
             if item and item.error_code:
                 st.caption(f"Código de error: {item.error_code}")
+            if item and item.http_status is not None:
+                st.caption(f"Código HTTP: {item.http_status}")
         st.divider()
-        if gateway.settings.llm_provider == "groq" and gateway.settings.groq_api_key:
-            model_caption = f"Groq {gateway.settings.llm_model} · respaldo Ollama {gateway.settings.ollama_model}"
-        elif gateway.settings.llm_provider == "groq":
-            model_caption = f"Ollama {gateway.settings.ollama_model} · falta GROQ_API_KEY para habilitar Groq"
-        else:
-            model_caption = f"Ollama {gateway.settings.ollama_model}"
-        st.caption(f"Modelo activo: {model_caption}")
+        _render_model_selector(gateway.settings)
         st.caption(f"Sesión vigente hasta {time.strftime('%H:%M', time.localtime(session.session_expires_at))}")
         if st.button("Cerrar sesión", use_container_width=True):
             _logout()
@@ -448,13 +473,42 @@ def _render_traces() -> None:
 
 
 def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: dict[str, CardSnapshot]) -> None:
-    st.subheader("Chat")
+    st.subheader("Conversación")
+    st.caption("Consulta los servicios disponibles con tu rol.")
     transcript = st.session_state.setdefault("robotin_transcript", [])
+    suggestion = None
+    if not transcript:
+        chat_intro()
+        examples = {
+            "cliente": (
+                ("Consultar precio", "¿Cuál es el precio del acetaminofén?"),
+                ("Ver servicios", "¿Qué servicios de citas están disponibles?"),
+                ("Buscar producto", "Busca acetaminofén en el catálogo."),
+            ),
+            "farmaceutico": (
+                ("Revisar inventario", "Consulta las existencias de acetaminofén en mi sucursal."),
+                ("Ver interacciones", "¿Cómo puedo consultar interacciones entre medicamentos?"),
+                ("Ver agenda", "Consulta la agenda de mi sucursal para mañana."),
+            ),
+            "gerente": (
+                ("Analizar productos", "¿Qué productos suelen comprarse juntos con acetaminofén?"),
+                ("Ver segmentación", "¿Qué segmentos de clientes conviene analizar?"),
+                ("Explorar datos", "¿Qué vistas de Farmacia puedo consultar?"),
+            ),
+        }.get(session.identity.role, ())
+        if examples:
+            columns = st.columns(len(examples))
+            for index, (label, text) in enumerate(examples):
+                with columns[index]:
+                    if st.button(label, key=f"robotin_example_{index}", use_container_width=True):
+                        suggestion = text
     for entry in transcript:
-        with st.chat_message(entry["role"]):
+        avatar = "🤖" if entry["role"] == "assistant" else "👤"
+        with st.chat_message(entry["role"], avatar=avatar):
             st.markdown(entry["content"])
 
-    question = st.chat_input("Escribe una pregunta para Robotín")
+    typed_question = st.chat_input("Escribe una pregunta para Robotín")
+    question = typed_question or suggestion
     if not question:
         return
 
@@ -479,12 +533,13 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
         model = _chat_model(gateway.settings)
         tools = gateway.build_agent_tools(session, snapshot)
         new_messages = asyncio.run(
-            run_turn(
+            run_turn_with_timeout(
                 model,
                 tools,
                 prior_messages,
                 question,
                 context or None,
+                gateway.settings.turn_timeout_seconds,
             )
         )
         st.session_state.robotin_langchain_messages = [
@@ -492,6 +547,14 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
         ]
         answer = final_text(new_messages)
         successful = True
+    except TimeoutError:
+        audit.write({
+            "event": "model_or_agent_error",
+            "subject": session.identity.sub,
+            "role": session.identity.role,
+            "error_code": "model_timeout",
+        })
+        answer = "El modelo excedió el tiempo de espera. Puedes volver a intentarlo."
     except Exception:
         audit.write({
             "event": "model_or_agent_error",
@@ -542,8 +605,8 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
 
 
 def main() -> None:
-    st.set_page_config(page_title="Robotín", page_icon="🤖", layout="wide")
-    st.title("Robotín")
+    st.set_page_config(page_title="Robotín", page_icon="✚", layout="wide")
+    apply_styles()
     try:
         settings = st.session_state.get("robotin_settings")
         if settings is None:
@@ -556,6 +619,7 @@ def main() -> None:
         st.stop()
 
     session = _check_session(settings)
+    brand(session.identity.role if session else None)
     if session is None:
         _render_login(settings)
         return
@@ -567,7 +631,7 @@ def main() -> None:
     st.session_state.setdefault("robotin_pending_context", "")
     gateway = MCPGateway(settings, _audit(settings), _pending_actions_for_session())
     snapshot = _snapshot_for(gateway, session)
-    st.caption(f"Sesión autenticada como **{session.identity.username}** · rol **{session.identity.role}**")
+    st.caption(f"Sesión activa · {session.identity.username}")
     if st.session_state.get("robotin_snapshot_error"):
         st.warning(st.session_state.robotin_snapshot_error)
     if st.session_state.get("robotin_memory_notice"):
@@ -575,8 +639,8 @@ def main() -> None:
     _render_server_status(snapshot, gateway, session)
     _render_action_notice()
     _render_pending_actions(gateway, session)
-    _render_resources(gateway, session, snapshot)
     _render_chat(gateway, session, snapshot)
+    _render_resources(gateway, session, snapshot)
     _render_traces()
 
 

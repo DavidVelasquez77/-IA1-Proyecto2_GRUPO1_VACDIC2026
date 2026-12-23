@@ -15,7 +15,7 @@ import psycopg
 JWT_TTL_SECONDS = 5 * 60
 AUTH_QUERY = """
 SELECT usuario_id, usuario, hash_contrasena, rol, cliente_id, sucursal_id
-FROM farmacia.usuario_app
+FROM farmacia.vw_auth_usuarios
 WHERE usuario = %s
 """
 

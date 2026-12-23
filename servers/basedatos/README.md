@@ -18,7 +18,7 @@ Despliegue completo de **PostgreSQL 16 (`farmacia`)** con **`db/roles.sql`** y s
 | --- | --- | --- |
 | `robotin_cliente` | `vw_catalogo_publico`, `vw_sucursales_publicas` (2) | `costo`, `existencias` numéricas, ventas, clientes, inventario, `usuario_app`. |
 | `robotin_farmaceutico` | Anteriores + `vw_catalogo_farmaceutico`, `vw_inventario_vigente`, `vw_medicamentos_indicaciones` (5) | Ventas, detalles, clientes, `usuario_app`, tablas base. |
-| `robotin_gerente` | Anteriores + `vw_inventario_historico`, `vw_ventas_resumen`, `vw_detalle_ventas`, `vw_clientes_analisis`, `vw_marketing_clientes_rfm`, `vw_promociones`, `vw_abastecimiento`, `vw_eventos_sucursal`, `vw_reporte_epidemiologico` (14) | `usuario_app`, `vw_auth_usuarios` y toda escritura. |
+| `robotin_gerente` | Anteriores + `vw_producto_costo`, `vw_inventario_historico`, `vw_ventas_resumen`, `vw_detalle_ventas`, `vw_clientes_analisis`, `vw_marketing_clientes_rfm`, `vw_promociones`, `vw_abastecimiento`, `vw_eventos_sucursal`, `vw_reporte_epidemiologico` (15) | `usuario_app`, `vw_auth_usuarios` y toda escritura. |
 | `robotin_auth` | `vw_auth_usuarios` (1, exclusivo para login de Robotín) | Todas las tablas base y vistas de negocio. Fuera de los pools MCP. |
 
 > **Verificación de `vw_marketing_clientes_rfm` en `base_datos_p2`:** `120` filas = `120` clientes con ventas; suma de `frecuencia_ventas` = `3,808` = ventas identificadas; suma de `monto_total` = `280,833.80` = neto de `detalle_venta` (sin duplicar `venta.total` ni exponer `nombre`/`correo`).

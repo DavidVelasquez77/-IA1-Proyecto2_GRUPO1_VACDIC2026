@@ -1,0 +1,11 @@
+producto,presentacion,categoria,laboratorio,precio_q,requiere_receta
+Analgésico Demo,tabletas 500 mg x 20,Analgésicos,Lab Demo,15.00,false
+Jarabe Tos Demo,"frasco 120 ml, sabor menta",Antigripal,Lab Demo,42.50,false
+Producto Demo A,tabletas 500 mg x 20,Analgésicos,Lab Demo,18.50,false
+"Producto Descontinuado Demo",cápsulas 250 mg x 10,Especialidades,Lab Ficticio,64.00,true
+Antihistamínico Demo,tabletas 10 mg x 10,Antialérgico,Genérico Demo,19.75,false
+Producto Demo Multi,tabletas 500 mg x 10,Analgésicos,Lab Demo,11.25,false
+Producto Demo Multi,jarabe 120 ml,Analgésicos,Lab Demo,29.00,false
+Vitamina C Demo,tabletas efervescentes x 10,Vitaminas,Lab Demo,36.00,false
+Producto Incompleto Demo,tabletas 100 mg x 10,Analgésicos,Lab Demo,,false
+Suero Hidratante Demo,sobre 1 L,Gastrointestinal,Genérico Demo,9.50,false

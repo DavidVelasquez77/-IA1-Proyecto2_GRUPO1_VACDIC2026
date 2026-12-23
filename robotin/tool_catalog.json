@@ -1,0 +1,584 @@
+{
+  "medicina": {
+    "diagnosticar": {
+      "description": "Evalúa diagnósticos compatibles en Prolog, criterios y signos de alarma prioritarios.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sintomas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "edad": {
+            "type": "integer"
+          },
+          "peso_kg": {
+            "type": "number"
+          },
+          "embarazo": {
+            "type": "boolean"
+          },
+          "alergias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "medicamentos_actuales": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sintomas",
+          "edad",
+          "peso_kg",
+          "embarazo",
+          "alergias",
+          "medicamentos_actuales"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "recomendar_medicamento": {
+      "description": "Evalúa opciones seguras en Prolog y descarta fármacos por alergia, edad, embarazo o interacción.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "diagnostico": {
+            "type": "string"
+          },
+          "edad": {
+            "type": "integer"
+          },
+          "peso_kg": {
+            "type": "number"
+          },
+          "embarazo": {
+            "type": "boolean"
+          },
+          "alergias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "medicamentos_actuales": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "diagnostico",
+          "edad",
+          "peso_kg",
+          "embarazo",
+          "alergias",
+          "medicamentos_actuales"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "verificar_interacciones": {
+      "description": "Evalúa todos los pares de medicamentos en Prolog y distingue falta de fuente oficial.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "medicamentos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "medicamentos"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "revisar_existencias": {
+      "description": "Consulta existencias vigentes en vw_inventario_vigente para una o todas las sucursales.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "medicamento": {
+            "type": "string"
+          },
+          "sucursal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "medicamento"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "sugerir_alternativa": {
+      "description": "Obtiene alternativas seguras en Prolog para el paciente y valida existencias en sucursal.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "medicamento": {
+            "type": "string"
+          },
+          "sucursal": {
+            "type": "string"
+          },
+          "datos_del_paciente": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "medicamento",
+          "sucursal",
+          "datos_del_paciente"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "soporte": {
+    "buscar_en_internet": {
+      "description": "Consulta informativa separada del catálogo local con etiqueta fuente_externa=true; rechaza consultas de precios o existencias.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "consulta": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "consulta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "buscar_producto": {
+      "description": "Busca productos en el catálogo local mediante RAG acotado por umbral de similitud y cita archivo y fila.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "consulta": {
+            "type": "string"
+          },
+          "k": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
+        "required": [
+          "consulta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "consultar_politica": {
+      "description": "Responde dudas sobre políticas locales de la farmacia citando archivo Markdown y sección exacta.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "pregunta": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pregunta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "consultar_precio": {
+      "description": "Devuelve el precio exacto verificado en catalogo.csv tras normalización y exige precisión ante múltiples presentaciones.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string"
+          },
+          "presentacion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reindexar_catalogo": {
+      "description": "Reconstruye atómicamente el índice vectorial desde la carpeta autorizada (exclusivo de gerente, requiere confirmación).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ruta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "marketing": {
+    "productos_relacionados": {
+      "description": "Devuelve productos que se compran junto con el indicado según reglas de asociación (soporte, confianza y lift). Para cliente excluye receta y sin disponibilidad vigente.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "minLength": 1
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "evaluar_k": {
+      "description": "Calcula inercia (método del codo) y coeficiente de silueta para cada k aplicable y sugiere un valor justificado sin fijar k en código.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "k_min": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20
+          },
+          "k_max": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "segmentar_clientes": {
+      "description": "Ejecuta K-means en TypeScript sobre variables RFM escaladas con el k elegido por el usuario o evaluar_k.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "k"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "describir_segmento": {
+      "description": "Devuelve el perfil promedio, variables representativas y nombre propuesto para un segmento.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "segmento_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "segmento_de_cliente": {
+      "description": "Devuelve el segmento asignado a un cliente y su distancia euclidiana al centroide escalado.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "cliente_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "riesgo_abandono": {
+      "description": "Ejecuta el modelo ONNX de Fase 2 (sin reentrenar) para estimar probabilidad de abandono, umbral y factores observables.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "cliente_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "clientes_en_riesgo": {
+      "description": "Lista los n clientes con mayor probabilidad de abandono por encima del umbral (opcionalmente filtrados por segmento).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "proponer_campana": {
+      "description": "Genera una campaña concreta (objetivo, productos, canal, descuento, mensaje y métrica de éxito) justificada con el perfil del segmento.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "objetivo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "segmento_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "base_datos": {
+    "consultar": {
+      "description": "Ejecuta una única sentencia SELECT en transacción de solo lectura bajo el rol del token y devuelve columnas, filas, total, truncado y SQL ejecutado.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string"
+          },
+          "limite": {
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "describir_vista": {
+      "description": "Devuelve columnas, tipos, nulabilidad y descripción de una vista visible para el rol autenticado.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "explicar_consulta": {
+      "description": "Devuelve el plan de ejecución de una consulta SELECT con EXPLAIN sin ANALYZE (exclusivo de gerente).",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "listar_vistas": {
+      "description": "Lista las vistas del esquema farmacia que el usuario PostgreSQL del rol autenticado puede leer.",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false
+      }
+    }
+  },
+  "citas": {
+    "listar_servicios": {
+      "description": "Lista los servicios con duración, plazo de cancelación y sucursales que los atienden.",
+      "schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "consultar_disponibilidad": {
+      "description": "Espacios libres de un servicio en una sucursal y fecha (YYYY-MM-DD). No reserva.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "type": "string"
+          },
+          "sucursal": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "fecha"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "mis_citas": {
+      "description": "Citas futuras confirmadas del cliente autenticado.",
+      "schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "agenda_sucursal": {
+      "description": "Agenda del día de una sucursal, sin nombre ni correo de clientes.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sucursal": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sucursal",
+          "fecha"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agendar_cita": {
+      "description": "Reserva una cita. Requiere confirmación explícita del usuario antes de llamarla.\n\n        Si el servidor tiene invitaciones activas, al reservar se envía una invitación de\n        calendario al correo registrado del cliente; la confirmación debe mencionarlo.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "servicio": {
+            "type": "string"
+          },
+          "sucursal": {
+            "type": "string"
+          },
+          "inicio": {
+            "type": "string"
+          },
+          "cliente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "servicio",
+          "sucursal",
+          "inicio"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cancelar_cita": {
+      "description": "Cancela una cita confirmada dentro del plazo del servicio. Requiere confirmación.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cita_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "registrar_asistencia": {
+      "description": "Registra si el cliente asistió a una cita ya iniciada de su sucursal. Requiere confirmación.",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cita_id": {
+            "type": "integer"
+          },
+          "asistio": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cita_id",
+          "asistio"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

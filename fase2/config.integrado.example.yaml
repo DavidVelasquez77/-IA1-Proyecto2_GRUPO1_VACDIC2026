@@ -1,0 +1,127 @@
+# Corrida integrada (#22): las cinco etapas reales (limpieza, pronóstico, compras,
+# reglas y abandono). Requiere FASE2_DATABASE_URL
+# apuntando a una copia de Farmacia (por ejemplo, la cargada con db/farmacia/paquete/).
+# Para otra base o corte basta con cambiar la variable y este YAML, sin tocar código.
+# La cadena de conexión NO va aquí: se lee de la variable indicada en url_env.
+version: 1
+
+origen:
+  postgres:
+    url_env: FASE2_DATABASE_URL
+    esquema: farmacia
+    # tablas: [venta, detalle_venta, producto, sucursal, inventario]   # se cuentan al arrancar
+  cobertura:
+    inicio: "2025-06-01"
+    fin: "2026-11-30"
+    ventas_completas: false
+    inventario_disponibilidad_verificada: false
+  practica:
+    directorio: db/practica   # CSV de práctica del paquete oficial
+    formatos_fecha: ["%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"]
+
+salida:
+  directorio: salidas/fase2
+
+fecha_corte: "2026-11-29"
+zona_horaria: America/Guatemala
+
+quiebres:
+  ventana_semanas: 8
+  historia_minima: 6
+  cambio_relativo: 0.30
+  cambio_minimo_unidades: 3
+
+compras:
+  nivel_servicio: 0.95
+  plazo_reposicion_semanas: 2
+  minimo_errores_sigma: 2
+
+etapas:
+  limpieza:
+    modo: real                          # #22: limpia los CSV de origen.practica.directorio
+    comando: [python, -m, fase2.limpieza]
+    depende_de: []
+    salidas_obligatorias:
+      - datos/cliente.csv
+      - datos/detalle_venta.csv
+      - datos/producto.csv
+      - datos/sucursal.csv
+      - datos/venta.csv
+      - reporte_calidad.json
+    parametros:
+      equivalencias: fase2/limpieza/equivalencias.csv   # tabla versionada de valores equivalentes (R09/R16)
+      atipico_factor_iqr: 3.0                           # R21: límite Q3 + k·IQR
+      atipico_veces_mediana: 5.0                        # R21: y al menos k veces la mediana
+  pronostico:
+    modo: real                          # David (#23, #33); el runner valida el CSV contra el contrato de #17
+    comando: [python, -m, fase2.pronostico]
+    usa_postgres: true
+    depende_de: [limpieza]
+    timeout_s: 900
+    salidas_obligatorias: [pronostico_compras.csv, metricas_pronostico.csv, metricas_pronostico_serie.csv, candidatos_estacionalidad.csv, reporte-quiebres-pronostico.html]
+    parametros:
+      horizonte_semanas: 4
+      modelos: [ingenuo, ridge, bosque_aleatorio, sarima]
+      modelo_elegido: auto
+      respaldo_ingenuo: true
+      historia_minima_semanas: 12
+      ventana_historia_semanas: 26
+      cortes_temporales: 4
+      paso_cortes_semanas: 4
+      ridge_alpha: 10.0
+      bosque:
+        arboles: 50
+        profundidad_maxima: 8
+        semilla: 23
+      sarima:
+        orden: [1, 0, 0]
+        orden_estacional: [1, 0, 0, 52]
+        ciclos_estacionales_minimos: 2
+        iteraciones_maximas: 50
+        periodos_candidatos: [4, 13, 26, 52]
+        cortes_validacion_interna: 3
+        mejora_minima_temporal_pct: 10.0
+        seleccion_min_n_comun: 12
+        seleccion_min_proporcion_comun: 0.5
+  compras:
+    modo: real                          # Gahel (#32): lee <run>/pronostico y <run>/limpieza/datos
+    comando: [python, -m, fase2.compras]
+    depende_de: [limpieza, pronostico]
+    salidas_obligatorias: ["*.csv", sin_correspondencia.csv]
+    parametros:
+      compras_version: "compras-v1.0.0"
+  reglas:
+    modo: real                          # Gahel (#18): lee las vistas de db/roles.sql
+    comando: [python, -m, fase2.reglas]
+    usa_postgres: true
+    depende_de: [limpieza]
+    salidas_obligatorias: [reglas.json, metrics.json]
+    parametros:
+      reglas_version: "reglas-v1.0.0"
+      algoritmo: fpgrowth
+      min_support: 0.01
+      min_confidence: 0.20
+      min_lift: 1.0
+      max_len: 3
+      top_k: 5
+      semanas_evaluacion: 5
+  abandono:
+    modo: real                          # Diego (#19); requiere requirements-abandono.txt
+    comando: [python, -m, fase2.abandono]
+    usa_postgres: true
+    depende_de: [limpieza]
+    salidas_obligatorias: [model.onnx, metrics.json]
+    parametros:
+      horizonte_dias: 60
+      ventana_features_dias: 90
+      regla_base_dias: 45
+      clasificador: auto
+      umbral: auto
+      cortes:
+        modo: auto
+        paso_dias: 30
+      costos:
+        moneda: "Q"
+        costo_contacto: 15.0
+        perdida_abandono: 120.0
+        tasa_rescate: 0.35

@@ -1,0 +1,415 @@
+# MCP Inspector CLI · Base de datos (http://100.93.229.44:8004/mcp) · Rol: gerente
+# Fecha: 2026-12-22 (tokens redactados)
+
+## 1. tools/list
+{
+  "tools": [
+    {
+      "name": "consultar",
+      "description": "Ejecuta una única sentencia SELECT en transacción de solo lectura bajo el rol del token y devuelve columnas, filas, total, truncado y SQL ejecutado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "Sentencia SELECT única de solo lectura sobre vistas autorizadas"
+          },
+          "limite": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Máximo de filas a devolver (1..500; por defecto 100)"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "columnas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "filas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "array"
+              ],
+              "items": true
+            }
+          },
+          "total_filas": {
+            "type": "integer"
+          },
+          "limite_aplicado": {
+            "type": "integer"
+          },
+          "truncado": {
+            "type": "boolean"
+          },
+          "sql_ejecutado": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columnas",
+          "filas",
+          "total_filas",
+          "limite_aplicado",
+          "truncado",
+          "sql_ejecutado"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describir_vista",
+      "description": "Devuelve columnas, tipos, nulabilidad y descripción de una vista visible para el rol autenticado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la vista visible (ej. farmacia.vw_catalogo_publico o vw_catalogo_publico)"
+          }
+        },
+        "required": [
+          "nombre"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "vista": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "columnas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "nombre": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                },
+                "nullable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "nombre",
+                "tipo",
+                "nullable"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ejemplo_sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vista",
+          "descripcion",
+          "columnas"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "explicar_consulta",
+      "description": "Devuelve el plan de ejecución de una consulta SELECT con EXPLAIN sin ANALYZE (exclusivo de gerente).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "description": "Sentencia SELECT de lectura para analizar con EXPLAIN (sin ANALYZE)"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "sql_analizado": {
+            "type": "string"
+          },
+          "plan": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sql_analizado",
+          "plan"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listar_vistas",
+      "description": "Lista las vistas del esquema farmacia que el usuario PostgreSQL del rol autenticado puede leer.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "rol": {
+            "type": "string"
+          },
+          "vistas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "nombre": {
+                  "type": "string"
+                },
+                "descripcion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nombre",
+                "descripcion"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rol",
+          "vistas"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
+Schema portability: 1 error, 7 warnings across 4 tools. Re-run with --strict for details.
+
+## 2. resources/list
+{
+  "resources": [
+    {
+      "name": "vistas_autorizadas",
+      "uri": "bd://vistas",
+      "description": "Catálogo de vistas autorizadas para el rol autenticado.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+
+## 3. resources/templates/list
+{
+  "resourceTemplates": [
+    {
+      "name": "detalle_vista",
+      "uriTemplate": "bd://vistas/{nombre}",
+      "description": "Columnas, tipos y ejemplo SELECT de una vista visible para el rol autenticado.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+
+## 4. prompts/list
+{
+  "prompts": [
+    {
+      "name": "pregunta_a_sql",
+      "description": "Guía para inspeccionar vistas autorizadas antes de construir y ejecutar una consulta SELECT.",
+      "arguments": [
+        {
+          "name": "pregunta",
+          "description": "Pregunta de negocio o consulta que se desea responder con SQL de solo lectura.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}
+
+## 5. tools/call (valida: listar_vistas)
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"rol\":\"gerente\",\"vistas\":[{\"descripcion\":\"Pedidos y entregas de abastecimiento por laboratorio y sucursal (solo gerente).\",\"nombre\":\"farmacia.vw_abastecimiento\"},{\"descripcion\":\"Catálogo farmacéutico completo sin costo, ventas ni datos de clientes.\",\"nombre\":\"farmacia.vw_catalogo_farmaceutico\"},{\"descripcion\":\"Catálogo público con disponibilidad booleana (sin costo ni existencias exactas).\",\"nombre\":\"farmacia.vw_catalogo_publico\"},{\"descripcion\":\"Atributos analíticos de clientes sin nombre ni correo (solo gerente).\",\"nombre\":\"farmacia.vw_clientes_analisis\"},{\"descripcion\":\"Líneas de detalle de venta con subtotal neto por línea (solo gerente).\",\"nombre\":\"farmacia.vw_detalle_ventas\"},{\"descripcion\":\"Eventos operativos de sucursales (solo gerente).\",\"nombre\":\"farmacia.vw_eventos_sucursal\"},{\"descripcion\":\"Serie temporal completa de fotos de inventario (solo gerente).\",\"nombre\":\"farmacia.vw_inventario_historico\"},{\"descripcion\":\"Último registro vigente de existencias por (producto_id, sucursal_id), sin sumar histórico.\",\"nombre\":\"farmacia.vw_inventario_vigente\"},{\"descripcion\":\"Agregados RFM por cliente identificado sin PII ni duplicación de venta.total (solo gerente/Marketing).\",\"nombre\":\"farmacia.vw_marketing_clientes_rfm\"},{\"descripcion\":\"Relación de enfermedades y medicamentos indicados según el esquema base de Farmacia.\",\"nombre\":\"farmacia.vw_medicamentos_indicaciones\"},{\"descripcion\":\"Costo unitario por producto para análisis gerencial y margen en Reglas (solo gerente).\",\"nombre\":\"farmacia.vw_producto_costo\"},{\"descripcion\":\"Promociones configuradas por producto, categoría y sucursal (solo gerente).\",\"nombre\":\"farmacia.vw_promociones\"},{\"descripcion\":\"Casos semanales de infecciones respiratorias agudas por región (solo gerente).\",\"nombre\":\"farmacia.vw_reporte_epidemiologico\"},{\"descripcion\":\"Sucursales registradas con región y estado actual.\",\"nombre\":\"farmacia.vw_sucursales_publicas\"},{\"descripcion\":\"Encabezados de venta con sucursal y región, sin PII directa de clientes (solo gerente).\",\"nombre\":\"farmacia.vw_ventas_resumen\"}]}"
+    }
+  ],
+  "structuredContent": {
+    "rol": "gerente",
+    "vistas": [
+      {
+        "descripcion": "Pedidos y entregas de abastecimiento por laboratorio y sucursal (solo gerente).",
+        "nombre": "farmacia.vw_abastecimiento"
+      },
+      {
+        "descripcion": "Catálogo farmacéutico completo sin costo, ventas ni datos de clientes.",
+        "nombre": "farmacia.vw_catalogo_farmaceutico"
+      },
+      {
+        "descripcion": "Catálogo público con disponibilidad booleana (sin costo ni existencias exactas).",
+        "nombre": "farmacia.vw_catalogo_publico"
+      },
+      {
+        "descripcion": "Atributos analíticos de clientes sin nombre ni correo (solo gerente).",
+        "nombre": "farmacia.vw_clientes_analisis"
+      },
+      {
+        "descripcion": "Líneas de detalle de venta con subtotal neto por línea (solo gerente).",
+        "nombre": "farmacia.vw_detalle_ventas"
+      },
+      {
+        "descripcion": "Eventos operativos de sucursales (solo gerente).",
+        "nombre": "farmacia.vw_eventos_sucursal"
+      },
+      {
+        "descripcion": "Serie temporal completa de fotos de inventario (solo gerente).",
+        "nombre": "farmacia.vw_inventario_historico"
+      },
+      {
+        "descripcion": "Último registro vigente de existencias por (producto_id, sucursal_id), sin sumar histórico.",
+        "nombre": "farmacia.vw_inventario_vigente"
+      },
+      {
+        "descripcion": "Agregados RFM por cliente identificado sin PII ni duplicación de venta.total (solo gerente/Marketing).",
+        "nombre": "farmacia.vw_marketing_clientes_rfm"
+      },
+      {
+        "descripcion": "Relación de enfermedades y medicamentos indicados según el esquema base de Farmacia.",
+        "nombre": "farmacia.vw_medicamentos_indicaciones"
+      },
+      {
+        "descripcion": "Costo unitario por producto para análisis gerencial y margen en Reglas (solo gerente).",
+        "nombre": "farmacia.vw_producto_costo"
+      },
+      {
+        "descripcion": "Promociones configuradas por producto, categoría y sucursal (solo gerente).",
+        "nombre": "farmacia.vw_promociones"
+      },
+      {
+        "descripcion": "Casos semanales de infecciones respiratorias agudas por región (solo gerente).",
+        "nombre": "farmacia.vw_reporte_epidemiologico"
+      },
+      {
+        "descripcion": "Sucursales registradas con región y estado actual.",
+        "nombre": "farmacia.vw_sucursales_publicas"
+      },
+      {
+        "descripcion": "Encabezados de venta con sucursal y región, sin PII directa de clientes (solo gerente).",
+        "nombre": "farmacia.vw_ventas_resumen"
+      }
+    ]
+  }
+}
+
+## 6. tools/call (valida: consultar vw_producto_costo LIMIT 3)
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"columnas\":[\"producto_id\",\"costo\"],\"filas\":[[1,15],[2,5],[3,4]],\"limite_aplicado\":100,\"sql_ejecutado\":\"SELECT * FROM (SELECT producto_id, costo FROM farmacia.vw_producto_costo ORDER BY producto_id LIMIT 3) AS _robotin_q LIMIT 100\",\"total_filas\":3,\"truncado\":false}"
+    }
+  ],
+  "structuredContent": {
+    "columnas": [
+      "producto_id",
+      "costo"
+    ],
+    "filas": [
+      [
+        1,
+        15
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "limite_aplicado": 100,
+    "sql_ejecutado": "SELECT * FROM (SELECT producto_id, costo FROM farmacia.vw_producto_costo ORDER BY producto_id LIMIT 3) AS _robotin_q LIMIT 100",
+    "total_filas": 3,
+    "truncado": false
+  }
+}
+
+## 7. tools/call (invalida: intento DELETE rechazado)
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "consulta inválida: solo se permiten sentencias SELECT de solo lectura"
+    }
+  ],
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'consultar' returned isError:true."}}
+
+## 8. resources/read (bd://vistas)
+{
+  "contents": [
+    {
+      "uri": "bd://vistas",
+      "mimeType": "application/json",
+      "text": "{\n  \"rol\": \"gerente\",\n  \"vistas\": [\n    {\n      \"nombre\": \"farmacia.vw_abastecimiento\",\n      \"descripcion\": \"Pedidos y entregas de abastecimiento por laboratorio y sucursal (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_catalogo_farmaceutico\",\n      \"descripcion\": \"Catálogo farmacéutico completo sin costo, ventas ni datos de clientes.\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_catalogo_publico\",\n      \"descripcion\": \"Catálogo público con disponibilidad booleana (sin costo ni existencias exactas).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_clientes_analisis\",\n      \"descripcion\": \"Atributos analíticos de clientes sin nombre ni correo (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_detalle_ventas\",\n      \"descripcion\": \"Líneas de detalle de venta con subtotal neto por línea (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_eventos_sucursal\",\n      \"descripcion\": \"Eventos operativos de sucursales (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_inventario_historico\",\n      \"descripcion\": \"Serie temporal completa de fotos de inventario (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_inventario_vigente\",\n      \"descripcion\": \"Último registro vigente de existencias por (producto_id, sucursal_id), sin sumar histórico.\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_marketing_clientes_rfm\",\n      \"descripcion\": \"Agregados RFM por cliente identificado sin PII ni duplicación de venta.total (solo gerente/Marketing).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_medicamentos_indicaciones\",\n      \"descripcion\": \"Relación de enfermedades y medicamentos indicados según el esquema base de Farmacia.\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_producto_costo\",\n      \"descripcion\": \"Costo unitario por producto para análisis gerencial y margen en Reglas (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_promociones\",\n      \"descripcion\": \"Promociones configuradas por producto, categoría y sucursal (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_reporte_epidemiologico\",\n      \"descripcion\": \"Casos semanales de infecciones respiratorias agudas por región (solo gerente).\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_sucursales_publicas\",\n      \"descripcion\": \"Sucursales registradas con región y estado actual.\"\n    },\n    {\n      \"nombre\": \"farmacia.vw_ventas_resumen\",\n      \"descripcion\": \"Encabezados de venta con sucursal y región, sin PII directa de clientes (solo gerente).\"\n    }\n  ]\n}"
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 9. prompts/get (pregunta_a_sql)
+{
+  "description": "Plantilla guiada para consultar vistas autorizadas con SQL de solo lectura.",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Actúa como asistente SQL de solo lectura para el rol 'gerente'.\nPregunta del usuario: Que productos tienen costo menor a 15?\n\nSigue estrictamente estos pasos:\n1. Llama a listar_vistas() para conocer las vistas autorizadas de este rol.\n2. Antes de escribir SQL, llama a describir_vista(nombre) sobre cada vista necesaria y usa únicamente columnas existentes.\n3. Ejecuta una única sentencia SELECT mediante consultar(sql, limite) (nunca inventes datos ni intentes escrituras).\n4. Si el resultado indica truncado=true, adviértelo o pagina de forma determinista.\n5. Incluye siempre el campo sql_ejecutado en la respuesta final."
+      }
+    }
+  ]
+}

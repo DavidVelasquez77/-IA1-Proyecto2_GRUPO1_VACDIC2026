@@ -7,7 +7,7 @@ from citas_db_support import CITAS_SQL, CitasDatabase, requires_database
 
 INSERT = """
 INSERT INTO agenda.cita (cliente_id, sucursal_id, servicio_id, inicio, fin, estado, creada_por)
-VALUES (%s, %s, %s, %s, %s, 'confirmada', 'prueba') RETURNING cita_id
+VALUES (%s, %s, %s, %s, %s, 'activa', 'cliente') RETURNING cita_id
 """
 
 
@@ -33,11 +33,11 @@ class CitasDatabaseTests(unittest.TestCase):
     def setUp(self) -> None:
         self.db.reset_citas()
 
-    def seed(self, cliente_id, sucursal_id, inicio, fin, servicio="toma_presion", estado="confirmada"):
+    def seed(self, cliente_id, sucursal_id, inicio, fin, servicio="toma_presion", estado="activa"):
         with self.db.admin() as conn:
             return conn.execute(
                 "INSERT INTO agenda.cita (cliente_id, sucursal_id, servicio_id, inicio, fin, estado, creada_por)"
-                " VALUES (%s, %s, %s, %s, %s, %s, 'semilla') RETURNING cita_id",
+                " VALUES (%s, %s, %s, %s, %s, %s, 'cliente') RETURNING cita_id",
                 (cliente_id, sucursal_id, servicio, inicio, fin, estado),
             ).fetchone()[0]
 
@@ -111,7 +111,7 @@ class CitasDatabaseTests(unittest.TestCase):
         with self.db.app() as conn:
             claims(conn, "cliente", cliente_id=15)
             with self.assertRaises(self.errors.InsufficientPrivilege):
-                conn.execute("UPDATE agenda.cita SET estado = 'atendida', asistio = true WHERE cita_id = %s", (cita,))
+                conn.execute("UPDATE agenda.cita SET asistio = true WHERE cita_id = %s", (cita,))
         with self.db.app() as conn:
             claims(conn, "cliente", cliente_id=15)
             self.assertEqual(conn.execute("UPDATE agenda.cita SET estado = 'cancelada' WHERE cita_id = %s", (cita,)).rowcount, 1)
