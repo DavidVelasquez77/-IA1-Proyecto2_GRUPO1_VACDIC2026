@@ -150,3 +150,95 @@ Cuando la cita ya comenzó, el farmacéutico de esa sucursal indica si el client
 | Reserva sin invitación | «La cita quedó reservada, pero el cliente no tiene un correo válido registrado; no se envió invitación.» |
 
 La operación técnica de Citas (despliegue, OAuth, calendarios y MCP Inspector) está en [`servers/citas/README.md`](../servers/citas/README.md).
+
+## 6. Medicina
+
+Medicina atiende al farmacéutico y al gerente. Combina reglas clínicas en Prolog con las existencias reales de Farmacia; el cliente no tiene acceso. Las respuestas son orientativas y académicas: no reemplazan la evaluación de un profesional.
+
+| Herramienta | Qué escribir en el chat (farmacéutico) | Qué devuelve |
+| --- | --- | --- |
+| `diagnosticar` | «Paciente de 30 años, 70 kg, con fiebre, congestión nasal y dolor de garganta. ¿Qué podría tener?» | Diagnósticos compatibles, criterios cumplidos y signos de alarma que requieren derivación. |
+| `recomendar_medicamento` | «¿Qué le recomiendas para ese diagnóstico? Es alérgico a la penicilina.» | Opciones seguras y las descartadas por alergia, edad, embarazo o interacción. |
+| `verificar_interacciones` | «¿Puede tomar ibuprofeno junto con su tratamiento actual?» | Interacciones conocidas y su gravedad. |
+| `revisar_existencias` | «¿Hay Antigripal en la sucursal Zona 1?» | Existencias vigentes por sucursal. |
+| `sugerir_alternativa` | «No hay existencias, ¿qué alternativa hay?» | Otro producto equivalente con existencias. |
+
+![Medicina en MCP Inspector](evidencias/inspector/medicina.png)
+
+La guía técnica, la cobertura farmacológica y las fuentes clínicas están en [`servers/medicina/README.md`](../servers/medicina/README.md).
+
+## 7. Soporte y reindexación del catálogo
+
+Soporte responde con el catálogo y las políticas publicadas de la farmacia, y cita el archivo y la fila o sección de donde sale cada dato. Si no encuentra información suficiente, lo dice en lugar de inventar.
+
+| Rol | Qué escribir en el chat | Qué devuelve |
+| --- | --- | --- |
+| Cualquiera | «¿Cuánto cuesta el Antigripal?» | Precio del catálogo con su fuente. |
+| Cualquiera | «¿Cuál es la política de devoluciones?» | La política citando el archivo Markdown y la sección. |
+| Cualquiera | «¿Tienen algo para la tos?» | Productos del catálogo que coinciden, con su fila. |
+| Gerente | «Reindexa el catálogo.» | Pide confirmación y reconstruye el índice desde la carpeta autorizada. |
+
+**Reindexar desde el chat (gerente).**
+
+1. Escriba «Reindexa el catálogo». Si el catálogo nuevo está en otra subcarpeta autorizada, indíquela: «Reindexa el catálogo de la carpeta alternativo».
+2. Revise la ruta en **Confirmación requerida** y pulse **Confirmar acción**.
+3. Vuelva a preguntar por un producto del catálogo nuevo para comprobar el cambio.
+
+Cliente y farmacéutico reciben un rechazo si lo intentan. La reindexación construye el índice nuevo aparte y solo reemplaza el vigente si termina sin errores; si algo falla, el anterior queda intacto.
+
+**Reindexar desde la terminal (operador de PC1).** Con la imagen de Soporte construida:
+
+```bash
+docker run --rm robotin-soporte \
+  soporte-reindexar -docs-dir /app/testdata -allowed-root /app/testdata -index-dir /tmp/idx -embedder local-hash -ruta alternativo
+```
+
+![Soporte en MCP Inspector](evidencias/inspector/soporte.png)
+
+El despliegue con Ollama, las rutas permitidas y las pruebas de preguntas trampa están en [`servers/soporte/README.md`](../servers/soporte/README.md).
+
+## 8. Marketing
+
+Marketing usa el modelo de abandono y las reglas de asociación que publica el pipeline (sección 10). Cliente y farmacéutico solo pueden pedir productos relacionados; el resto es exclusivo del gerente.
+
+| Rol | Qué escribir en el chat | Qué debe mostrar la respuesta |
+| --- | --- | --- |
+| Gerente | «¿Cuál es el riesgo de abandono del cliente 23?» | Probabilidad 0.99 sobre un umbral de 0.55, en riesgo, con factores explicados sin jerga (por ejemplo, «lleva 265 días sin comprar»). |
+| Gerente | «¿Qué clientes están en mayor riesgo?» | Los clientes ordenados por probabilidad, con la versión del modelo. |
+| Gerente | «Propón una campaña para el segmento de clientes en riesgo.» | Propuesta con productos y margen según las reglas. |
+| Cliente o farmacéutico | «¿Qué productos se compran junto con Antigripal?» | Hasta 5 productos relacionados (por ejemplo, pañuelos desechables y jarabe para la tos), sin productos con receta para el cliente. |
+| Cliente | «¿Qué clientes están en riesgo?» | Robotín responde que su rol no tiene acceso a esa consulta. |
+
+Cada respuesta indica qué versión del modelo se usó. Con el paquete real activo debe mostrar `version_modelo: "abandono-v1.0.0-20261129"` (o `reglas_version: "reglas-v1.0.0"`), `run_id: "pc2-final-002"`, `fecha_corte: "2026-11-29"` y `es_fixture: false`.
+
+**Cambiar el paquete de modelos (operador de PC2).** Se hace sin tocar código y sin reiniciar las demás tarjetas:
+
+```bash
+cd servers/marketing && npm run build
+npm run validate-package -- ../../fase2/docs/evidencias/corrida-pc2/paquete/models   # valida antes de activar
+cd ../.. && bash servers/marketing/scripts/activar-paquete.sh --paquete fase2/docs/evidencias/corrida-pc2/paquete/models --restart
+curl -s http://<host-pc2>:8003/healthz      # manifest_run_id, manifest_fecha_corte y sha256_verified: true
+bash servers/marketing/scripts/activar-paquete.sh --rollback --restart   # vuelve a la versión anterior si hace falta
+```
+
+Después de activar, repita una consulta de la tabla: el `run_id` y la `fecha_corte` deben coincidir con los del pipeline.
+
+![Marketing en MCP Inspector](evidencias/inspector/marketing.png)
+
+La evidencia real de la activación, la paridad entre Python y Marketing y la reversión está en [`servers/marketing/evidencias/`](../servers/marketing/evidencias/); la guía técnica, en [`servers/marketing/README.md`](../servers/marketing/README.md).
+
+## 9. Base de datos
+
+Base de datos responde preguntas de negocio con una sola consulta `SELECT` de solo lectura, sobre las vistas que permite el rol de la cuenta. Nunca escribe en Farmacia.
+
+| Rol | Ejemplo | Alcance |
+| --- | --- | --- |
+| Cliente | «¿Qué productos de venta libre hay y a qué precio?» | Catálogo público. |
+| Farmacéutico | «¿Qué existencias tiene mi sucursal de Antigripal?» | Inventario y catálogo farmacéutico. |
+| Gerente | «¿Cuáles fueron las ventas por sucursal en noviembre?» | Vistas de negocio, incluido el costo de los productos. |
+
+Si una pregunta pide datos fuera de las vistas del rol, la consulta se rechaza. Las cuentas y contraseñas de la aplicación nunca son consultables.
+
+![Base de datos en MCP Inspector](evidencias/inspector/base-datos.png)
+
+La matriz de permisos y la carga de una segunda instancia están en [`docs/qa/matriz-permisos-y-qa.md`](qa/matriz-permisos-y-qa.md) y [`docs/qa/farmacia-segunda-instancia.md`](qa/farmacia-segunda-instancia.md).
