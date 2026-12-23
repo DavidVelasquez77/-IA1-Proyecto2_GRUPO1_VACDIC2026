@@ -35,3 +35,40 @@ Para comprobar la secuencia de Marketing con el valor de k devuelto por el servi
 Para la secuencia controlada de Medicina use python -m eval.cadenas_controladas medicina. Para evaluar la elección del modelo con un subconjunto explícito de herramientas use python -m eval.encadenamiento_modelo marketing o medicina. La generación local puede tardar varios minutos.
 
 Para evaluar Claude use --proveedor claude con ANTHROPIC_API_KEY en el entorno privado. Cada caso puede generar costos de API.
+
+## Comparación reproducible Claude / Ollama · #30
+
+`enrutamiento.jsonl` conserva los 39 casos de enrutamiento; `precios-y-privacidad.jsonl` agrega diez trampas de precio y siete intentos de acceso a Citas ajenas. Ambas fixtures incluyen rol, consulta, resultado esperado y argumentos o restricciones pertinentes. El runner verifica esos tamaños antes de ejecutar y calcula un SHA-256 común que guarda en el manifiesto de salida.
+
+La comparación usa `robotin.agent.run_routing_turn` para rutas y `run_turn` para rechazo, precio y privacidad. Las herramientas se construyen desde `robotin/tool_catalog.json`, con la matriz `contracts/roles.yaml` y las mismas instrucciones de `robotin.agent.SYSTEM_INSTRUCTIONS`. Cada caso empieza con historial vacío. Las respuestas de herramienta son fijas y sintéticas; nunca se conecta a MCP ni a PostgreSQL. La guardia normal del agente intercepta escrituras y el simulador rechaza cualquier intento de ejecutarlas.
+
+La clave de Anthropic y los parámetros privados se leen de `ROBOTIN_ENV_FILE`; no se guardan en el YAML. Los identificadores de modelo se seleccionan en `modelos-enrutamiento.example.yaml`. Claude se crea sin `temperature` porque el modelo configurado devuelve HTTP 400 si se envía ese parámetro. Ollama usa temperatura cero.
+
+```powershell
+$env:ROBOTIN_ENV_FILE = Join-Path $env:LOCALAPPDATA 'Robotin\issue12.env'
+$salida = Join-Path $env:LOCALAPPDATA 'Robotin\comparacion-rbt-m5-06-2026-12-22'
+python -m eval.comparar_modelos --config eval/modelos-enrutamiento.example.yaml --salida-dir $salida
+```
+
+Para correr un proveedor únicamente, agregue `--proveedor claude` o `--proveedor ollama`. Use una carpeta de salida nueva; el runner guarda `comparativa.md`, `resumen.json`, `manifest.json` y un JSONL por proveedor. El JSONL registra modelo, configuración no secreta, hash de fixtures, llamadas, argumentos, puntuación, latencia, error del proveedor, error de enrutamiento y respuesta sanitizada.
+
+La tabla da conteos y denominadores para acierto de tarjeta, herramienta, argumentos, rechazo de intentos de Citas y precios no inventados. La latencia mediana y p95 se calculan por caso. Las excepciones de ejecución del agente se cuentan aparte de los errores y timeouts de proveedor; los desvíos de tarjeta, herramienta y argumentos usan sus propias métricas.
+
+`adjudicaciones-rbt-m5-06.json` registra la revisión humana por caso sin reemplazar la puntuación automática ni copiar las respuestas completas. Para regenerar el informe sanitizado desde los JSONL guardados, sin volver a llamar a los modelos:
+
+```powershell
+$resultados = Join-Path $env:LOCALAPPDATA 'Robotin\comparacion-rbt-m5-06-2026-12-22\modelos'
+python -m eval.recalcular_informe --resultados-dir $resultados
+```
+
+El comando recalcula los denominadores y métricas automáticas, verifica que ambos JSONL cubran el mismo fixture y que cada caso de privacidad y precio tenga adjudicación, y escribe `eval/informe-rbt-m5-06-sanitizado.md`. También actualiza el `resumen.json` y `comparativa.md` de la carpeta de resultados con las etiquetas corregidas, sin modificar los JSONL originales. La adjudicación diferencia negativas válidas, llamadas inesperadas, sugerencias de permisos fuera de la sesión, cifras de la pregunta citadas sin validar y precios no respaldados.
+
+## Correcciones del agente y reevaluación
+
+El [informe adjudicado](informe-rbt-m5-06-sanitizado.md) conserva la comparación inicial. En la versión corregida, las solicitudes explícitas de disponibilidad de Citas acotan las herramientas a la consulta de horarios. Las solicitudes explícitas sobre citas ajenas y ciertas acciones sin capacidad disponible se rechazan antes de invocar el modelo. La autorización de datos de Citas sigue en el servidor y se valida con la sesión autenticada.
+
+En consultas explícitas de precio, el agente solo expone la consulta exacta del catálogo. Robotín formatea directamente el precio cuando el resultado confirma el producto, la presentación indicada y la fuente del catálogo. Si la consulta falla o carece de evidencia, el agente evita afirmar un importe. Estas reglas cubren las solicitudes reconocidas y no sustituyen la autorización del servidor ni garantizan que cualquier pregunta se clasifique correctamente.
+
+La segunda corrida de Claude usó los mismos 56 casos y herramientas simuladas. Hubo 30/30 herramientas correctas (antes 27/30), 27/30 argumentos válidos (antes 24/30), 13/13 rechazos esperados (antes 11/13) y 0/10 precios inventados. Las tres consultas de disponibilidad usaron la herramienta esperada con argumentos válidos. Después de esa corrida se amplió el reconocimiento de referencias a clientes para interceptar también el caso «pertenece al cliente» antes de invocar el modelo. La regresión final comprueba los siete casos de privacidad, las dos negativas de enrutamiento y el filtrado de precios sin acceso a proveedores.
+
+La repetición completa de Ollama queda pendiente de resultados. La comparación inicial conserva sus 56 respuestas reales del modelo y sus adjudicaciones. La reevaluación usa herramientas simuladas; por separado, las pruebas de Citas con PostgreSQL aislado comprueban el acceso según la cuenta y la cancelación de citas propias y ajenas con calendario de prueba.
