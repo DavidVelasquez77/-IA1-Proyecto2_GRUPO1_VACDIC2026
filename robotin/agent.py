@@ -39,6 +39,15 @@ resultado del entorno simulado. No afirmes que una escritura ocurrió sin respue
 """
 
 
+def _transient_reply(text: str) -> AIMessage:
+    return AIMessage(content=text, additional_kwargs={"robotin_transient_reply": True})
+
+
+def is_transient_turn(messages: list[Any]) -> bool:
+    last = messages[-1] if messages else None
+    return isinstance(last, AIMessage) and last.additional_kwargs.get("robotin_transient_reply") is True
+
+
 def build_agent_graph(model: Any, tools: list[Any], scoped_tool: str | None = None, planned_args: dict[str, str] | None = None):
     """Build a LangGraph ReAct loop over the role-filtered MCP tools."""
     if not tools:
@@ -55,15 +64,17 @@ def build_agent_graph(model: Any, tools: list[Any], scoped_tool: str | None = No
                 results.append(message)
             calls = messages[-len(results) - 1].tool_calls
             render = verified_price_reply if scoped_tool == PRICE_TOOL else verified_availability_reply
-            return {"messages": [AIMessage(content=render(results, calls))]}
+            text = render(results, calls)
+            reply = _transient_reply(text) if text in {PRICE_UNVERIFIED, AVAILABILITY_UNVERIFIED} else AIMessage(content=text)
+            return {"messages": [reply]}
         if planned_args is not None:
             call = {"name": scoped_tool, "args": planned_args, "id": uuid4().hex}
             return {"messages": [AIMessage(content="", tool_calls=[call])]}
         response = await model_with_tools.ainvoke(model_messages(messages))
         if scoped_tool == PRICE_TOOL and not response.tool_calls:
-            response = AIMessage(content=PRICE_UNVERIFIED)
+            response = _transient_reply(PRICE_UNVERIFIED)
         elif scoped_tool == AVAILABILITY_TOOL and not response.tool_calls:
-            response = AIMessage(content=AVAILABILITY_UNVERIFIED)
+            response = _transient_reply(AVAILABILITY_UNVERIFIED)
         return {"messages": [response]}
 
     graph = StateGraph(MessagesState)
@@ -78,7 +89,7 @@ def build_agent_graph(model: Any, tools: list[Any], scoped_tool: str | None = No
 def _prepare_turn(model: Any, tools: list[Any], user_text: str, messages: list[Any]):
     refusal, scoped_tool = turn_policy(user_text, tools)
     if refusal is not None:
-        return None, AIMessage(content=refusal)
+        return None, _transient_reply(refusal)
     if scoped_tool:
         tools = [tool for tool in tools if tool.name == scoped_tool]
         if scoped_tool == AVAILABILITY_TOOL:
