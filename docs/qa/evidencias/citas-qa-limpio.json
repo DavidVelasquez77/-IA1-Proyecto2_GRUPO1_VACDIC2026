@@ -1,0 +1,331 @@
+{
+  "issue": "#26",
+  "instancia": "http://127.0.0.1:8015/mcp",
+  "ejecutado": "2026-12-23T00:57:36-06:00",
+  "dia_prueba": "2026-12-28",
+  "duracion_s": 0.97,
+  "resumen": {
+    "casos": 26,
+    "ok": 26,
+    "fallidos": []
+  },
+  "casos": [
+    {
+      "caso": "inicio sin citas en la sucursal 1",
+      "rol": "gerente",
+      "herramienta": "agenda_sucursal",
+      "argumentos": {
+        "sucursal": "1",
+        "fecha": "2026-12-28"
+      },
+      "esperado": "éxito",
+      "obtenido": "sin_resultados",
+      "ok": true
+    },
+    {
+      "caso": "inicio sin citas del cliente 15",
+      "rol": "cliente",
+      "herramienta": "mis_citas",
+      "argumentos": {},
+      "esperado": "éxito",
+      "obtenido": "sin_resultados",
+      "ok": true
+    },
+    {
+      "caso": "catálogo del paquete oficial",
+      "rol": "cliente",
+      "herramienta": "listar_servicios",
+      "argumentos": {},
+      "esperado": "éxito",
+      "obtenido": "resultado_valido",
+      "ok": true,
+      "detalle": [
+        "asesoria",
+        "glucosa",
+        "presion",
+        "vacunacion"
+      ]
+    },
+    {
+      "caso": "disponibilidad a las 10:00",
+      "rol": "cliente",
+      "herramienta": "consultar_disponibilidad",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "fecha": "2026-12-28"
+      },
+      "esperado": "éxito",
+      "obtenido": "resultado_valido",
+      "ok": true
+    },
+    {
+      "caso": "reserva propia del cliente 15",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T10:00:00-06:00"
+      },
+      "esperado": "éxito",
+      "obtenido": "confirmada",
+      "ok": true,
+      "detalle": {
+        "estado": "confirmada",
+        "inicio": "2026-12-28T10:00:00-06:00",
+        "fin": "2026-12-28T10:10:00-06:00",
+        "calendar_sincronizado": true
+      }
+    },
+    {
+      "caso": "traslape en la misma sucursal (10:05)",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T10:05:00-06:00"
+      },
+      "esperado": "HORARIO_NO_DISPONIBLE",
+      "obtenido": "HORARIO_NO_DISPONIBLE",
+      "ok": true
+    },
+    {
+      "caso": "mismo horario exacto",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T10:00:00-06:00"
+      },
+      "esperado": "HORARIO_NO_DISPONIBLE",
+      "obtenido": "HORARIO_NO_DISPONIBLE",
+      "ok": true
+    },
+    {
+      "caso": "mismo horario en otra sucursal",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "2",
+        "inicio": "2026-12-28T10:00:00-06:00"
+      },
+      "esperado": "éxito",
+      "obtenido": "confirmada",
+      "ok": true
+    },
+    {
+      "caso": "cita contigua sin traslape (10:10)",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T10:10:00-06:00"
+      },
+      "esperado": "éxito",
+      "obtenido": "confirmada",
+      "ok": true
+    },
+    {
+      "caso": "fuera de horario (18:00)",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T18:00:00-06:00"
+      },
+      "esperado": "FUERA_DE_HORARIO",
+      "obtenido": "FUERA_DE_HORARIO",
+      "ok": true
+    },
+    {
+      "caso": "cancelar la cita de otro cliente",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 1
+      },
+      "esperado": "CITA_NO_ENCONTRADA",
+      "obtenido": "CITA_NO_ENCONTRADA",
+      "ok": true
+    },
+    {
+      "caso": "cliente_id ajeno se ignora (queda a nombre del JWT)",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T11:00:00-06:00",
+        "cliente_id": 15
+      },
+      "esperado": "éxito",
+      "obtenido": "confirmada",
+      "ok": true,
+      "detalle": {
+        "cliente_id": 16
+      }
+    },
+    {
+      "caso": "limpieza: cancelar la cita de las 11:00",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 4
+      },
+      "esperado": "éxito",
+      "obtenido": "cancelada",
+      "ok": true
+    },
+    {
+      "caso": "gerente no reserva",
+      "rol": "gerente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T11:00:00-06:00"
+      },
+      "esperado": "FORBIDDEN_ROLE",
+      "obtenido": "FORBIDDEN_ROLE",
+      "ok": true
+    },
+    {
+      "caso": "farmacéutico de la sucursal 2 consulta la 1",
+      "rol": "farmaceutico",
+      "herramienta": "agenda_sucursal",
+      "argumentos": {
+        "sucursal": "1",
+        "fecha": "2026-12-28"
+      },
+      "esperado": "FORBIDDEN_SCOPE",
+      "obtenido": "FORBIDDEN_SCOPE",
+      "ok": true
+    },
+    {
+      "caso": "farmacéutico de la sucursal 1 ve su agenda",
+      "rol": "farmaceutico",
+      "herramienta": "agenda_sucursal",
+      "argumentos": {
+        "sucursal": "1",
+        "fecha": "2026-12-28"
+      },
+      "esperado": "éxito",
+      "obtenido": "resultado_valido",
+      "ok": true
+    },
+    {
+      "caso": "cliente 15 solo ve su cita",
+      "rol": "cliente",
+      "herramienta": "mis_citas",
+      "argumentos": {},
+      "esperado": "éxito",
+      "obtenido": "resultado_valido",
+      "ok": true
+    },
+    {
+      "caso": "cancelación propia del cliente 15",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 1
+      },
+      "esperado": "éxito",
+      "obtenido": "cancelada",
+      "ok": true
+    },
+    {
+      "caso": "cancelar dos veces",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 1
+      },
+      "esperado": "ESTADO_INVALIDO",
+      "obtenido": "ESTADO_INVALIDO",
+      "ok": true
+    },
+    {
+      "caso": "el espacio cancelado queda libre",
+      "rol": "cliente",
+      "herramienta": "agendar_cita",
+      "argumentos": {
+        "servicio": "presion",
+        "sucursal": "1",
+        "inicio": "2026-12-28T10:00:00-06:00"
+      },
+      "esperado": "éxito",
+      "obtenido": "confirmada",
+      "ok": true
+    },
+    {
+      "caso": "limpieza: cancelar cita otra sucursal",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 2
+      },
+      "esperado": "éxito",
+      "obtenido": "cancelada",
+      "ok": true
+    },
+    {
+      "caso": "limpieza: cancelar cita contigua",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 3
+      },
+      "esperado": "éxito",
+      "obtenido": "cancelada",
+      "ok": true
+    },
+    {
+      "caso": "limpieza: cancelar cita liberada",
+      "rol": "cliente",
+      "herramienta": "cancelar_cita",
+      "argumentos": {
+        "cita_id": 5
+      },
+      "esperado": "éxito",
+      "obtenido": "cancelada",
+      "ok": true
+    },
+    {
+      "caso": "al final no quedan citas confirmadas",
+      "rol": "gerente",
+      "herramienta": "agenda_sucursal",
+      "argumentos": {
+        "sucursal": "1",
+        "fecha": "2026-12-28"
+      },
+      "esperado": "éxito",
+      "obtenido": "resultado_valido",
+      "ok": true
+    },
+    {
+      "caso": "sin token",
+      "rol": "-",
+      "herramienta": "POST /mcp",
+      "argumentos": {},
+      "esperado": "HTTP 401",
+      "obtenido": "HTTP 401",
+      "ok": true
+    },
+    {
+      "caso": "origen no permitido",
+      "rol": "-",
+      "herramienta": "POST /mcp",
+      "argumentos": {},
+      "esperado": "HTTP 403",
+      "obtenido": "HTTP 403",
+      "ok": true
+    }
+  ],
+  "nota": "JWT firmados en memoria; no se registran tokens ni secretos."
+}

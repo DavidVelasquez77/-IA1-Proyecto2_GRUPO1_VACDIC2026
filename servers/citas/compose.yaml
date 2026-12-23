@@ -11,7 +11,7 @@ services:
       CITAS_APP_PASSWORD: ${CITAS_APP_PASSWORD:?Defina CITAS_APP_PASSWORD}
       CITAS_RECONCILIADOR_PASSWORD: ${CITAS_RECONCILIADOR_PASSWORD:?Defina CITAS_RECONCILIADOR_PASSWORD}
     ports:
-      - "${CITAS_DB_BIND:-127.0.0.1}:5434:5432"
+      - "${CITAS_DB_BIND:-127.0.0.1}:${CITAS_DB_PORT:-5434}:5432"
     volumes:
       - citas-data:/var/lib/postgresql/data
       # Scripts oficiales de Citas; por defecto la copia versionada en db/citas/paquete.
@@ -50,7 +50,7 @@ services:
       - ${CITAS_OAUTH_TOKEN_HOST:-/dev/null}:/run/secrets/citas-oauth.json:ro
       - ${CITAS_CORREOS_HOST:-/dev/null}:/run/secrets/citas-correos.json:ro
     ports:
-      - "${CITAS_MCP_BIND:-0.0.0.0}:8005:8005"
+      - "${CITAS_MCP_BIND:-0.0.0.0}:${CITAS_MCP_PORT:-8005}:8005"
 
 volumes:
   citas-data:

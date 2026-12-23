@@ -1,0 +1,52 @@
+# Ejecución limpia del pipeline (#26) · 2026-12-23
+# Clon nuevo + venv nuevo (requirements-fase2.txt, requirements-abandono.txt) + Farmacia QA nueva (127.0.0.1:5446)
+# Único cambio de configuración: FASE2_DATABASE_URL=postgresql://robotin_gerente:<clave>@127.0.0.1:5446/farmacia
+$ python -m fase2.pipeline --config fase2/config.integrado.example.yaml --run-id qa-limpio-001
+[pipeline] Etapa 'limpieza' completada (real)
+[pipeline] Etapa 'pronostico' completada (real)
+[pipeline] Etapa 'compras' completada (real)
+[pipeline] Etapa 'reglas' completada (real)
+[pipeline] Etapa 'abandono' completada (real)
+[pipeline] Corrida qa-limpio-001: completada · salidas/fase2/qa-limpio-001 · paquete/models
+
+=== logs/limpieza.log ===
+sucursal: 4 → 4 conservadas (0 corregidas), 0 descartadas, 0 en cuarentena
+cliente: 124 → 120 conservadas (119 corregidas), 4 descartadas, 0 en cuarentena
+producto: 20 → 18 conservadas (13 corregidas), 2 descartadas, 0 en cuarentena
+venta: 6160 → 5911 conservadas (5911 corregidas), 238 descartadas, 11 en cuarentena
+detalle_venta: 8942 → 7951 conservadas (0 corregidas), 128 descartadas, 863 en cuarentena
+Reporte: salidas/fase2/qa-limpio-001/limpieza/reporte_calidad.json
+
+=== logs/pronostico.log ===
+[pronostico] leyendo tablas de Farmacia en solo lectura
+[pronostico] panel construido: 5928 celdas; auditando señales y quiebres
+[pronostico] comparando baseline, Ridge, bosque y SARIMA con cortes temporales
+[pronostico] modelo elegido por intersección común: ridge
+[pronostico] generando horizonte actual
+[pronostico] guardando CSV, auditoría y reporte HTML
+[pronostico] OK · modelo=ridge · compras=304 filas · salidas/fase2/qa-limpio-001/pronostico
+[pronostico] Reporte: salidas/fase2/qa-limpio-001/pronostico/reporte-quiebres-pronostico.html
+
+=== logs/compras.log ===
+[compras] origen=csv pronostico=pronostico_compras.csv run_id=qa-limpio-001 version=compras-v1.0.0
+[compras] OK · series=76 · proveedores=0 · ordenes=0 · unidades=0 · inventario_suficiente=0 · sin_correspondencia=76
+[compras] Sin correspondencia: salidas/fase2/qa-limpio-001/compras/sin_correspondencia.csv
+[compras] Resumen JSON: salidas/fase2/qa-limpio-001/compras/resumen_compras.json
+
+=== logs/reglas.log ===
+[reglas] origen=postgres corte=2026-11-29 algoritmo=fpgrowth min_support=0.01 min_conf=0.2
+[reglas] OK · canastas_train=6089 · reglas=8 · Q=6 · acierto@5=1.0000 (cubiertas=1.0000, baseline=0.8333)
+[reglas] Reglas JSON: salidas/fase2/qa-limpio-001/reglas/reglas.json
+[reglas] Métricas JSON: salidas/fase2/qa-limpio-001/reglas/metrics.json
+[reglas] Reporte MD: salidas/fase2/qa-limpio-001/reglas/reporte/reglas_reporte.md
+[reglas] Reporte HTML: salidas/fase2/qa-limpio-001/reglas/reporte/reglas_reporte.html
+
+=== logs/abandono.log ===
+<venv>/lib/python3.12/site-packages/sklearn/experimental/enable_iterative_imputer.py:18: UserWarning: Since version 1.10, it is not needed to import enable_iterative_imputer anymore. IterativeImputer is now stable and can be normally imported from sklearn.impute.
+  warnings.warn(
+[abandono] leyendo origen=postgres sin PII (corte=2026-11-29)
+[abandono] cortes: train=10 (1108 filas), val=2026-08-02 (120 filas), test=2026-10-01 (120 filas), prod=2026-11-29 (120 filas)
+[abandono] OK · modelo=RandomForestClassifier · umbral=0.55 · AUC=0.9441 · F1=0.8941 (baseline=0.925) · rúbrica=Bajo meta (reportado sin alterar)
+[abandono] ONNX: salidas/fase2/qa-limpio-001/abandono/model.onnx
+[abandono] Métricas: salidas/fase2/qa-limpio-001/abandono/metrics.json
+[abandono] Reporte: salidas/fase2/qa-limpio-001/abandono/reporte/abandono_reporte.html

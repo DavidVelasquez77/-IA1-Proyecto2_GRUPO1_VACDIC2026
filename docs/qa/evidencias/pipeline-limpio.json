@@ -1,0 +1,80 @@
+{
+  "issue": "#26",
+  "fecha": "2026-12-23",
+  "run_id": "qa-limpio-001",
+  "fecha_corte": "2026-11-29",
+  "es_fixture": false,
+  "ambiente": {
+    "codigo": "clon nuevo del repositorio (rama qa/26-citas-ejecucion-limpia)",
+    "python": "venv nuevo con requirements-fase2.txt y requirements-abandono.txt",
+    "base": "Farmacia QA nueva en 127.0.0.1:5446 (paquete oficial + db/roles.sql, 03_verificar 10/10 OK), rol robotin_gerente",
+    "unico_cambio": "FASE2_DATABASE_URL"
+  },
+  "tiempos_s": {
+    "carga_farmacia_qa": 4.1,
+    "clon_y_venv": 39.8,
+    "pipeline": 31.4
+  },
+  "codigo_salida": 0,
+  "etapas": [
+    {
+      "etapa": "limpieza",
+      "estado": "completada",
+      "duracion_s": 1.59
+    },
+    {
+      "etapa": "pronostico",
+      "estado": "completada",
+      "duracion_s": 22.51
+    },
+    {
+      "etapa": "compras",
+      "estado": "completada",
+      "duracion_s": 0.3
+    },
+    {
+      "etapa": "reglas",
+      "estado": "completada",
+      "duracion_s": 0.53
+    },
+    {
+      "etapa": "abandono",
+      "estado": "completada",
+      "duracion_s": 6.26
+    },
+    {
+      "etapa": "empaquetar",
+      "estado": "completada",
+      "duracion_s": null
+    }
+  ],
+  "versiones": {
+    "abandono": "abandono-v1.0.0-20261129",
+    "reglas": "reglas-v1.0.0"
+  },
+  "artefactos": {
+    "abandono/model.onnx": {
+      "sha256": "eba671aead641f33ed9cf40722a9b68330ee69d40feca9ee6932988ae0a04b75",
+      "sha256_verificado": true
+    },
+    "abandono/metrics.json": {
+      "sha256": "b6af4ad1c1010440dc3971147133a638cba241aef58b4875006c31c502e5fddd",
+      "sha256_verificado": true
+    },
+    "reglas/reglas.json": {
+      "sha256": "f5bd7cbe244e9caaeb4dc2b89405fb58a0db7479bf40f46f9c5e9bdd31787200",
+      "sha256_verificado": true
+    },
+    "reglas/metrics.json": {
+      "sha256": "c8e1cfba38a1b06d8adeba0ba3de33df901f89192dd2af25f8e2f9ea1ed53ac5",
+      "sha256_verificado": true
+    }
+  },
+  "comparacion_pc2_final_002": {
+    "reglas.json": "igual sin run_id (8 reglas)",
+    "reglas/metrics.json": "igual sin run_id (margen incluido)",
+    "abandono/metrics.json": "igual sin run_id",
+    "model.onnx": "mismas etiquetas y probabilidades en 500 entradas (diferencia máxima 0.0); solo cambia el nombre interno del grafo"
+  },
+  "compras": "76 series sin órdenes por inventario_disponibilidad_verificada: false (mismo resultado que pc2-final-002)"
+}

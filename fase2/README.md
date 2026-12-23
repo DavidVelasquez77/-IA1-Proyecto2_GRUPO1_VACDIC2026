@@ -121,6 +121,8 @@ El `python` de cada `comando` se busca en el `PATH`: activa el entorno donde ins
 * **Corrida local de referencia** (copia de Farmacia de `db/farmacia/paquete/`, corte `2026-11-29`): terminó con código `0` en unos 20 s. La limpieza tardó menos de 1 s, el pronóstico 19 s y se generó `pronostico_compras.csv` con 304 filas. La URL de la base no aparece en ningún archivo de la corrida.
 * Con las cinco etapas reales el paquete sale con `es_fixture: false`. Corrida local de referencia (copia de Farmacia con usuario administrador, corte `2026-11-29`): código `0` en unos 27 s. El paquete para #20 sale de una corrida con las cinco etapas reales.
 
+* **Ejecución limpia contra otra base (#26).** Con un clon nuevo, un venv nuevo y una Farmacia QA recién cargada, cambiando solo `FASE2_DATABASE_URL`: código `0` en 31.4 s, con artefactos iguales a `pc2-final-002` salvo el `run_id`. Comandos, tiempos y log en [`docs/qa/citas-y-pipeline-limpio.md`](../docs/qa/citas-y-pipeline-limpio.md).
+
 ### Lectura con el rol `robotin_gerente`
 
 La extracción real usa únicamente las vistas autorizadas en `db/roles.sql`: `vw_ventas_resumen`, `vw_detalle_ventas`, `vw_catalogo_farmaceutico`, `vw_sucursales_publicas`, `vw_inventario_historico`, `vw_promociones`, `vw_abastecimiento`, `vw_eventos_sucursal` y `vw_reporte_epidemiologico`. `vw_ventas_resumen` conserva un encabezado por `venta_id`; `vw_detalle_ventas` aporta líneas y el lector no selecciona `total_venta`, por lo que el encabezado no se suma una vez por cada detalle. La dimensión de laboratorios se deriva del catálogo y se valida como única por `laboratorio_id`. `costo` y `fecha_apertura` no participan en cálculos del pronóstico y no se seleccionan.

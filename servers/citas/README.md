@@ -25,6 +25,7 @@ docker compose -f servers/citas/compose.yaml --env-file servers/citas/.env logs 
 
 * En el primer arranque del volumen se aplican `01_esquema.sql` y `02_datos_ejemplo.sql` del paquete, después `db/citas.sql` y la clave de `robotin_citas`. Si existe `03_verificar.sql`, también se ejecuta.
 * PostgreSQL queda en `127.0.0.1:5434`. Para recargar desde cero: `docker compose ... down -v` (borra el volumen de Citas).
+* **Segunda instancia (QA).** Con `-p citas-qa` y otro archivo de entorno que cambie `CITAS_DB_PORT` y `CITAS_MCP_PORT` se levanta una Citas limpia al lado de la de PC3. `scripts/qa_citas.py` recorre reserva, cancelación, alcance y traslapes contra ella. Comandos y resultados en [`docs/qa/citas-y-pipeline-limpio.md`](../../docs/qa/citas-y-pipeline-limpio.md) (#26).
 * El paquete fija `estado IN ('activa', 'cancelada')`, guarda la asistencia en `asistio` y solo admite `creada_por` = `cliente` o `farmaceutico`. El MCP traduce: `confirmada` = activa sin asistencia, `atendida` = activa con `asistio=true`, `no_asistio` = activa con `asistio=false`.
 * Los horarios del paquete traen `REEMPLAZAR_calendario_<id>@group.calendar.google.com`; en modo `google` u `oauth` hay que poner los IDs reales (sección 2).
 
