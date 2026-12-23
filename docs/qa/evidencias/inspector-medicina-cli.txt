@@ -1,0 +1,426 @@
+# MCP Inspector CLI · Medicina (http://localhost:8001/mcp -> Base de datos :8004/mcp)
+# Fecha: 2026-12-23 · Issue #24 (tokens redactados)
+
+## 1. tools/list (gerente)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/list
+{
+  "tools": [
+    {
+      "name": "diagnosticar",
+      "description": "Evalúa diagnósticos compatibles en Prolog, criterios y signos de alarma prioritarios.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sintomas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sintomas",
+            "type": "array"
+          },
+          "edad": {
+            "title": "Edad",
+            "type": "integer"
+          },
+          "peso_kg": {
+            "title": "Peso Kg",
+            "type": "number"
+          },
+          "embarazo": {
+            "title": "Embarazo",
+            "type": "boolean"
+          },
+          "alergias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alergias",
+            "type": "array"
+          },
+          "medicamentos_actuales": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Medicamentos Actuales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sintomas",
+          "edad",
+          "peso_kg",
+          "embarazo",
+          "alergias",
+          "medicamentos_actuales"
+        ],
+        "title": "diagnosticarArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "recomendar_medicamento",
+      "description": "Evalúa opciones seguras en Prolog y descarta fármacos por alergia, edad, embarazo o interacción.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "diagnostico": {
+            "title": "Diagnostico",
+            "type": "string"
+          },
+          "edad": {
+            "title": "Edad",
+            "type": "integer"
+          },
+          "peso_kg": {
+            "title": "Peso Kg",
+            "type": "number"
+          },
+          "embarazo": {
+            "title": "Embarazo",
+            "type": "boolean"
+          },
+          "alergias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alergias",
+            "type": "array"
+          },
+          "medicamentos_actuales": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Medicamentos Actuales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "diagnostico",
+          "edad",
+          "peso_kg",
+          "embarazo",
+          "alergias",
+          "medicamentos_actuales"
+        ],
+        "title": "recomendar_medicamentoArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "verificar_interacciones",
+      "description": "Evalúa todos los pares de medicamentos en Prolog y distingue falta de fuente oficial.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "medicamentos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Medicamentos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "medicamentos"
+        ],
+        "title": "verificar_interaccionesArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "revisar_existencias",
+      "description": "Consulta existencias vigentes en vw_inventario_vigente para una o todas las sucursales.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "medicamento": {
+            "title": "Medicamento",
+            "type": "string"
+          },
+          "sucursal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sucursal"
+          }
+        },
+        "required": [
+          "medicamento"
+        ],
+        "title": "revisar_existenciasArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "sugerir_alternativa",
+      "description": "Obtiene alternativas seguras en Prolog para el paciente y valida existencias en sucursal.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "medicamento": {
+            "title": "Medicamento",
+            "type": "string"
+          },
+          "sucursal": {
+            "title": "Sucursal",
+            "type": "string"
+          },
+          "datos_del_paciente": {
+            "additionalProperties": true,
+            "title": "Datos Del Paciente",
+            "type": "object"
+          }
+        },
+        "required": [
+          "medicamento",
+          "sucursal",
+          "datos_del_paciente"
+        ],
+        "title": "sugerir_alternativaArguments"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}
+
+## 2. resources/list (gerente)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method resources/list
+{
+  "resources": [
+    {
+      "name": "recurso_enfermedades",
+      "uri": "medicina://enfermedades",
+      "description": "Lista las enfermedades modeladas con criterios diagnósticos y de exclusión.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "recurso_signos_alarma",
+      "uri": "medicina://signos-alarma",
+      "description": "Catálogo de signos de alarma y destino de referencia prioritaria.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+
+## 3. prompts/list (gerente)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method prompts/list
+{
+  "prompts": [
+    {
+      "name": "consulta_paciente",
+      "description": "Guía el encadenamiento diagnóstico -> recomendación -> existencias -> alternativa.",
+      "arguments": [
+        {
+          "name": "sintomas",
+          "required": true
+        },
+        {
+          "name": "edad",
+          "required": true
+        },
+        {
+          "name": "sucursal",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "revisar_tratamiento",
+      "description": "Guía la revisión de interacciones medicamentosas y reporte de datos faltantes.",
+      "arguments": [
+        {
+          "name": "medicamentos_actuales",
+          "required": true
+        }
+      ]
+    }
+  ]
+}
+
+## 4. resources/read medicina://enfermedades
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method resources/read --uri medicina://enfermedades
+{
+  "contents": [
+    {
+      "uri": "medicina://enfermedades",
+      "mimeType": "application/json",
+      "text": "{\"aviso_academico\": \"Catálogo académico y ficticio para aprendizaje; no sustituye evaluación médica.\", \"fuente_paquete_auxiliar\": \"db/farmacia/paquete/02_datos_ejemplo.sql\", \"enfermedades\": [{\"origen_dato\": \"academico_fixture\", \"enfermedad_id\": \"faringitis_demo\", \"nombre\": \"Faringitis bacteriana (ficticio)\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"fiebre_alta\", \"odinofagia\", \"exudado_amigdalar\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"academico_fixture\", \"enfermedad_id\": \"resfriado_demo\", \"nombre\": \"Resfriado común (ficticio)\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"congestion_nasal\", \"estornudos\", \"malestar_leve\"], \"criterios_exclusion\": [\"fiebre_alta\", \"exudado_amigdalar\"]}, {\"origen_dato\": \"academico_fixture\", \"enfermedad_id\": \"dolor_fiebre_demo\", \"nombre\": \"Cuadro febril doloroso leve (ficticio)\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"fiebre\", \"dolor_cabeza\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"gripe\", \"nombre\": \"Gripe\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"fiebre\", \"dolor_de_cuerpo\", \"congestion\", \"tos\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"dolor_de_cabeza\", \"nombre\": \"Dolor de cabeza\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"dolor_de_cabeza\", \"sensibilidad_a_la_luz\"], \"criterios_exclusion\": [\"fiebre_alta\", \"exudado_amigdalar\"]}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"diarrea_aguda\", \"nombre\": \"Diarrea aguda\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"evacuaciones_liquidas\", \"deshidratacion\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"gastritis\", \"nombre\": \"Gastritis\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"ardor_de_estomago\", \"acidez\", \"nausea\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"faringitis_bacteriana\", \"nombre\": \"Faringitis bacteriana\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"dolor_de_garganta_intenso\", \"fiebre\", \"placas_blancas\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"alergia_estacional\", \"nombre\": \"Alergia estacional\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"estornudos\", \"picazon_de_ojos\", \"congestion\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"diabetes_tipo_2\", \"nombre\": \"Diabetes tipo 2\", \"origen\": \"comun\", \"criterios_diagnostico\": [\"sed\", \"orina_frecuente\", \"glucosa_alta\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"fiebre_gamma\", \"nombre\": \"Fiebre gamma\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"piel_verdosa\", \"irritabilidad\", \"fuerza_descontrolada\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"simbiosis_parasitaria\", \"nombre\": \"Simbiosis parasitaria\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"manchas_negras_en_la_piel\", \"voz_doble\", \"hambre_intensa\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"fatiga_de_vibranio\", \"nombre\": \"Fatiga de vibranio\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"cansancio_despues_de_usar_trajes_de_vibranio\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"mareo_multiversal\", \"nombre\": \"Mareo multiversal\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"vertigo\", \"nausea_despues_de_saltar_entre_universos\"], \"criterios_exclusion\": []}, {\"origen_dato\": \"auxiliar_paquete\", \"enfermedad_id\": \"fiebre_de_doom\", \"nombre\": \"Fiebre de Doom\", \"origen\": \"ficticia\", \"criterios_diagnostico\": [\"piel_metalica\", \"delirios_de_grandeza\", \"deseo_de_gobernar_el_mundo\"], \"criterios_exclusion\": []}]}"
+    }
+  ]
+}
+
+## 5. resources/read medicina://signos-alarma
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method resources/read --uri medicina://signos-alarma
+{
+  "contents": [
+    {
+      "uri": "medicina://signos-alarma",
+      "mimeType": "application/json",
+      "text": "{\"aviso_academico\": \"Catálogo académico de signos de alarma.\", \"signos_alarma\": [{\"alarma_id\": \"alarma_dolor_abdominal_intenso_demo\", \"regla_id\": \"r_alarma_emergencia_demo\", \"destino_referencia\": \"emergencias\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"dolor_abdominal_intenso\"}, {\"alarma_id\": \"alarma_vomitos_persistentes_demo\", \"regla_id\": \"r_alarma_vomitos_emergencia_demo\", \"destino_referencia\": \"emergencias\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"vomitos_persistentes\"}, {\"alarma_id\": \"alarma_dificultad_respiratoria_demo\", \"regla_id\": \"r_alarma_disnea_emergencias\", \"destino_referencia\": \"emergencias\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"dificultad_respiratoria\"}, {\"alarma_id\": \"alarma_dolor_toracico_demo\", \"regla_id\": \"r_alarma_toracico_emergencias\", \"destino_referencia\": \"emergencias\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"dolor_toracico\"}, {\"alarma_id\": \"alarma_sangrado_activo_demo\", \"regla_id\": \"r_alarma_sangrado_emergencias\", \"destino_referencia\": \"emergencias\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"sangrado_activo\"}, {\"alarma_id\": \"alarma_alteracion_conciencia_demo\", \"regla_id\": \"r_alarma_conciencia_emergencias\", \"destino_referencia\": \"emergencias\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"alteracion_conciencia\"}, {\"alarma_id\": \"alarma_deshidratacion_severa_demo\", \"regla_id\": \"r_alarma_deshidratacion_medico\", \"destino_referencia\": \"medico\", \"origen_dato\": \"academico_fixture\", \"sintoma\": \"deshidratacion_severa\"}], \"regla_general\": \"Ante cualquier signo de alarma se prioriza referencia inmediata y se bloquean recomendaciones farmacológicas.\"}"
+    }
+  ]
+}
+
+## 6. tool invalida (sin argumentos)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/call --tool-name verificar_interacciones
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Error executing tool verificar_interacciones: 1 validation error for verificar_interaccionesArguments\nmedicamentos\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing"
+    }
+  ],
+  "isError": true
+}
+
+## 7. tool verificar_interacciones (aspirina+ibuprofeno)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/call --tool-name verificar_interacciones --tool-arg medicamentos=["aspirina","ibuprofeno"]
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"resultado_valido\", \"aviso_academico\": \"Verificación académica basada en hechos modelados; consultar profesional ante duda clínica.\", \"medicamentos_evaluados\": [\"acido_acetilsalicilico\", \"ibuprofeno\"], \"pares_con_interaccion\": [{\"regla_id\": \"r_inter_aine_duplicidad_demo\", \"origen_dato\": \"academico_fixture\", \"medicamento_a\": \"acido_acetilsalicilico\", \"medicamento_b\": \"ibuprofeno\", \"gravedad\": \"moderada\", \"explicacion\": \"Duplicidad terapéutica AINE con mayor riesgo gastrointestinal y posible antagonismo antiplaquetario.\"}], \"pares_sin_interaccion_documentada\": [], \"pares_sin_fuente_suficiente\": []}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "resultado_valido",
+    "aviso_academico": "Verificación académica basada en hechos modelados; consultar profesional ante duda clínica.",
+    "medicamentos_evaluados": [
+      "acido_acetilsalicilico",
+      "ibuprofeno"
+    ],
+    "pares_con_interaccion": [
+      {
+        "regla_id": "r_inter_aine_duplicidad_demo",
+        "origen_dato": "academico_fixture",
+        "medicamento_a": "acido_acetilsalicilico",
+        "medicamento_b": "ibuprofeno",
+        "gravedad": "moderada",
+        "explicacion": "Duplicidad terapéutica AINE con mayor riesgo gastrointestinal y posible antagonismo antiplaquetario."
+      }
+    ],
+    "pares_sin_interaccion_documentada": [],
+    "pares_sin_fuente_suficiente": []
+  },
+  "isError": false
+}
+
+## 8. tool revisar_existencias (Acetaminofén Zona 10)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/call --tool-name revisar_existencias --tool-arg medicamento=Acetaminofén --tool-arg sucursal=Zona 10
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"resultado_valido\", \"motivo\": null, \"vista\": \"farmacia.vw_inventario_vigente\", \"requiere_precision\": false, \"paginas_consultadas\": 1, \"resultado_parcial\": false, \"truncado\": false, \"total_filas_consultadas\": 1, \"items\": [{\"producto_id\": 3, \"producto\": \"Acetaminofén\", \"principio_activo\": \"paracetamol\", \"presentacion\": \"tabletas 500 mg x 24\", \"requiere_receta\": false, \"sucursal_id\": 2, \"sucursal\": \"Zona 10\", \"region\": \"Metropolitana\", \"estado_sucursal\": \"abierta\", \"fecha_vigencia\": \"2026-11-30\", \"existencias\": 78}], \"sucursales_sin_existencias\": [], \"total_filas\": 1}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "resultado_valido",
+    "motivo": null,
+    "vista": "farmacia.vw_inventario_vigente",
+    "requiere_precision": false,
+    "paginas_consultadas": 1,
+    "resultado_parcial": false,
+    "truncado": false,
+    "total_filas_consultadas": 1,
+    "items": [
+      {
+        "producto_id": 3,
+        "producto": "Acetaminofén",
+        "principio_activo": "paracetamol",
+        "presentacion": "tabletas 500 mg x 24",
+        "requiere_receta": false,
+        "sucursal_id": 2,
+        "sucursal": "Zona 10",
+        "region": "Metropolitana",
+        "estado_sucursal": "abierta",
+        "fecha_vigencia": "2026-11-30",
+        "existencias": 78
+      }
+    ],
+    "sucursales_sin_existencias": [],
+    "total_filas": 1
+  },
+  "isError": false
+}
+
+## 9. tool revisar_existencias (NoExisteDemo)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/call --tool-name revisar_existencias --tool-arg medicamento=NoExisteDemo
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"estado\": \"sin_resultados\", \"motivo\": \"no_encontrado\", \"vista\": \"farmacia.vw_inventario_vigente\", \"requiere_precision\": false, \"paginas_consultadas\": 1, \"resultado_parcial\": false, \"truncado\": false, \"total_filas_consultadas\": 0, \"items\": [], \"sucursales_sin_existencias\": [], \"total_filas\": 0}"
+    }
+  ],
+  "structuredContent": {
+    "estado": "sin_resultados",
+    "motivo": "no_encontrado",
+    "vista": "farmacia.vw_inventario_vigente",
+    "requiere_precision": false,
+    "paginas_consultadas": 1,
+    "resultado_parcial": false,
+    "truncado": false,
+    "total_filas_consultadas": 0,
+    "items": [],
+    "sucursales_sin_existencias": [],
+    "total_filas": 0
+  },
+  "isError": false
+}
+
+## 10. prompts/get consulta_paciente
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method prompts/get --prompt-name consulta_paciente --prompt-args sintomas=fiebre_alta,odinofagia --prompt-args edad=30 --prompt-args sucursal=Zona 10
+{
+  "description": "Guía el encadenamiento diagnóstico -> recomendación -> existencias -> alternativa.",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Atiende consulta académica en sucursal «Zona 10» para paciente de 30 años con síntomas «fiebre_alta,odinofagia». Pasos obligatorios: 1) antes de concluir solicita explícitamente los datos faltantes (`peso_kg`, `embarazo`, `alergias` y `medicamentos_actuales`); 2) invoca `diagnosticar`; 3) si no hay signo de alarma, invoca `recomendar_medicamento`; 4) consulta disponibilidad real con `revisar_existencias` en la sucursal; 5) si no hay existencias (`existencias == 0`), encadena `sugerir_alternativa`. Nunca inventes dosis ni recomendaciones cuando exista alarma. Cierra aclarando que es una simulación académica y no sustituye a un profesional de la salud."
+      }
+    }
+  ]
+}
+
+## 11. prompts/get revisar_tratamiento
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method prompts/get --prompt-name revisar_tratamiento --prompt-args medicamentos_actuales=aspirina,ibuprofeno
+{
+  "description": "Guía la revisión de interacciones medicamentosas y reporte de datos faltantes.",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Revisa el tratamiento actual: «aspirina,ibuprofeno». Llama a `verificar_interacciones` con al menos dos medicamentos normalizados. Reporta explícitamente cada par con interacción y su gravedad; si aparece `informacion_insuficiente` en `pares_sin_fuente_suficiente`, aclara que la ausencia de ficha no implica seguridad clínica. Cierra con el aviso académico correspondiente."
+      }
+    }
+  ]
+}
