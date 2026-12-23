@@ -209,6 +209,22 @@ export class BaseDatosMCPClient implements DataProvider {
   async resolveProducts(query: string): Promise<Array<{ producto_id: number; nombre: string; presentacion: string; requiere_receta: boolean }>> {
     const cleaned = query.trim();
     if (!cleaned) return [];
+    const idRequest = /^(?:id[ _-]*)?(\d+)$/i.exec(cleaned);
+    if (idRequest) {
+      const id = Number(idRequest[1]);
+      if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) return [];
+      const response = await this.consultar(
+        "SELECT producto_id, nombre, presentacion, requiere_receta " +
+        "FROM farmacia.vw_catalogo_farmaceutico WHERE producto_id = " + id,
+        1,
+      );
+      return rowsToObjects(response).map((row) => ({
+        producto_id: Number(row.producto_id),
+        nombre: String(row.nombre),
+        presentacion: String(row.presentacion),
+        requiere_receta: Boolean(row.requiere_receta),
+      }));
+    }
     const lit = sqlEscapeLiteral(cleaned);
     const sqlExact = `
       SELECT producto_id, nombre, presentacion, requiere_receta

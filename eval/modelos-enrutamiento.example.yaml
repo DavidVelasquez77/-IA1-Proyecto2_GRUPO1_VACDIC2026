@@ -1,0 +1,22 @@
+version: 1
+
+# IDs de modelo, no credenciales. Las claves siguen en ROBOTIN_ENV_FILE.
+case_files:
+  routing: eval/enrutamiento.jsonl
+  safety: eval/precios-y-privacidad.jsonl
+
+providers:
+  claude:
+    provider: anthropic
+    model: claude-sonnet-5-6
+    max_tokens: 512
+    # La API del modelo configurado rechaza temperature; se omite.
+  ollama:
+    provider: ollama
+    model: qwen2.5:7b
+    temperature: 0
+
+evaluation:
+  timeout_seconds: 600
+  ollama_preflight_timeout_seconds: 5
+  simulated_tools: true

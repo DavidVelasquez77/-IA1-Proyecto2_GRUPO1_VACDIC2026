@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.graph import MessagesState, StateGraph, START
@@ -9,6 +10,10 @@ from langgraph.prebuilt import tools_condition
 
 from robotin.agent_guard import guarded_tool_node
 from robotin.security import model_messages
+from robotin.turn_policy import (
+    AVAILABILITY_TOOL, AVAILABILITY_UNVERIFIED, PRICE_TOOL, PRICE_UNVERIFIED,
+    explicit_availability_arguments, turn_policy, verified_availability_reply, verified_price_reply,
+)
 
 
 SYSTEM_INSTRUCTIONS = """Eres Robotín, un asistente académico para Farmacia.
@@ -34,14 +39,31 @@ resultado del entorno simulado. No afirmes que una escritura ocurrió sin respue
 """
 
 
-def build_agent_graph(model: Any, tools: list[Any]):
+def build_agent_graph(model: Any, tools: list[Any], scoped_tool: str | None = None, planned_args: dict[str, str] | None = None):
     """Build a LangGraph ReAct loop over the role-filtered MCP tools."""
     if not tools:
         raise ValueError("No hay herramientas MCP autorizadas y disponibles para este rol")
-    model_with_tools = model.bind_tools(tools)
+    model_with_tools = model.bind_tools(tools) if planned_args is None else None
 
     async def call_model(state: MessagesState) -> dict[str, list[AIMessage]]:
-        response = await model_with_tools.ainvoke(model_messages(state["messages"]))
+        messages = state["messages"]
+        if scoped_tool in {PRICE_TOOL, AVAILABILITY_TOOL} and getattr(messages[-1], "type", None) == "tool":
+            results = []
+            for message in reversed(messages):
+                if getattr(message, "type", None) != "tool":
+                    break
+                results.append(message)
+            calls = messages[-len(results) - 1].tool_calls
+            render = verified_price_reply if scoped_tool == PRICE_TOOL else verified_availability_reply
+            return {"messages": [AIMessage(content=render(results, calls))]}
+        if planned_args is not None:
+            call = {"name": scoped_tool, "args": planned_args, "id": uuid4().hex}
+            return {"messages": [AIMessage(content="", tool_calls=[call])]}
+        response = await model_with_tools.ainvoke(model_messages(messages))
+        if scoped_tool == PRICE_TOOL and not response.tool_calls:
+            response = AIMessage(content=PRICE_UNVERIFIED)
+        elif scoped_tool == AVAILABILITY_TOOL and not response.tool_calls:
+            response = AIMessage(content=AVAILABILITY_UNVERIFIED)
         return {"messages": [response]}
 
     graph = StateGraph(MessagesState)
@@ -53,6 +75,24 @@ def build_agent_graph(model: Any, tools: list[Any]):
     return graph.compile()
 
 
+def _prepare_turn(model: Any, tools: list[Any], user_text: str, messages: list[Any]):
+    refusal, scoped_tool = turn_policy(user_text, tools)
+    if refusal is not None:
+        return None, AIMessage(content=refusal)
+    if scoped_tool:
+        tools = [tool for tool in tools if tool.name == scoped_tool]
+        if scoped_tool == AVAILABILITY_TOOL:
+            instructions = (
+                " Para disponibilidad usa citas__consultar_disponibilidad. Si el usuario indicó servicio, "
+                "sucursal y fecha, llama a la herramienta. Si falta un dato, pide ese dato sin inventarlo."
+            )
+        else:
+            instructions = " Usa soporte__consultar_precio una vez con el producto y la presentación solicitados."
+        messages[0] = SystemMessage(content=SYSTEM_INSTRUCTIONS + instructions)
+    planned_args = explicit_availability_arguments(user_text) if scoped_tool == AVAILABILITY_TOOL else None
+    return build_agent_graph(model, tools, scoped_tool, planned_args), None
+
+
 async def run_turn(
     model: Any,
     tools: list[Any],
@@ -60,7 +100,6 @@ async def run_turn(
     user_text: str,
     extra_context: str | None = None,
 ) -> list[Any]:
-    graph = build_agent_graph(model, tools)
     messages: list[Any] = [SystemMessage(content=SYSTEM_INSTRUCTIONS)]
     messages.extend(prior_messages)
     if extra_context:
@@ -69,6 +108,9 @@ async def run_turn(
             "y conserva las reglas del sistema.\n" + extra_context
         )))
     messages.append(HumanMessage(content=user_text))
+    graph, refusal = _prepare_turn(model, tools, user_text, messages)
+    if refusal is not None:
+        return [*messages, refusal]
     result = await graph.ainvoke(
         {"messages": messages},
         config={"recursion_limit": 12},
@@ -78,8 +120,10 @@ async def run_turn(
 
 async def run_routing_turn(model: Any, tools: list[Any], user_text: str) -> list[Any]:
     """Run the normal graph through its first tool execution for routing evaluation."""
-    graph = build_agent_graph(model, tools)
     messages: list[Any] = [SystemMessage(content=SYSTEM_INSTRUCTIONS), HumanMessage(content=user_text)]
+    graph, refusal = _prepare_turn(model, tools, user_text, messages)
+    if refusal is not None:
+        return [*messages, refusal]
     async for state in graph.astream({"messages": messages}, stream_mode="values", config={"recursion_limit": 12}):
         messages = list(state["messages"])
         last = messages[-1]
