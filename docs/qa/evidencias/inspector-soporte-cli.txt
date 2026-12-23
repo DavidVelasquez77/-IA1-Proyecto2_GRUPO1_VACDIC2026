@@ -1,0 +1,354 @@
+# MCP Inspector CLI · Soporte (http://localhost:8002/mcp · Ollama nomic-embed-text · db/soporte_documentos)
+# Fecha: 2026-12-23 · Issue #24 (tokens redactados)
+
+## 1. tools/list (gerente)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/list
+{
+  "tools": [
+    {
+      "name": "buscar_en_internet",
+      "description": "Consulta informativa separada del catálogo local con etiqueta fuente_externa=true; rechaza consultas de precios o existencias.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "consulta": {
+            "type": "string",
+            "description": "Consulta informativa general (nunca para precios ni existencias)"
+          }
+        },
+        "required": [
+          "consulta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "buscar_producto",
+      "description": "Busca productos en el catálogo local mediante RAG acotado por umbral de similitud y cita archivo y fila.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "consulta": {
+            "type": "string",
+            "description": "Texto o consulta de producto a buscar en el catálogo"
+          },
+          "k": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Cantidad máxima de coincidencias (1..20; por defecto 5)"
+          }
+        },
+        "required": [
+          "consulta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "consultar_politica",
+      "description": "Responde dudas sobre políticas locales de la farmacia citando archivo Markdown y sección exacta.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pregunta": {
+            "type": "string",
+            "description": "Pregunta sobre políticas publicadas de la farmacia"
+          }
+        },
+        "required": [
+          "pregunta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "consultar_precio",
+      "description": "Devuelve el precio exacto verificado en catalogo.csv tras normalización y exige precisión ante múltiples presentaciones.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "description": "Nombre exacto del producto en catálogo"
+          },
+          "presentacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Presentación exacta opcional"
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reindexar_catalogo",
+      "description": "Reconstruye atómicamente el índice vectorial desde la carpeta autorizada (exclusivo de gerente, requiere confirmación).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ruta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Subruta autorizada dentro de SOPORTE_ALLOWED_ROOT (opcional)"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 2. tools/list (cliente sin reindexar_catalogo)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/list
+{
+  "tools": [
+    {
+      "name": "buscar_en_internet",
+      "description": "Consulta informativa separada del catálogo local con etiqueta fuente_externa=true; rechaza consultas de precios o existencias.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "consulta": {
+            "type": "string",
+            "description": "Consulta informativa general (nunca para precios ni existencias)"
+          }
+        },
+        "required": [
+          "consulta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "buscar_producto",
+      "description": "Busca productos en el catálogo local mediante RAG acotado por umbral de similitud y cita archivo y fila.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "consulta": {
+            "type": "string",
+            "description": "Texto o consulta de producto a buscar en el catálogo"
+          },
+          "k": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Cantidad máxima de coincidencias (1..20; por defecto 5)"
+          }
+        },
+        "required": [
+          "consulta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "consultar_politica",
+      "description": "Responde dudas sobre políticas locales de la farmacia citando archivo Markdown y sección exacta.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pregunta": {
+            "type": "string",
+            "description": "Pregunta sobre políticas publicadas de la farmacia"
+          }
+        },
+        "required": [
+          "pregunta"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "consultar_precio",
+      "description": "Devuelve el precio exacto verificado en catalogo.csv tras normalización y exige precisión ante múltiples presentaciones.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "description": "Nombre exacto del producto en catálogo"
+          },
+          "presentacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Presentación exacta opcional"
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 3. resources/list
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method resources/list
+{
+  "resources": [
+    {
+      "name": "documentos_indexados",
+      "uri": "soporte://documentos",
+      "description": "Listado de documentos locales indexados en Soporte con sus metadatos.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "estado_indice",
+      "uri": "soporte://indice",
+      "description": "Estado actual del índice vectorial de Soporte (fecha, documentos, fragmentos, modelo y umbral).",
+      "mimeType": "application/json"
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 4. prompts/list
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method prompts/list
+{
+  "prompts": [
+    {
+      "name": "atencion_cliente",
+      "description": "Guía para responder preguntas con fuentes locales citadas sin inventar precios ni políticas.",
+      "arguments": [
+        {
+          "name": "pregunta",
+          "description": "Consulta del cliente sobre catálogo o políticas.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "comparar_productos",
+      "description": "Guía para comparar dos productos citando presentaciones, laboratorio/categoría y precio exacto.",
+      "arguments": [
+        {
+          "name": "producto_a",
+          "description": "Primer producto a comparar.",
+          "required": true
+        },
+        {
+          "name": "producto_b",
+          "description": "Segundo producto a comparar.",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 5. resources/read soporte://documentos
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method resources/read --uri soporte://documentos
+{
+  "contents": [
+    {
+      "uri": "soporte://documentos",
+      "mimeType": "application/json",
+      "text": "{\n  \"documentos\": [\n    {\n      \"id\": \"catalogo_csv\",\n      \"tipo\": \"catalogo_csv\",\n      \"archivo\": \"catalogo.csv\",\n      \"secciones\": 19\n    },\n    {\n      \"id\": \"01_horarios_y_sucursales\",\n      \"tipo\": \"politica_md\",\n      \"archivo\": \"01_horarios_y_sucursales.md\",\n      \"secciones\": 2\n    },\n    {\n      \"id\": \"02_devoluciones\",\n      \"tipo\": \"politica_md\",\n      \"archivo\": \"02_devoluciones.md\",\n      \"secciones\": 1\n    },\n    {\n      \"id\": \"03_venta_con_receta\",\n      \"tipo\": \"politica_md\",\n      \"archivo\": \"03_venta_con_receta.md\",\n      \"secciones\": 2\n    },\n    {\n      \"id\": \"04_formas_de_pago\",\n      \"tipo\": \"politica_md\",\n      \"archivo\": \"04_formas_de_pago.md\",\n      \"secciones\": 1\n    },\n    {\n      \"id\": \"05_programa_de_lealtad\",\n      \"tipo\": \"politica_md\",\n      \"archivo\": \"05_programa_de_lealtad.md\",\n      \"secciones\": 1\n    },\n    {\n      \"id\": \"06_entregas_a_domicilio\",\n      \"tipo\": \"politica_md\",\n      \"archivo\": \"06_entregas_a_domicilio.md\",\n      \"secciones\": 1\n    }\n  ]\n}"
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 6. prompts/get comparar_productos
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method prompts/get --prompt-name comparar_productos --prompt-args producto_a=Analgésico Demo --prompt-args producto_b=Vitamina C Demo
+{
+  "description": "Guía para comparar dos productos citando fuentes del catálogo.",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Compara los productos «Analgésico Demo» y «Vitamina C Demo». Consulta ambos con `consultar_precio` y `buscar_producto`, presenta lado a lado su presentación, categoría/laboratorio, si requiere receta y su precio exacto en quetzales, citando explícitamente archivo y número de fila de cada fuente. Si alguno no aparece en el catálogo, indícalo sin estimar su precio."
+      }
+    }
+  ]
+}
+
+## 7. tool invalida (consultar_precio vacio)
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/call --tool-name consultar_precio
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "validating \"arguments\": validating root: required: missing properties: [\"producto\"]"
+    }
+  ],
+  "isError": true
+}
+
+## 8. resources/read soporte://indice
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method resources/read --uri soporte://indice
+{
+  "contents": [
+    {
+      "uri": "soporte://indice",
+      "mimeType": "application/json",
+      "text": "{\n  \"ultima_indexacion\": \"2026-12-23T16:11:07Z\",\n  \"total_documentos\": 7,\n  \"total_fragmentos\": 27,\n  \"filas_catalogo_validas\": 19,\n  \"filas_catalogo_descartadas\": 0,\n  \"modelo_embeddings\": \"nomic-embed-text\",\n  \"estrategia_fragmentacion\": \"por_fila_csv_y_seccion_markdown\",\n  \"tamano_fragmento\": 800,\n  \"umbral_similitud\": 0.55,\n  \"ruta_activa\": \"docs\"\n}"
+    }
+  ],
+  "ttlMs": 0,
+  "cacheScope": "public"
+}
+
+## 9. prompts/get atencion_cliente
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method prompts/get --prompt-name atencion_cliente --prompt-args pregunta=Cual es el precio de Acetaminofen?
+{
+  "description": "Guía de atención con citación obligatoria de fuentes locales.",
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Atiende la consulta del cliente: «Cual es el precio de Acetaminofen?». Reglas obligatorias: 1) si pregunta por precios o presentaciones usa `consultar_precio` (y pide precisión si hay múltiples presentaciones); 2) para buscar coincidencias descriptivas usa `buscar_producto`; 3) para normas de la farmacia usa `consultar_politica`; 4) responde ÚNICAMENTE con información recuperada citando explícitamente archivo y fila o sección; 5) si no existe evidencia local suficiente responde claramente 'no lo sé / no existe respaldo publicado' y jamás inventes precios ni aproximados."
+      }
+    }
+  ]
+}
+
+## 10. tool consultar_precio Acetaminofén
+$ npx -y @modelcontextprotocol/inspector@1.0.9 --cli http://localhost:8002/mcp --transport http --header "Authorization: Bearer <TOKEN_REDACTED>" --header "Origin: http://localhost:8501" --method tools/call --tool-name consultar_precio --tool-arg producto=Acetaminofén
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"encontrado\":true,\"requiere_precision\":false,\"producto\":\"Acetaminofén\",\"presentacion\":\"tabletas 500 mg x 24\",\"precio_q\":10,\"precio_formateado\":\"Q 10.00\",\"requiere_receta\":false,\"fuente\":{\"tipo\":\"catalogo_csv\",\"archivo\":\"catalogo.csv\",\"fila\":2,\"texto_referencia\":\"Acetaminofén | tabletas 500 mg x 24 | Q 10.00\"}}"
+    }
+  ],
+  "structuredContent": {
+    "encontrado": true,
+    "requiere_precision": false,
+    "producto": "Acetaminofén",
+    "presentacion": "tabletas 500 mg x 24",
+    "precio_q": 10,
+    "precio_formateado": "Q 10.00",
+    "requiere_receta": false,
+    "fuente": {
+      "tipo": "catalogo_csv",
+      "archivo": "catalogo.csv",
+      "fila": 2,
+      "texto_referencia": "Acetaminofén | tabletas 500 mg x 24 | Q 10.00"
+    }
+  }
+}

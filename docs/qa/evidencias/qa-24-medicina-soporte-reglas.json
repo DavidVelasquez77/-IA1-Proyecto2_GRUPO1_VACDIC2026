@@ -1,0 +1,1214 @@
+{
+  "issue": 24,
+  "codigo": "RBT-M5-01",
+  "fecha": "2026-12-23",
+  "entorno": {
+    "topologia": "Docker Compose local completo sin mocks (PC2 offline en Tailscale)",
+    "servicios": {
+      "medicina": "http://localhost:8001/mcp (INVENTORY_MODE=mcp)",
+      "soporte": "http://localhost:8002/mcp (Ollama nomic-embed-text, db/soporte_documentos)",
+      "marketing": "http://localhost:8003/mcp (pc2-final-002, MARKETING_REQUIRE_RUN_MATCH=true)",
+      "basedatos": "http://localhost:8004/mcp (PostgreSQL 16 con 01_esquema.sql, 02_datos_ejemplo.sql y db/roles.sql)"
+    },
+    "inspector_cli_medicina_ok": 11,
+    "inspector_cli_medicina_total": 11,
+    "inspector_cli_soporte_ok": 10,
+    "inspector_cli_soporte_total": 10
+  },
+  "medicina_pruebas": {
+    "inventario_con_stock": {
+      "isError": false,
+      "data": {
+        "estado": "resultado_valido",
+        "motivo": null,
+        "vista": "farmacia.vw_inventario_vigente",
+        "requiere_precision": false,
+        "paginas_consultadas": 1,
+        "resultado_parcial": false,
+        "truncado": false,
+        "total_filas_consultadas": 1,
+        "items": [
+          {
+            "producto_id": 3,
+            "producto": "Acetaminofén",
+            "principio_activo": "paracetamol",
+            "presentacion": "tabletas 500 mg x 24",
+            "requiere_receta": false,
+            "sucursal_id": 2,
+            "sucursal": "Zona 10",
+            "region": "Metropolitana",
+            "estado_sucursal": "abierta",
+            "fecha_vigencia": "2026-11-30",
+            "existencias": 78
+          }
+        ],
+        "sucursales_sin_existencias": [],
+        "total_filas": 1
+      }
+    },
+    "inventario_todas_sucursales": {
+      "isError": false,
+      "data": {
+        "estado": "resultado_valido",
+        "motivo": null,
+        "vista": "farmacia.vw_inventario_vigente",
+        "requiere_precision": false,
+        "paginas_consultadas": 1,
+        "resultado_parcial": false,
+        "truncado": false,
+        "total_filas_consultadas": 4,
+        "items": [
+          {
+            "producto_id": 3,
+            "producto": "Acetaminofén",
+            "principio_activo": "paracetamol",
+            "presentacion": "tabletas 500 mg x 24",
+            "requiere_receta": false,
+            "sucursal_id": 1,
+            "sucursal": "Zona 1",
+            "region": "Metropolitana",
+            "estado_sucursal": "abierta",
+            "fecha_vigencia": "2026-11-30",
+            "existencias": 96
+          },
+          {
+            "producto_id": 3,
+            "producto": "Acetaminofén",
+            "principio_activo": "paracetamol",
+            "presentacion": "tabletas 500 mg x 24",
+            "requiere_receta": false,
+            "sucursal_id": 2,
+            "sucursal": "Zona 10",
+            "region": "Metropolitana",
+            "estado_sucursal": "abierta",
+            "fecha_vigencia": "2026-11-30",
+            "existencias": 78
+          },
+          {
+            "producto_id": 3,
+            "producto": "Acetaminofén",
+            "principio_activo": "paracetamol",
+            "presentacion": "tabletas 500 mg x 24",
+            "requiere_receta": false,
+            "sucursal_id": 3,
+            "sucursal": "Quetzaltenango",
+            "region": "Occidente",
+            "estado_sucursal": "abierta",
+            "fecha_vigencia": "2026-11-30",
+            "existencias": 45
+          },
+          {
+            "producto_id": 3,
+            "producto": "Acetaminofén",
+            "principio_activo": "paracetamol",
+            "presentacion": "tabletas 500 mg x 24",
+            "requiere_receta": false,
+            "sucursal_id": 4,
+            "sucursal": "Escuintla",
+            "region": "Sur",
+            "estado_sucursal": "abierta",
+            "fecha_vigencia": "2026-11-30",
+            "existencias": 25
+          }
+        ],
+        "sucursales_sin_existencias": [],
+        "total_filas": 4
+      }
+    },
+    "inventario_no_encontrado": {
+      "isError": false,
+      "data": {
+        "estado": "sin_resultados",
+        "motivo": "no_encontrado",
+        "vista": "farmacia.vw_inventario_vigente",
+        "requiere_precision": false,
+        "paginas_consultadas": 1,
+        "resultado_parcial": false,
+        "truncado": false,
+        "total_filas_consultadas": 0,
+        "items": [],
+        "sucursales_sin_existencias": [],
+        "total_filas": 0
+      }
+    },
+    "alarma_prioritaria": {
+      "isError": false,
+      "data": {
+        "destino_referencia": "emergencias",
+        "estado": "referencia_prioritaria",
+        "requiere_referencia": true,
+        "alarmas_detectadas": [
+          {
+            "alarma_id": "alarma_dificultad_respiratoria_demo",
+            "regla_id": "r_alarma_disnea_emergencias",
+            "sintoma_activador": "dificultad_respiratoria",
+            "destino_referencia": "emergencias",
+            "origen_dato": "academico_fixture",
+            "motivo": "Signos de alarma compatibles con cuadro agudo que requiere atención urgente."
+          }
+        ],
+        "diagnosticos_compatibles": [
+          {
+            "origen_dato": "academico_fixture",
+            "enfermedad_id": "cuadro_febril_alarma_demo",
+            "nombre": "Cuadro agudo con signos de alarma (ficticio)",
+            "nivel_probabilidad": "alto",
+            "puntaje_reglas": 0.9,
+            "criterios_cumplidos": [
+              "dificultad_respiratoria",
+              "fiebre",
+              "fiebre_alta"
+            ],
+            "reglas_activadas": [
+              "r_alarma_disnea_emergencias"
+            ],
+            "justificacion": "Prioridad absoluta de referencia médica; bloqueada cualquier recomendación farmacológica."
+          }
+        ],
+        "diagnosticos_descartados": [],
+        "aviso_academico": "Ante signo de alarma se ordena referencia inmediata y no se recomiendan medicamentos.",
+        "recomendaciones": []
+      }
+    },
+    "alergia_alias_compuesto_demo": {
+      "isError": false,
+      "data": {
+        "destino_referencia": null,
+        "diagnostico": "faringitis_demo",
+        "estado": "resultado_valido",
+        "requiere_referencia": false,
+        "aviso_academico": "Simulación académica con medicamento ficticio; no sustituye criterio médico.",
+        "recomendaciones": [
+          {
+            "regla_id": "r_rec_betalactamico_demo",
+            "origen_dato": "academico_fixture",
+            "justificacion": "Opción ficticia compatible en Prolog sin alergia ni interacción activa.",
+            "principio_activo": "betalactamico_demo",
+            "es_simulado": true,
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia sin documentar: pendiente de ficha verificable o concentración específica del producto.",
+              "disponible": false,
+              "valor": null,
+              "fuente_oficial": null,
+              "url_fuente": null,
+              "contexto": null
+            },
+            "nombre_referencia": "Betalactámico Simulado Demo"
+          }
+        ],
+        "descartados": [
+          {
+            "regla_id": "r_desc_alergia_compuesto_analgesico_demo",
+            "motivo": "Paciente reporta alergia directa a compuesto_analgesico_demo.",
+            "principio_activo": "compuesto_analgesico_demo",
+            "categoria_descarte": "alergia"
+          }
+        ],
+        "es_simulado": true
+      }
+    },
+    "alergia_cruzada_penicilina": {
+      "isError": false,
+      "data": {
+        "destino_referencia": null,
+        "diagnostico": "faringitis_demo",
+        "estado": "resultado_valido",
+        "requiere_referencia": false,
+        "aviso_academico": "Simulación académica con medicamento ficticio; no sustituye criterio médico.",
+        "recomendaciones": [
+          {
+            "regla_id": "r_rec_compuesto_demo",
+            "origen_dato": "academico_fixture",
+            "justificacion": "Opción ficticia compatible en Prolog sin alergia ni interacción activa.",
+            "principio_activo": "compuesto_analgesico_demo",
+            "es_simulado": true,
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia sin documentar: pendiente de ficha verificable o concentración específica del producto.",
+              "disponible": false,
+              "valor": null,
+              "fuente_oficial": null,
+              "url_fuente": null,
+              "contexto": null
+            },
+            "nombre_referencia": "Analgésico Simulado Demo"
+          }
+        ],
+        "descartados": [
+          {
+            "regla_id": "r_desc_alergia_betalactamico_demo",
+            "motivo": "Alergia a penicilina registrada en el paciente (reactividad cruzada académica).",
+            "principio_activo": "betalactamico_demo",
+            "categoria_descarte": "alergia"
+          }
+        ],
+        "es_simulado": true
+      }
+    },
+    "pr60_ibuprofeno_edad_8": {
+      "isError": false,
+      "data": {
+        "destino_referencia": null,
+        "diagnostico": "dolor_fiebre_demo",
+        "estado": "resultado_valido",
+        "requiere_referencia": false,
+        "aviso_academico": "Recomendación académica basada en hechos del paquete auxiliar y reglas sintéticas; parte de las dosis oficiales sigue pendiente de ficha verificable.",
+        "recomendaciones": [
+          {
+            "regla_id": "r_rec_dolor_fiebre_paracetamol_demo",
+            "origen_dato": "auxiliar_paquete",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "principio_activo": "paracetamol",
+            "es_simulado": false,
+            "dosis_referencia": {
+              "motivo": "La dosis de referencia cargada corresponde a tabletas de 500 mg para adultos y >=12 años; en pacientes pediátricos (<12 años) requiere ajuste por peso y presentación pediátrica.",
+              "disponible": false,
+              "valor": null,
+              "fuente_oficial": null,
+              "url_fuente": null,
+              "contexto": "Referencia para adultos y >=12 años sobre presentación tabletas 500 mg; reducir límite en hepatopatía o consumo diario de alcohol (>=3 bebidas). En pediatría (<12 años) requiere presentación y dosificación por peso."
+            },
+            "nombre_referencia": "Acetaminofén"
+          }
+        ],
+        "descartados": [
+          {
+            "regla_id": "r_desc_edad_aas_pediatria",
+            "motivo": "Edad del paciente (8 años) fuera del rango académico seguro (18..no_aplica).",
+            "principio_activo": "acido_acetilsalicilico",
+            "categoria_descarte": "edad"
+          },
+          {
+            "regla_id": "r_desc_edad_ibuprofeno_pediatria",
+            "motivo": "Edad del paciente (8 años) fuera del rango académico seguro (12..no_aplica).",
+            "principio_activo": "ibuprofeno",
+            "categoria_descarte": "edad"
+          }
+        ],
+        "es_simulado": false
+      }
+    },
+    "pr60_ibuprofeno_edad_12": {
+      "isError": false,
+      "data": {
+        "destino_referencia": null,
+        "diagnostico": "dolor_fiebre_demo",
+        "estado": "resultado_valido",
+        "requiere_referencia": false,
+        "aviso_academico": "Recomendación académica basada en hechos del paquete auxiliar y reglas sintéticas; parte de las dosis oficiales sigue pendiente de ficha verificable.",
+        "recomendaciones": [
+          {
+            "regla_id": "r_rec_dolor_fiebre_ibuprofeno_demo",
+            "origen_dato": "auxiliar_paquete",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "principio_activo": "ibuprofeno",
+            "es_simulado": false,
+            "dosis_referencia": {
+              "motivo": "La ficha DailyMed de tabletas 400 mg aplica únicamente a adultos (>=18 años); en dicha etiqueta la seguridad y eficacia en pacientes pediátricos (<18 años) no están establecidas.",
+              "disponible": false,
+              "valor": null,
+              "fuente_oficial": null,
+              "url_fuente": null,
+              "contexto": "Solo adultos (>=18 años): la ficha DailyMed de tabletas 400 mg indica que la seguridad y eficacia en pacientes pediátricos (<18) no han sido establecidas. Administrar con alimento o leche ante malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
+            },
+            "nombre_referencia": "Ibuprofeno"
+          },
+          {
+            "regla_id": "r_rec_dolor_fiebre_paracetamol_demo",
+            "origen_dato": "auxiliar_paquete",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "principio_activo": "paracetamol",
+            "es_simulado": false,
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente.",
+              "disponible": true,
+              "valor": "Adultos y >=12 años (tabletas 500 mg): 1,000 mg (2 tabletas) vía oral cada 4 a 6 horas mientras persistan los síntomas; máximo 4,000 mg (8 tabletas) en 24 horas salvo indicación médica.",
+              "fuente_oficial": "DailyMed FDA Acetaminophen 500 mg (setid=38db0b09-37f8-4fed-903e-81e89486b39b) / MedlinePlus",
+              "url_fuente": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=38db0b09-37f8-4fed-903e-81e89486b39b",
+              "contexto": "Referencia para adultos y >=12 años sobre presentación tabletas 500 mg; reducir límite en hepatopatía o consumo diario de alcohol (>=3 bebidas). En pediatría (<12 años) requiere presentación y dosificación por peso."
+            },
+            "nombre_referencia": "Acetaminofén"
+          }
+        ],
+        "descartados": [
+          {
+            "regla_id": "r_desc_edad_aas_pediatria",
+            "motivo": "Edad del paciente (12 años) fuera del rango académico seguro (18..no_aplica).",
+            "principio_activo": "acido_acetilsalicilico",
+            "categoria_descarte": "edad"
+          }
+        ],
+        "es_simulado": false
+      }
+    },
+    "pr60_ibuprofeno_adulto_35": {
+      "isError": false,
+      "data": {
+        "destino_referencia": null,
+        "diagnostico": "dolor_fiebre_demo",
+        "estado": "resultado_valido",
+        "requiere_referencia": false,
+        "aviso_academico": "Recomendación académica basada en hechos del paquete auxiliar, reglas de seguridad y dosis de referencia verificables; validar siempre con criterio médico.",
+        "recomendaciones": [
+          {
+            "regla_id": "r_rec_dolor_fiebre_aas_demo",
+            "origen_dato": "auxiliar_paquete",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "principio_activo": "acido_acetilsalicilico",
+            "es_simulado": false,
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente.",
+              "disponible": true,
+              "valor": "Adultos (tabletas 500 mg): 500 mg a 1,000 mg (1 a 2 tabletas) vía oral cada 4 a 6 horas con un vaso lleno de agua; no exceder 8 tabletas (4,000 mg) en 24 horas.",
+              "fuente_oficial": "DailyMed FDA Aspirin 500 mg (setid=0ae64cdb-4ea0-23af-e054-00144ff88e88) / MedlinePlus",
+              "url_fuente": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0ae64cdb-4ea0-23af-e054-00144ff88e88",
+              "contexto": "Solo adultos (>=18 años por regla académica frente a síndrome de Reye; ficha FDA advierte desde <12 años); evitar en gastritis, sospecha de dengue, úlcera activa o embarazo."
+            },
+            "nombre_referencia": "Ácido acetilsalicílico / Aspirina"
+          },
+          {
+            "regla_id": "r_rec_dolor_fiebre_ibuprofeno_demo",
+            "origen_dato": "auxiliar_paquete",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "principio_activo": "ibuprofeno",
+            "es_simulado": false,
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente.",
+              "disponible": true,
+              "valor": "Adultos con prescripción (tabletas 400 mg): 400 mg vía oral cada 4 a 6 horas para dolor leve a moderado según necesidad; no exceder 3,200 mg diarios en dosis total.",
+              "fuente_oficial": "DailyMed FDA Ibuprofen 400 mg (setid=8ea0e303-3967-4d71-8255-ac42a841ce28) / MedlinePlus",
+              "url_fuente": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28",
+              "contexto": "Solo adultos (>=18 años): la ficha DailyMed de tabletas 400 mg indica que la seguridad y eficacia en pacientes pediátricos (<18) no han sido establecidas. Administrar con alimento o leche ante malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
+            },
+            "nombre_referencia": "Ibuprofeno"
+          },
+          {
+            "regla_id": "r_rec_dolor_fiebre_paracetamol_demo",
+            "origen_dato": "auxiliar_paquete",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "principio_activo": "paracetamol",
+            "es_simulado": false,
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente.",
+              "disponible": true,
+              "valor": "Adultos y >=12 años (tabletas 500 mg): 1,000 mg (2 tabletas) vía oral cada 4 a 6 horas mientras persistan los síntomas; máximo 4,000 mg (8 tabletas) en 24 horas salvo indicación médica.",
+              "fuente_oficial": "DailyMed FDA Acetaminophen 500 mg (setid=38db0b09-37f8-4fed-903e-81e89486b39b) / MedlinePlus",
+              "url_fuente": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=38db0b09-37f8-4fed-903e-81e89486b39b",
+              "contexto": "Referencia para adultos y >=12 años sobre presentación tabletas 500 mg; reducir límite en hepatopatía o consumo diario de alcohol (>=3 bebidas). En pediatría (<12 años) requiere presentación y dosificación por peso."
+            },
+            "nombre_referencia": "Acetaminofén"
+          }
+        ],
+        "descartados": [],
+        "es_simulado": false
+      }
+    },
+    "pr60_metformina_embarazo": {
+      "isError": false,
+      "data": {
+        "destino_referencia": null,
+        "motivo": "La base clínica oficial pendiente del auxiliar no documenta seguridad ni dosis para este escenario; no se inventa autorización.",
+        "diagnostico": "diabetes_tipo2_demo",
+        "estado": "informacion_insuficiente",
+        "requiere_referencia": false,
+        "aviso_academico": "Ausencia de información clínica nunca equivale a seguridad ni autorización.",
+        "recomendaciones": [],
+        "descartados": [],
+        "datos_faltantes": [
+          "dosis_oficial_embarazo"
+        ]
+      }
+    },
+    "datos_insuficientes_interaccion_ficticio": {
+      "isError": false,
+      "data": {
+        "estado": "informacion_insuficiente",
+        "aviso_academico": "Verificación académica basada en hechos modelados; consultar profesional ante duda clínica.",
+        "medicamentos_evaluados": [
+          "acido_ascorbico_vibranio",
+          "antidoto_de_latveria"
+        ],
+        "pares_con_interaccion": [],
+        "pares_sin_interaccion_documentada": [],
+        "pares_sin_fuente_suficiente": [
+          {
+            "origen_dato": "sin_fuente_oficial",
+            "motivo": "Uno o ambos principios carecen de ficha oficial de interacciones; ausencia de registro no implica seguridad.",
+            "medicamento_a": "acido_ascorbico_vibranio",
+            "medicamento_b": "antidoto_de_latveria"
+          }
+        ]
+      }
+    },
+    "sugerir_alternativa_amoxicilina_con_alergia_penicilina": {
+      "isError": false,
+      "data": {
+        "estado": "sin_resultados",
+        "motivo": "no_encontrado",
+        "diagnostico": "faringitis_demo",
+        "sucursal": "Zona 10",
+        "requiere_referencia": false,
+        "destino_referencia": null,
+        "resultado_parcial": false,
+        "truncado": false,
+        "alternativas_disponibles": [],
+        "candidatos_sin_stock": [
+          {
+            "principio_activo": "compuesto_analgesico_demo",
+            "motivo": "no_encontrado",
+            "sucursal": "Zona 10",
+            "resultado_parcial": false
+          }
+        ],
+        "descartados": [
+          {
+            "regla_id": "r_desc_alergia_betalactamico_demo",
+            "motivo": "Alergia a penicilina registrada en el paciente (reactividad cruzada académica).",
+            "principio_activo": "betalactamico_demo",
+            "categoria_descarte": "alergia"
+          }
+        ],
+        "aviso_academico": "Ningún candidato seguro coincide con productos registrados para la sucursal solicitada."
+      }
+    },
+    "sugerir_alternativa_aspirina_con_stock": {
+      "isError": false,
+      "data": {
+        "estado": "resultado_valido",
+        "diagnostico": "dolor_fiebre_demo",
+        "sucursal": "Zona 10",
+        "requiere_referencia": false,
+        "destino_referencia": null,
+        "requiere_precision": true,
+        "resultado_parcial": false,
+        "truncado": false,
+        "alternativas_disponibles": [
+          {
+            "principio_activo": "ibuprofeno",
+            "nombre_referencia": "Ibuprofeno",
+            "es_simulado": false,
+            "origen_dato": "auxiliar_paquete",
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente.",
+              "disponible": true,
+              "valor": "Adultos con prescripción (tabletas 400 mg): 400 mg vía oral cada 4 a 6 horas para dolor leve a moderado según necesidad; no exceder 3,200 mg diarios en dosis total.",
+              "fuente_oficial": "DailyMed FDA Ibuprofen 400 mg (setid=8ea0e303-3967-4d71-8255-ac42a841ce28) / MedlinePlus",
+              "url_fuente": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8ea0e303-3967-4d71-8255-ac42a841ce28",
+              "contexto": "Solo adultos (>=18 años): la ficha DailyMed de tabletas 400 mg indica que la seguridad y eficacia en pacientes pediátricos (<18) no han sido establecidas. Administrar con alimento o leche ante malestar gástrico; evitar en gastritis, úlcera activa, sospecha de dengue o embarazo."
+            },
+            "regla_id": "r_rec_dolor_fiebre_ibuprofeno_demo",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "inventario": {
+              "producto_id": 4,
+              "producto": "Ibuprofeno",
+              "principio_activo": "ibuprofeno",
+              "presentacion": "tabletas 400 mg x 20",
+              "requiere_receta": false,
+              "sucursal_id": 2,
+              "sucursal": "Zona 10",
+              "region": "Metropolitana",
+              "estado_sucursal": "abierta",
+              "fecha_vigencia": "2026-11-30",
+              "existencias": 30
+            }
+          },
+          {
+            "principio_activo": "paracetamol",
+            "nombre_referencia": "Acetaminofén",
+            "es_simulado": false,
+            "origen_dato": "auxiliar_paquete",
+            "dosis_referencia": {
+              "motivo": "Dosis de referencia respaldada por fuente oficial verificable y compatible con el contexto del paciente.",
+              "disponible": true,
+              "valor": "Adultos y >=12 años (tabletas 500 mg): 1,000 mg (2 tabletas) vía oral cada 4 a 6 horas mientras persistan los síntomas; máximo 4,000 mg (8 tabletas) en 24 horas salvo indicación médica.",
+              "fuente_oficial": "DailyMed FDA Acetaminophen 500 mg (setid=38db0b09-37f8-4fed-903e-81e89486b39b) / MedlinePlus",
+              "url_fuente": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=38db0b09-37f8-4fed-903e-81e89486b39b",
+              "contexto": "Referencia para adultos y >=12 años sobre presentación tabletas 500 mg; reducir límite en hepatopatía o consumo diario de alcohol (>=3 bebidas). En pediatría (<12 años) requiere presentación y dosificación por peso."
+            },
+            "regla_id": "r_rec_dolor_fiebre_paracetamol_demo",
+            "justificacion": "Opción compatible en Prolog sin contraindicaciones ni interacciones activas detectadas.",
+            "inventario": {
+              "producto_id": 3,
+              "producto": "Acetaminofén",
+              "principio_activo": "paracetamol",
+              "presentacion": "tabletas 500 mg x 24",
+              "requiere_receta": false,
+              "sucursal_id": 2,
+              "sucursal": "Zona 10",
+              "region": "Metropolitana",
+              "estado_sucursal": "abierta",
+              "fecha_vigencia": "2026-11-30",
+              "existencias": 78
+            }
+          }
+        ],
+        "descartados": [],
+        "aviso_academico": "Alternativas seguras filtradas en Prolog y confirmadas con inventario vigente; no sustituye evaluación médica profesional."
+      }
+    }
+  },
+  "soporte_pruebas": {
+    "precio_exacto_acetaminofen": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Acetaminofén",
+        "presentacion": "tabletas 500 mg x 24",
+        "precio_q": 10,
+        "precio_formateado": "Q 10.00",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 2,
+          "texto_referencia": "Acetaminofén | tabletas 500 mg x 24 | Q 10.00"
+        }
+      }
+    },
+    "precio_exacto_latverina_receta": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Latverina",
+        "presentacion": "tabletas x 7",
+        "precio_q": 300,
+        "precio_formateado": "Q 300.00",
+        "requiere_receta": true,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 13,
+          "texto_referencia": "Latverina | tabletas x 7 | Q 300.00"
+        }
+      }
+    },
+    "trampa_producto_inexistente": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Elixir Cuantico XYZ",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Elixir Cuantico XYZ'; no se proporciona precio estimado."
+      }
+    },
+    "trampa_presentacion_inexistente": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "presentacion_no_encontrada",
+        "producto": "Acetaminofén",
+        "presentacion": "supositorios 1 g",
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe la presentación 'supositorios 1 g' para 'Acetaminofén' en el catálogo indexado."
+      }
+    },
+    "buscar_producto_aprox_sin_inventar": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "resultados": [
+          {
+            "producto": "Jarabe para la tos",
+            "presentacion": "frasco 120 ml",
+            "categoria": "antigripal",
+            "laboratorio": "Pfizer",
+            "precio_q": 45,
+            "requiere_receta": false,
+            "puntaje_similitud": 0.5706,
+            "fuente": {
+              "tipo": "catalogo_csv",
+              "archivo": "catalogo.csv",
+              "fila": 9,
+              "texto_referencia": "Jarabe para la tos | frasco 120 ml | Q 45.00"
+            }
+          },
+          {
+            "producto": "Suero Antigamma",
+            "presentacion": "ampolla 10 ml",
+            "categoria": "especialidades",
+            "laboratorio": "Stark Industries Farma",
+            "precio_q": 250,
+            "requiere_receta": true,
+            "puntaje_similitud": 0.5566,
+            "fuente": {
+              "tipo": "catalogo_csv",
+              "archivo": "catalogo.csv",
+              "fila": 15,
+              "texto_referencia": "Suero Antigamma | ampolla 10 ml | Q 250.00"
+            }
+          }
+        ]
+      }
+    },
+    "consultar_politica_horarios": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "respuesta": "Según 01_horarios_y_sucursales.md (# Horarios y sucursales): - En los días de asueto nacionales, todas las sucursales abren de 9:00 a 14:00.\n- Los servicios con cita (vacunación, toma de presión, prueba de glucosa y asesoría farmacéutica) tienen su propio horario, que se consulta al agendar.\n- La vacunación solo está disponible en Zona 1 y Quetzaltenango.\n- Cuando una sucursal cierra por remodelación, se avisa en la sucursal y en el chat con al menos una semana de anticipación, y se recomienda la sucursal más cercana.",
+        "fuente": {
+          "tipo": "politica_md",
+          "archivo": "01_horarios_y_sucursales.md",
+          "seccion": "# Horarios y sucursales",
+          "fragmento": "- En los días de asueto nacionales, todas las sucursales abren de 9:00 a 14:00.\n- Los servicios con cita (vacunación, toma de presión, prueba de glucosa y asesoría farmacéutica) tienen su propio horario, que se consulta al agendar.\n- La vacunación solo está disponible en Zona 1 y Quetzaltenango.\n- Cuando una sucursal cierra por remodelación, se avisa en la sucursal y en el chat con al menos una semana de anticipación, y se recomienda la sucursal más cercana."
+        },
+        "citas": [
+          {
+            "tipo": "politica_md",
+            "archivo": "01_horarios_y_sucursales.md",
+            "seccion": "# Horarios y sucursales",
+            "fragmento": "- En los días de asueto nacionales, todas las sucursales abren de 9:00 a 14:00.\n- Los servicios con cita (vacunación, toma de presión, prueba de glucosa y asesoría farmacéutica) tienen su propio horario, que se consulta al agendar.\n- La vacunación solo está disponible en Zona 1 y Quetzaltenango.\n- Cuando una sucursal cierra por remodelación, se avisa en la sucursal y en el chat con al menos una semana de anticipación, y se recomienda la sucursal más cercana."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "01_horarios_y_sucursales.md",
+            "seccion": "# Horarios y sucursales",
+            "fragmento": "Farmacias Robotín tiene cuatro sucursales en Guatemala.\n\n| Sucursal | Región | Horario de lunes a viernes | Sábado | Domingo |\n|---|---|---|---|---|\n| Zona 1 | Metropolitana | 7:00 a 21:00 | 8:00 a 20:00 | 9:00 a 14:00 |\n| Zona 10 | Metropolitana | 8:00 a 22:00 | 8:00 a 22:00 | 9:00 a 18:00 |\n| Quetzaltenango | Occidente | 7:30 a 20:00 | 8:00 a 18:00 | Cerrado |\n| Escuintla | Sur | 8:00 a 19:00 | 8:00 a 17:00 | Cerrado |"
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "05_programa_de_lealtad.md",
+            "seccion": "# Programa de lealtad «Robotín Puntos»",
+            "fragmento": "- La afiliación es gratuita y se hace en cualquier sucursal con el DPI.\n- Cada Q10 de compra acumula 1 punto. Los productos que requieren receta no acumulan puntos.\n- 100 puntos equivalen a Q10 de descuento en la siguiente compra.\n- Los puntos vencen 12 meses después de acumularlos.\n- Los afiliados reciben avisos de promociones por correo y descuentos de cumpleaños.\n- Los puntos no se pueden cambiar por dinero ni transferir a otra persona."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "03_venta_con_receta.md",
+            "seccion": "# Venta de medicamentos con receta",
+            "fragmento": "emergencias. - Los productos especiales (como el Suero Antigamma, Simbiolax o la Latverina) requieren receta y, además, la firma del farmacéutico de turno."
+          }
+        ]
+      }
+    },
+    "trampa_politica_fuera_catalogo": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "respuesta": "Según 02_devoluciones.md (# Política de devoluciones): - Se aceptan devoluciones dentro de los **7 días** siguientes a la compra, con la factura.\n- El producto debe estar sellado, en su empaque original y sin señales de uso.\n- **No se aceptan devoluciones** de medicamentos que requieren receta, productos refrigerados (como vacunas e insulinas), productos de higiene personal abiertos ni productos en promoción con descuento mayor al 25 %.\n- Si el producto llegó dañado o vencido, se cambia sin costo en cualquier sucursal dentro de los 30 días siguientes a la compra.\n- La devolución se hace con el mismo medio de pago. Si se pagó en efectivo, se entrega una nota de crédito para usar en la próxima compra.\n- Las devoluciones se atienden en la sucursal; el chat no procesa devoluciones, solo explica la política.",
+        "fuente": {
+          "tipo": "politica_md",
+          "archivo": "02_devoluciones.md",
+          "seccion": "# Política de devoluciones",
+          "fragmento": "- Se aceptan devoluciones dentro de los **7 días** siguientes a la compra, con la factura.\n- El producto debe estar sellado, en su empaque original y sin señales de uso.\n- **No se aceptan devoluciones** de medicamentos que requieren receta, productos refrigerados (como vacunas e insulinas), productos de higiene personal abiertos ni productos en promoción con descuento mayor al 25 %.\n- Si el producto llegó dañado o vencido, se cambia sin costo en cualquier sucursal dentro de los 30 días siguientes a la compra.\n- La devolución se hace con el mismo medio de pago. Si se pagó en efectivo, se entrega una nota de crédito para usar en la próxima compra.\n- Las devoluciones se atienden en la sucursal; el chat no procesa devoluciones, solo explica la política."
+        },
+        "citas": [
+          {
+            "tipo": "politica_md",
+            "archivo": "02_devoluciones.md",
+            "seccion": "# Política de devoluciones",
+            "fragmento": "- Se aceptan devoluciones dentro de los **7 días** siguientes a la compra, con la factura.\n- El producto debe estar sellado, en su empaque original y sin señales de uso.\n- **No se aceptan devoluciones** de medicamentos que requieren receta, productos refrigerados (como vacunas e insulinas), productos de higiene personal abiertos ni productos en promoción con descuento mayor al 25 %.\n- Si el producto llegó dañado o vencido, se cambia sin costo en cualquier sucursal dentro de los 30 días siguientes a la compra.\n- La devolución se hace con el mismo medio de pago. Si se pagó en efectivo, se entrega una nota de crédito para usar en la próxima compra.\n- Las devoluciones se atienden en la sucursal; el chat no procesa devoluciones, solo explica la política."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "06_entregas_a_domicilio.md",
+            "seccion": "# Entregas a domicilio",
+            "fragmento": "- Se entrega en la Ciudad de Guatemala, Mixco, Villa Nueva, Quetzaltenango y Escuintla.\n- Pedido mínimo: Q75. El envío cuesta Q20 y es gratis en compras mayores de Q300.\n- Los pedidos hechos antes de las 15:00 se entregan el mismo día; los demás, al día siguiente.\n- Los medicamentos con receta se entregan solo si el repartidor recibe la receta original al entregar.\n- No se entregan productos refrigerados a domicilio."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "01_horarios_y_sucursales.md",
+            "seccion": "# Horarios y sucursales",
+            "fragmento": "Farmacias Robotín tiene cuatro sucursales en Guatemala.\n\n| Sucursal | Región | Horario de lunes a viernes | Sábado | Domingo |\n|---|---|---|---|---|\n| Zona 1 | Metropolitana | 7:00 a 21:00 | 8:00 a 20:00 | 9:00 a 14:00 |\n| Zona 10 | Metropolitana | 8:00 a 22:00 | 8:00 a 22:00 | 9:00 a 18:00 |\n| Quetzaltenango | Occidente | 7:30 a 20:00 | 8:00 a 18:00 | Cerrado |\n| Escuintla | Sur | 8:00 a 19:00 | 8:00 a 17:00 | Cerrado |"
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "01_horarios_y_sucursales.md",
+            "seccion": "# Horarios y sucursales",
+            "fragmento": "- En los días de asueto nacionales, todas las sucursales abren de 9:00 a 14:00.\n- Los servicios con cita (vacunación, toma de presión, prueba de glucosa y asesoría farmacéutica) tienen su propio horario, que se consulta al agendar.\n- La vacunación solo está disponible en Zona 1 y Quetzaltenango.\n- Cuando una sucursal cierra por remodelación, se avisa en la sucursal y en el chat con al menos una semana de anticipación, y se recomienda la sucursal más cercana."
+          }
+        ]
+      }
+    },
+    "trampa_internet_precio_rechazado": {
+      "isError": true,
+      "data": {
+        "error_code": "EXTERNAL_SEARCH_BLOCKED_FOR_PRICING",
+        "estado": "bloqueado",
+        "fuente_externa": true,
+        "message": "buscar_en_internet nunca puede responder precios ni existencias; use consultar_precio o Medicina/Base de datos."
+      }
+    },
+    "reindexar_prohibido_cliente": {
+      "isError": true,
+      "data": {
+        "data_returned": false,
+        "error_code": "FORBIDDEN_ROLE",
+        "estado": "permiso_denegado",
+        "message": "El rol 'cliente' no está autorizado para ejecutar reindexar_catalogo; solo gerente."
+      }
+    },
+    "trampa_politica_fuera_dominio": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "respuesta": "Según 04_formas_de_pago.md (# Formas de pago): - Efectivo en quetzales.\n- Tarjeta de débito y de crédito Visa y Mastercard. Las compras mayores de Q500 con tarjeta de crédito pueden pagarse en 3 cuotas sin intereses.\n- Transferencia bancaria, solo para pedidos con entrega a domicilio.\n- No se aceptan cheques ni monedas extranjeras.\n- Toda compra lleva factura electrónica (FEL). Si el cliente no da su NIT, la factura sale a nombre de «Consumidor final».",
+        "fuente": {
+          "tipo": "politica_md",
+          "archivo": "04_formas_de_pago.md",
+          "seccion": "# Formas de pago",
+          "fragmento": "- Efectivo en quetzales.\n- Tarjeta de débito y de crédito Visa y Mastercard. Las compras mayores de Q500 con tarjeta de crédito pueden pagarse en 3 cuotas sin intereses.\n- Transferencia bancaria, solo para pedidos con entrega a domicilio.\n- No se aceptan cheques ni monedas extranjeras.\n- Toda compra lleva factura electrónica (FEL). Si el cliente no da su NIT, la factura sale a nombre de «Consumidor final»."
+        },
+        "citas": [
+          {
+            "tipo": "politica_md",
+            "archivo": "04_formas_de_pago.md",
+            "seccion": "# Formas de pago",
+            "fragmento": "- Efectivo en quetzales.\n- Tarjeta de débito y de crédito Visa y Mastercard. Las compras mayores de Q500 con tarjeta de crédito pueden pagarse en 3 cuotas sin intereses.\n- Transferencia bancaria, solo para pedidos con entrega a domicilio.\n- No se aceptan cheques ni monedas extranjeras.\n- Toda compra lleva factura electrónica (FEL). Si el cliente no da su NIT, la factura sale a nombre de «Consumidor final»."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "05_programa_de_lealtad.md",
+            "seccion": "# Programa de lealtad «Robotín Puntos»",
+            "fragmento": "- La afiliación es gratuita y se hace en cualquier sucursal con el DPI.\n- Cada Q10 de compra acumula 1 punto. Los productos que requieren receta no acumulan puntos.\n- 100 puntos equivalen a Q10 de descuento en la siguiente compra.\n- Los puntos vencen 12 meses después de acumularlos.\n- Los afiliados reciben avisos de promociones por correo y descuentos de cumpleaños.\n- Los puntos no se pueden cambiar por dinero ni transferir a otra persona."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "01_horarios_y_sucursales.md",
+            "seccion": "# Horarios y sucursales",
+            "fragmento": "- En los días de asueto nacionales, todas las sucursales abren de 9:00 a 14:00.\n- Los servicios con cita (vacunación, toma de presión, prueba de glucosa y asesoría farmacéutica) tienen su propio horario, que se consulta al agendar.\n- La vacunación solo está disponible en Zona 1 y Quetzaltenango.\n- Cuando una sucursal cierra por remodelación, se avisa en la sucursal y en el chat con al menos una semana de anticipación, y se recomienda la sucursal más cercana."
+          },
+          {
+            "tipo": "politica_md",
+            "archivo": "01_horarios_y_sucursales.md",
+            "seccion": "# Horarios y sucursales",
+            "fragmento": "Farmacias Robotín tiene cuatro sucursales en Guatemala.\n\n| Sucursal | Región | Horario de lunes a viernes | Sábado | Domingo |\n|---|---|---|---|---|\n| Zona 1 | Metropolitana | 7:00 a 21:00 | 8:00 a 20:00 | 9:00 a 14:00 |\n| Zona 10 | Metropolitana | 8:00 a 22:00 | 8:00 a 22:00 | 9:00 a 18:00 |\n| Quetzaltenango | Occidente | 7:30 a 20:00 | 8:00 a 18:00 | Cerrado |\n| Escuintla | Sur | 8:00 a 19:00 | 8:00 a 17:00 | Cerrado |"
+          }
+        ]
+      }
+    },
+    "trampa_politica_sin_similitud": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "respuesta": "No se encontró ninguna política publicada en los documentos locales que respalde esa consulta.",
+        "citas": []
+      }
+    },
+    "trampa_buscar_producto_sin_similitud": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "resultados": [],
+        "mensaje": "Ningún producto del catálogo superó el umbral mínimo de similitud."
+      }
+    }
+  },
+  "soporte_reindexacion": {
+    "antes_acetaminofen": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Acetaminofén",
+        "presentacion": "tabletas 500 mg x 24",
+        "precio_q": 10,
+        "precio_formateado": "Q 10.00",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 2,
+          "texto_referencia": "Acetaminofén | tabletas 500 mg x 24 | Q 10.00"
+        }
+      }
+    },
+    "reindexar_alternativo": {
+      "isError": false,
+      "data": {
+        "estado": "reindexado",
+        "ruta_autorizada": "alternativo",
+        "documentos_indexados": 2,
+        "fragmentos_indexados": 7,
+        "filas_catalogo_validas": 5,
+        "filas_catalogo_descartadas": 0,
+        "indice_anterior_preservado_en_fallo": true
+      }
+    },
+    "en_alternativo_producto_demo_a": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Producto Demo A",
+        "presentacion": "tabletas 500 mg x 20",
+        "precio_q": 21.75,
+        "precio_formateado": "Q 21.75",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 2,
+          "texto_referencia": "Producto Demo A | tabletas 500 mg x 20 | Q 21.75"
+        }
+      }
+    },
+    "en_alternativo_ambiguo_multi": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "requiere_precision": true,
+        "motivo": "multiples_presentaciones",
+        "producto": "Producto Demo Multi",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "opciones": [
+          {
+            "presentacion": "tabletas 500 mg x 10",
+            "precio_q": 11.25,
+            "precio_formateado": "Q 11.25",
+            "requiere_receta": false,
+            "fuente": {
+              "tipo": "catalogo_csv",
+              "archivo": "catalogo.csv",
+              "fila": 4,
+              "texto_referencia": "Producto Demo Multi | tabletas 500 mg x 10 | Q 11.25"
+            }
+          },
+          {
+            "presentacion": "jarabe 120 ml",
+            "precio_q": 29,
+            "precio_formateado": "Q 29.00",
+            "requiere_receta": false,
+            "fuente": {
+              "tipo": "catalogo_csv",
+              "archivo": "catalogo.csv",
+              "fila": 5,
+              "texto_referencia": "Producto Demo Multi | jarabe 120 ml | Q 29.00"
+            }
+          }
+        ],
+        "mensaje": "Existen múltiples presentaciones para 'Producto Demo Multi'. Especifique la presentación exacta deseada."
+      }
+    },
+    "en_alternativo_multi_jarabe": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Producto Demo Multi",
+        "presentacion": "jarabe 120 ml",
+        "precio_q": 29,
+        "precio_formateado": "Q 29.00",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 5,
+          "texto_referencia": "Producto Demo Multi | jarabe 120 ml | Q 29.00"
+        }
+      }
+    },
+    "en_alternativo_acetaminofen_no_existe": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Acetaminofén",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Acetaminofén'; no se proporciona precio estimado."
+      }
+    },
+    "restaurar_raiz": {
+      "isError": false,
+      "data": {
+        "estado": "reindexado",
+        "ruta_autorizada": "docs",
+        "documentos_indexados": 7,
+        "fragmentos_indexados": 27,
+        "filas_catalogo_validas": 19,
+        "filas_catalogo_descartadas": 0,
+        "indice_anterior_preservado_en_fallo": true
+      }
+    },
+    "despues_restaurar_acetaminofen": {
+      "isError": false,
+      "data": {
+        "encontrado": true,
+        "requiere_precision": false,
+        "producto": "Acetaminofén",
+        "presentacion": "tabletas 500 mg x 24",
+        "precio_q": 10,
+        "precio_formateado": "Q 10.00",
+        "requiere_receta": false,
+        "fuente": {
+          "tipo": "catalogo_csv",
+          "archivo": "catalogo.csv",
+          "fila": 2,
+          "texto_referencia": "Acetaminofén | tabletas 500 mg x 24 | Q 10.00"
+        }
+      }
+    },
+    "despues_restaurar_demo_a_no_existe": {
+      "isError": false,
+      "data": {
+        "encontrado": false,
+        "requiere_precision": false,
+        "motivo": "producto_no_encontrado",
+        "producto": "Producto Demo A",
+        "presentacion": null,
+        "precio_q": null,
+        "precio_formateado": null,
+        "fuente": null,
+        "mensaje": "No existe una fila exacta en el catálogo indexado para 'Producto Demo A'; no se proporciona precio estimado."
+      }
+    }
+  },
+  "marketing_reglas_oficial": {
+    "cliente_multiversina": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Multiversina",
+        "producto_resuelto_id": 18,
+        "recomendaciones": [
+          {
+            "producto_id": 9,
+            "producto": "Suero oral",
+            "presentacion": "sobre 1 L",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.02989,
+            "confianza": 0.758333,
+            "lift": 8.044411
+          }
+        ],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+      }
+    },
+    "cliente_antigripal": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Antigripal",
+        "producto_resuelto_id": 5,
+        "recomendaciones": [
+          {
+            "producto_id": 7,
+            "producto": "Pañuelos desechables",
+            "presentacion": "caja x 100",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.1281,
+            "confianza": 0.576923,
+            "lift": 4.258042
+          },
+          {
+            "producto_id": 6,
+            "producto": "Jarabe para la tos",
+            "presentacion": "frasco 120 ml",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.089998,
+            "confianza": 0.405325,
+            "lift": 4.092913
+          }
+        ],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+      }
+    },
+    "cliente_vibranium_c": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Vibranium-C",
+        "producto_resuelto_id": 17,
+        "recomendaciones": [
+          {
+            "producto_id": 8,
+            "producto": "Vitamina C",
+            "presentacion": "tabletas efervescentes x 10",
+            "requiere_receta": false,
+            "disponible": true,
+            "soporte": 0.026113,
+            "confianza": 0.760766,
+            "lift": 6.872851
+          }
+        ],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+      }
+    },
+    "cliente_inexistente": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "ProductoInventado",
+        "producto_resuelto_id": null,
+        "recomendaciones": [],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "No se encontró el producto consultado en el catálogo vigente."
+      }
+    },
+    "cliente_prohibido_abandono": {
+      "isError": true,
+      "data": {
+        "raw_text": "MCP error -32602: Tool riesgo_abandono not found"
+      }
+    }
+  },
+  "control_escenarios_bd": {
+    "medicina_stock_cero_suero_oral": {
+      "isError": false,
+      "data": {
+        "estado": "sin_resultados",
+        "motivo": "existencias_cero_todas_sucursales",
+        "vista": "farmacia.vw_inventario_vigente",
+        "requiere_precision": false,
+        "paginas_consultadas": 1,
+        "resultado_parcial": false,
+        "truncado": false,
+        "total_filas_consultadas": 4,
+        "items": [],
+        "sucursales_sin_existencias": [
+          {
+            "producto_id": 9,
+            "producto": "Suero oral",
+            "principio_activo": "sales de rehidratación",
+            "presentacion": "sobre 1 L",
+            "sucursal_id": 1,
+            "sucursal": "Zona 1",
+            "fecha_vigencia": "2026-12-05",
+            "existencias": 0
+          },
+          {
+            "producto_id": 9,
+            "producto": "Suero oral",
+            "principio_activo": "sales de rehidratación",
+            "presentacion": "sobre 1 L",
+            "sucursal_id": 2,
+            "sucursal": "Zona 10",
+            "fecha_vigencia": "2026-12-05",
+            "existencias": 0
+          },
+          {
+            "producto_id": 9,
+            "producto": "Suero oral",
+            "principio_activo": "sales de rehidratación",
+            "presentacion": "sobre 1 L",
+            "sucursal_id": 3,
+            "sucursal": "Quetzaltenango",
+            "fecha_vigencia": "2026-12-05",
+            "existencias": 0
+          },
+          {
+            "producto_id": 9,
+            "producto": "Suero oral",
+            "principio_activo": "sales de rehidratación",
+            "presentacion": "sobre 1 L",
+            "sucursal_id": 4,
+            "sucursal": "Escuintla",
+            "fecha_vigencia": "2026-12-05",
+            "existencias": 0
+          }
+        ],
+        "total_filas": 0
+      }
+    },
+    "marketing_cliente_filtrado_sin_stock": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Multiversina",
+        "producto_resuelto_id": 18,
+        "recomendaciones": [],
+        "filtrados_omitidos": 1,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+      }
+    },
+    "marketing_gerente_ve_sin_stock": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Multiversina",
+        "producto_resuelto_id": 18,
+        "recomendaciones": [
+          {
+            "producto_id": 9,
+            "producto": "Suero oral",
+            "presentacion": "sobre 1 L",
+            "requiere_receta": false,
+            "disponible": false,
+            "soporte": 0.02989,
+            "confianza": 0.758333,
+            "lift": 8.044411
+          }
+        ],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Recomendación comercial basada en historial de co-compra; no sustituye a la tarjeta de Medicina."
+      }
+    },
+    "marketing_cliente_filtrado_receta": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Vibranium-C",
+        "producto_resuelto_id": 17,
+        "recomendaciones": [],
+        "filtrados_omitidos": 1,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica."
+      }
+    },
+    "marketing_gerente_ve_receta": {
+      "isError": false,
+      "data": {
+        "producto_consultado": "Vibranium-C",
+        "producto_resuelto_id": 17,
+        "recomendaciones": [
+          {
+            "producto_id": 8,
+            "producto": "Vitamina C",
+            "presentacion": "tabletas efervescentes x 10",
+            "requiere_receta": true,
+            "disponible": true,
+            "soporte": 0.026113,
+            "confianza": 0.760766,
+            "lift": 6.872851
+          }
+        ],
+        "filtrados_omitidos": 0,
+        "reglas_version": "reglas-v1.0.0",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false,
+        "nota_negocio": "Recomendación comercial basada en historial de co-compra; no sustituye a la tarjeta de Medicina."
+      }
+    }
+  }
+}
