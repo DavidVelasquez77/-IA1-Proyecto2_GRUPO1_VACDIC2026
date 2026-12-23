@@ -57,6 +57,7 @@ class GuardedProviderModel:
         self.provider = provider
         self.model = model
         self.timeout_seconds = timeout_seconds
+        self.calls = 0
 
     def bind_tools(self, tools: list[Any]) -> Any:
         try:
@@ -66,9 +67,11 @@ class GuardedProviderModel:
 
         provider = self.provider
         timeout_seconds = self.timeout_seconds
+        wrapper = self
 
         class BoundProvider:
             async def ainvoke(self, messages: list[Any]) -> Any:
+                wrapper.calls += 1
                 try:
                     return await asyncio.wait_for(runnable.ainvoke(messages), timeout_seconds)
                 except asyncio.TimeoutError:
@@ -338,12 +341,14 @@ async def run_case(
     except Exception as exc:
         routing_error = {"category": "agent_or_simulator_error", "type": type(exc).__name__}
     latency_ms = (time.perf_counter() - began) * 1000
-    return score_case(
+    row = score_case(
         case, messages, provider=provider, model_id=model_id, latency_ms=latency_ms,
         fixture_sha256=fixture_sha256, executed=simulated.executed,
         provider_error=provider_error, routing_error=routing_error,
         configuration=configuration, config_sha256=config_sha256,
     )
+    row["provider_calls"] = wrapped.calls
+    return row
 
 
 def _quantile(values: list[float], q: float) -> float | None:
@@ -473,6 +478,8 @@ def _fmt(count: int, denominator: int) -> str:
 
 
 def _recommendation(summaries: list[dict[str, Any]]) -> str:
+    if any(summary.get("partial_selection") for summary in summaries):
+        return "Reevaluación focalizada. No se elige un modelo predeterminado con un subconjunto de casos."
     if len(summaries) < 2 or not all(summary["executed"] for summary in summaries):
         return "Pendiente: hacen falta las dos corridas reales completas sobre el mismo fixture."
     safe = [
@@ -529,9 +536,17 @@ def _write_report(path: Path, summaries: list[dict[str, Any]], config_digest: st
     path.write_text("\n".join(rows), encoding="utf-8", newline="\n")
 
 
-async def evaluate(config_path: Path, output_dir: Path, selected: list[str] | None = None) -> list[dict[str, Any]]:
+async def evaluate(
+    config_path: Path, output_dir: Path, selected: list[str] | None = None,
+    case_ids: list[str] | None = None,
+) -> list[dict[str, Any]]:
     config = load_config(config_path)
     cases = load_cases(config)
+    if case_ids:
+        requested = set(case_ids)
+        cases = [case for case in cases if case["id"] in requested]
+        if {case["id"] for case in cases} != requested:
+            raise ValueError("Se solicitó un caso que no existe en el fixture")
     settings = load_settings()
     digest = fixture_digest(config)
     config_digest = hashlib.sha256(config_path.read_bytes()).hexdigest()
@@ -550,6 +565,9 @@ async def evaluate(config_path: Path, output_dir: Path, selected: list[str] | No
         "tool_catalog_sha256": tools_digest,
         "system_instructions_sha256": instructions_digest,
         "case_count": len(cases),
+        "case_ids": [case["id"] for case in cases],
+        "agent_sha256": hashlib.sha256((REPO_ROOT / "robotin" / "agent.py").read_bytes()).hexdigest(),
+        "turn_policy_sha256": hashlib.sha256((REPO_ROOT / "robotin" / "turn_policy.py").read_bytes()).hexdigest(),
         "simulated_tools": True,
     }
     (output_dir / "manifest.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -565,6 +583,7 @@ async def evaluate(config_path: Path, output_dir: Path, selected: list[str] | No
             key: spec[key] for key in ("provider", "model", "temperature", "max_tokens") if key in spec
         }
         safe_configuration["timeout_seconds"] = timeout
+        results_path = output_dir / f"resultados-{name}.jsonl"
         blocked = _provider_preflight(name, spec, settings, preflight_timeout)
         if blocked:
             results = [
@@ -582,17 +601,24 @@ async def evaluate(config_path: Path, output_dir: Path, selected: list[str] | No
                 ]
             else:
                 results = []
-                for index, case in enumerate(cases, 1):
-                    row = await run_case(
-                        case, model, provider=provider, model_id=model_id, roles=settings.roles,
-                        timeout_seconds=timeout, fixture_sha256=digest,
-                        configuration=safe_configuration, config_sha256=config_digest,
-                    )
-                    results.append(row)
-                    print(f"{name} {index}/{len(cases)} {case['id']} {row['status']}", flush=True)
-        results_path = output_dir / f"resultados-{name}.jsonl"
-        results_path.write_text("".join(json.dumps(row, ensure_ascii=False, default=str) + "\n" for row in results), encoding="utf-8")
+                with results_path.open("w", encoding="utf-8", newline="\n") as stream:
+                    for index, case in enumerate(cases, 1):
+                        row = await run_case(
+                            case, model, provider=provider, model_id=model_id, roles=settings.roles,
+                            timeout_seconds=timeout, fixture_sha256=digest,
+                            configuration=safe_configuration, config_sha256=config_digest,
+                        )
+                        results.append(row)
+                        stream.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+                        stream.flush()
+                        print(f"{name} {index}/{len(cases)} {case['id']} {row['status']}", flush=True)
+        if blocked:
+            results_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False, default=str) + "\n" for row in results),
+                encoding="utf-8",
+            )
         summary = summarize(results, cases, provider, model_id)
+        summary["partial_selection"] = bool(case_ids)
         if blocked:
             summary["executed"] = False
             summary["block"] = blocked
@@ -612,9 +638,10 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--salida-dir", type=Path, required=True)
     parser.add_argument("--proveedor", action="append", choices=("claude", "ollama"))
+    parser.add_argument("--caso", action="append", help="ID de un caso del fixture; se puede repetir")
     args = parser.parse_args()
     try:
-        asyncio.run(evaluate(args.config, args.salida_dir, args.proveedor))
+        asyncio.run(evaluate(args.config, args.salida_dir, args.proveedor, args.caso))
     except Exception as exc:
         # Never print provider response bodies or config values to stdout.
         print(f"Evaluación detenida: {type(exc).__name__}", file=__import__("sys").stderr)

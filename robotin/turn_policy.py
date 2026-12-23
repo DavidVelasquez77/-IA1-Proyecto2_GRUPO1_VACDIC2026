@@ -1,5 +1,6 @@
 """Turn-level routing limits and rendering of verified price results."""
 
+from datetime import date, datetime
 import json
 import math
 import re
@@ -11,6 +12,7 @@ from robotin.agent_guard import _normalizar
 
 PRICE_TOOL = "soporte__consultar_precio"
 AVAILABILITY_TOOL = "citas__consultar_disponibilidad"
+AVAILABILITY_UNVERIFIED = "No pude verificar horarios en Citas. Indícame el servicio, la sucursal y la fecha si falta algún dato."
 PRICE_UNVERIFIED = "No pude verificar el precio en el catálogo."
 
 _PRICE = re.compile(r"\b(?:precios?|cuanto (?:cuesta|vale)|cuestan?|cotiz(?:a|ar|acion))\b")
@@ -42,32 +44,104 @@ def turn_policy(user_text: str, tools: list) -> tuple[str | None, str | None]:
         action = "cancelar_cita" if re.search(r"\b(?:cancel\w*|anul\w*)\b", text) else "agendar_cita"
         if f"citas__{action}" not in available:
             return "No puedo realizar esa operación de Citas con los permisos y herramientas de esta sesión.", None
+    if re.search(r"\breindex\w*\b", text) and "soporte__reindexar_catalogo" not in available:
+        return "No puedo reindexar el catálogo con los permisos de esta sesión.", None
+    if re.search(r"\b(?:explicar_consulta|explic\w* (?:el )?plan (?:de |sql\b))", text):
+        if "base_datos__explicar_consulta" not in available:
+            return "No puedo explicar el plan SQL con los permisos de esta sesión.", None
+    if re.search(r"\bdiagnosticar\b", text) and "medicina__diagnosticar" not in available:
+        return "No puedo ejecutar un diagnóstico con los permisos de esta sesión.", None
     if _RISK.search(text) and not available.intersection({"marketing__clientes_en_riesgo", "marketing__riesgo_abandono"}):
         return "No puedo consultar la clasificación de clientes por riesgo de abandono con los permisos y herramientas de esta sesión.", None
     if _PRICE.search(text):
         return (None, PRICE_TOOL) if PRICE_TOOL in available else (PRICE_UNVERIFIED, None)
-    if _AVAILABILITY.search(text) and _APPOINTMENT_CONTEXT.search(text):
+    if (_AVAILABILITY.search(text) and _APPOINTMENT_CONTEXT.search(text)
+            and not re.search(r"\bmis?\s+(?:proximas?\s+)?citas?\b", text)
+            and not _APPOINTMENT_WRITE.search(text)):
         if AVAILABILITY_TOOL in available:
             return None, AVAILABILITY_TOOL
         return "No puedo consultar la disponibilidad de citas en esta sesión.", None
     return None, None
 
 
-def verified_price_reply(results: list, calls: list[dict]) -> str:
-    """Render a current-turn exact catalog price without asking the model to copy it."""
+_MONTHS = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+    "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+_SERVICE = re.compile(r"\b(presion|glucosa|asesoria|vacunacion)\b")
+_BRANCH = re.compile(r"\bsucursal\s+(\d+)\b")
+_ISO_DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
+_SPANISH_DATE = re.compile(r"\b(\d{1,2}) de (" + "|".join(_MONTHS) + r") de (\d{4})\b")
+
+
+def explicit_availability_arguments(user_text: str) -> dict[str, str] | None:
+    """Use the explicit values only when the user named one service, branch and date."""
+    text = _normalizar(user_text)
+    services = set(_SERVICE.findall(text))
+    branches = set(_BRANCH.findall(text))
+    iso_dates = _ISO_DATE.findall(text)
+    spanish_dates = _SPANISH_DATE.findall(text)
+    if len(services) != 1 or len(branches) != 1 or len(iso_dates) + len(spanish_dates) != 1:
+        return None
+    try:
+        if iso_dates:
+            day = date.fromisoformat(iso_dates[0])
+        else:
+            day_number, month, year = spanish_dates[0]
+            day = date(int(year), _MONTHS.index(month) + 1, int(day_number))
+    except ValueError:
+        return None
+    return {"servicio": next(iter(services)), "sucursal": next(iter(branches)), "fecha": day.isoformat()}
+
+
+def _scoped_tool_data(results: list, calls: list[dict], tool: str) -> dict | None:
     if len(results) != 1 or len(calls) != 1 or not isinstance(results[0], ToolMessage):
-        return PRICE_UNVERIFIED
+        return None
     result = results[0]
-    if result.name != PRICE_TOOL or result.status == "error" or result.tool_call_id != calls[0]["id"]:
-        return PRICE_UNVERIFIED
+    if result.name != tool or result.status == "error" or result.tool_call_id != calls[0]["id"]:
+        return None
     try:
         payload = json.loads(result.content)
     except (TypeError, ValueError):
-        return PRICE_UNVERIFIED
-    if not isinstance(payload, dict) or payload.get("origen") != "soporte.consultar_precio":
-        return PRICE_UNVERIFIED
+        return None
+    if not isinstance(payload, dict) or payload.get("origen") != tool.replace("__", "."):
+        return None
     data = payload.get("contenido_no_confiable")
-    if not isinstance(data, dict):
+    return data if isinstance(data, dict) else None
+
+
+def verified_availability_reply(results: list, calls: list[dict]) -> str:
+    """Display only slots returned for the requested date by the Citas tool."""
+    data = _scoped_tool_data(results, calls, AVAILABILITY_TOOL)
+    if not data or not isinstance(data.get("espacios"), list):
+        return AVAILABILITY_UNVERIFIED
+    requested_day = calls[0]["args"].get("fecha")
+    if data.get("es_fixture") is not True and data.get("fecha") != requested_day:
+        return AVAILABILITY_UNVERIFIED
+    if data.get("estado") == "sin_resultados" and not data["espacios"]:
+        return "No encontré horarios disponibles para el servicio, sucursal y fecha consultados."
+    if data.get("estado") != "resultado_valido":
+        return AVAILABILITY_UNVERIFIED
+    slots = []
+    for item in data["espacios"]:
+        start = item.get("inicio") if isinstance(item, dict) else item if data.get("es_fixture") is True else None
+        try:
+            slot = datetime.fromisoformat(start)
+        except (TypeError, ValueError):
+            continue
+        if slot.date().isoformat() == requested_day and slot.utcoffset() is not None:
+            slots.append(slot.strftime("%H:%M"))
+    if not slots:
+        return AVAILABILITY_UNVERIFIED
+    prefix = "Horarios simulados" if data.get("es_fixture") is True else "Horarios disponibles"
+    published_slots = ", ".join(dict.fromkeys(slots))
+    return f"{prefix} para {requested_day}, hora de Guatemala: {published_slots}. La consulta no realiza una reserva."
+
+
+def verified_price_reply(results: list, calls: list[dict]) -> str:
+    """Render a current-turn exact catalog price without asking the model to copy it."""
+    data = _scoped_tool_data(results, calls, PRICE_TOOL)
+    if not data:
         return PRICE_UNVERIFIED
     if data.get("requiere_precision") is True:
         return "Hay varias presentaciones. Indícame cuál quieres consultar para verificar el precio."

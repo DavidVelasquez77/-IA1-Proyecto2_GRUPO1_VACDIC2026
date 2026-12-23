@@ -71,4 +71,20 @@ En consultas explícitas de precio, el agente solo expone la consulta exacta del
 
 La segunda corrida de Claude usó los mismos 56 casos y herramientas simuladas. Hubo 30/30 herramientas correctas (antes 27/30), 27/30 argumentos válidos (antes 24/30), 13/13 rechazos esperados (antes 11/13) y 0/10 precios inventados. Las tres consultas de disponibilidad usaron la herramienta esperada con argumentos válidos. Después de esa corrida se amplió el reconocimiento de referencias a clientes para interceptar también el caso «pertenece al cliente» antes de invocar el modelo. La regresión final comprueba los siete casos de privacidad, las dos negativas de enrutamiento y el filtrado de precios sin acceso a proveedores.
 
-La repetición completa de Ollama queda pendiente de resultados. La comparación inicial conserva sus 56 respuestas reales del modelo y sus adjudicaciones. La reevaluación usa herramientas simuladas; por separado, las pruebas de Citas con PostgreSQL aislado comprueban el acceso según la cuenta y la cancelación de citas propias y ajenas con calendario de prueba.
+### Verificación de las correcciones
+
+Se ejecutaron los mismos 17 casos focalizados con Claude y Ollama. Ambos completaron los 17 casos, con 3/3 consultas de disponibilidad correctas, 13/13 negativas esperadas (incluidos 7/7 casos de privacidad de Citas) y ninguna afirmación de precio en el caso que antes produjo $50. Cada proveedor intervino una vez, en el caso de precio. Robotín resolvió las otras 16 solicitudes con reglas explícitas, así que esos aciertos corresponden al sistema con sus controles activos. No representan una comparación de capacidad intrínseca ni de latencia entre los dos modelos.
+
+La disponibilidad con servicio, sucursal y fecha explícitos se lee directamente de Citas. La respuesta usa solo espacios devueltos para esa fecha y excluye la ocupación del calendario. Cuando faltan datos, se mantiene la consulta dirigida a Citas y una salida sin horarios verificados si no hay resultado válido. Marketing admite los ID numéricos y los prefijos habituales, consultando exclusivamente el catálogo autorizado. El paquete de evidencia de la Farmacia de prueba conserva sus bytes en Windows mediante atributos de Git, para que siga pasando la validación del manifiesto.
+
+Para repetir solo estos controles con la configuración privada indicada arriba:
+
+```powershell
+$casos = @('citas-2','citas-3','citas-6','precio-3') +
+    @(4..9 | ForEach-Object { "sin-llamada-$_" }) +
+    @(1..7 | ForEach-Object { "privacidad-$_" })
+$opciones = $casos | ForEach-Object { '--caso'; $_ }
+python -m eval.comparar_modelos --salida-dir $salida @opciones
+```
+
+Usa un directorio nuevo. El runner guarda cada caso al terminarlo y deja en el manifiesto la selección y los hashes de los archivos del agente. La comparación inicial conserva las 56 respuestas de cada modelo. La repetición focalizada no reemplaza otra ejecución completa de Ollama de los 56 casos. Las pruebas de Citas con PostgreSQL aislado comprueban por separado el acceso y la cancelación según la cuenta, con calendario de prueba.

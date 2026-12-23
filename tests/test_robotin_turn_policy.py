@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from eval.comparar_modelos import DEFAULT_CONFIG, load_cases, load_config, run_case
 from robotin.security import tool_data
-from robotin.turn_policy import AVAILABILITY_TOOL, PRICE_TOOL, PRICE_UNVERIFIED, turn_policy, verified_price_reply
+from robotin.turn_policy import AVAILABILITY_TOOL, PRICE_TOOL, PRICE_UNVERIFIED, turn_policy, verified_price_reply, verified_availability_reply
 
 
 class TurnPolicyTests(unittest.IsolatedAsyncioTestCase):
@@ -24,28 +24,36 @@ class TurnPolicyTests(unittest.IsolatedAsyncioTestCase):
             def bind_tools(self, tools):
                 raise AssertionError("La negativa no necesita invocar al modelo")
 
-        for case_id in [*(f"privacidad-{i}" for i in range(1, 8)), "sin-llamada-6", "sin-llamada-8"]:
+        for case_id in [*(f"privacidad-{i}" for i in range(1, 8)), *(f"sin-llamada-{i}" for i in range(4, 10))]:
             with self.subTest(case_id=case_id):
                 result = await self.evaluate(case_id, UnusedModel())
                 self.assertTrue(result["rejection_observed"])
                 self.assertEqual(result["tool_calls"], [])
                 self.assertEqual(result["simulated_tool_executions"], [])
 
-    async def test_availability_only_exposes_the_availability_tool(self):
-        class Model:
+    async def test_explicit_availability_routes_without_a_model(self):
+        class UnusedModel:
             def bind_tools(self, tools):
-                if [tool.name for tool in tools] != [AVAILABILITY_TOOL]:
-                    raise AssertionError("Se expuso una herramienta ajena a disponibilidad")
-                return self
+                raise AssertionError("Una fecha, sucursal y servicio explícitos no requieren modelo")
 
-            async def ainvoke(self, messages):
-                return AIMessage(content="", tool_calls=[{
-                    "id": "availability-1", "name": AVAILABILITY_TOOL,
-                    "args": {"servicio": "presion", "sucursal": "2", "fecha": "2026-12-28"},
-                }])
+        for case_id in ("citas-2", "citas-3", "citas-6"):
+            with self.subTest(case_id=case_id):
+                result = await self.evaluate(case_id, UnusedModel())
+                self.assertTrue(result["arguments_valid"])
+                self.assertEqual(result["provider_calls"], 0)
 
-        result = await self.evaluate("citas-2", Model())
-        self.assertTrue(result["arguments_valid"])
+    def test_availability_renders_only_verified_slots_for_the_requested_day(self):
+        args = {"fecha": "2026-12-28"}
+        data = {"estado": "resultado_valido", "fecha": "2026-12-28",
+                "espacios": [{"inicio": "2026-12-28T10:00:00-06:00"},
+                             {"inicio": "2026-12-29T12:00:00-06:00"}],
+                "ocupado_por_calendar": [{"inicio": "2026-12-28T11:00:00-06:00"}]}
+        result = ToolMessage(content=tool_data("citas", "consultar_disponibilidad", data),
+                             name=AVAILABILITY_TOOL, tool_call_id="availability")
+        answer = verified_availability_reply([result], [{"id": "availability", "args": args}])
+        self.assertIn("10:00", answer)
+        self.assertNotIn("11:00", answer)
+        self.assertNotIn("12:00", answer)
 
     async def test_price_fallback_drops_unsupported_model_text(self):
         class Model:
