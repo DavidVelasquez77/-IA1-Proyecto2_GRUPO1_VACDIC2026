@@ -242,3 +242,77 @@ Si una pregunta pide datos fuera de las vistas del rol, la consulta se rechaza. 
 ![Base de datos en MCP Inspector](evidencias/inspector/base-datos.png)
 
 La matriz de permisos y la carga de una segunda instancia están en [`docs/qa/matriz-permisos-y-qa.md`](qa/matriz-permisos-y-qa.md) y [`docs/qa/farmacia-segunda-instancia.md`](qa/farmacia-segunda-instancia.md).
+
+## 10. Ejecutar el pipeline con una base nueva
+
+El pipeline limpia los datos y genera los artefactos de análisis fuera del chat. Lo usa quien opera el sistema, no el cliente. Para cambiar de base solo se cambia la configuración; no hace falta tocar código.
+
+**Entradas.**
+
+* La base PostgreSQL de Farmacia, indicada en la variable `FASE2_DATABASE_URL` con el usuario de solo lectura `robotin_gerente`. Nunca se escribe en un archivo.
+* La carpeta con los CSV de práctica del paquete (`origen.practica.directorio`), para el reporte de calidad.
+
+**Pasos.** Desde la raíz del repositorio:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-fase2.txt -r requirements-abandono.txt
+export PATH="$PWD/.venv/bin:$PATH"
+export FASE2_DATABASE_URL='postgresql://robotin_gerente:<clave>@<host>:<puerto>/farmacia'
+python -m fase2.pipeline --config fase2/config.integrado.example.yaml --validar          # solo revisa configuración y fuentes
+python -m fase2.pipeline --config fase2/config.integrado.example.yaml --run-id corrida-001
+```
+
+**Cambiar a otra base o a otro corte.** Apunte `FASE2_DATABASE_URL` a la otra base. Para otro corte o para otros CSV, copie la configuración y cambie `fecha_corte` y `origen.practica.directorio`.
+
+**Dónde quedan los resultados.** Cada corrida crea `salidas/fase2/<run_id>/`:
+
+| Ruta | Contenido |
+| --- | --- |
+| `run.json` | Estado, etapas con su duración, etapa fallida si la hubo, corte y entradas usadas, sin contraseñas. |
+| `logs/<etapa>.log` | Salida de cada etapa. |
+| `limpieza/reporte_calidad.md` | Qué se conservó, corrigió, descartó o quedó en cuarentena, con su motivo. |
+| `compras/` | Una orden CSV por proveedor y `sin_correspondencia.csv` con las series que no se pudieron calcular y por qué. |
+| `paquete/models/` | `manifest.json`, `abandono/` y `reglas/` para Marketing, con `run_id`, corte y SHA-256. Solo existe si todo terminó bien. |
+| `paquete/reportes/` | Reportes de calidad y de pronóstico e `indice.json` con sus huellas SHA-256. |
+
+**Verificar la corrida.** El `run_id` de `run.json`, el de `paquete/models/manifest.json` y el de `paquete/reportes/indice.json` deben coincidir, y `es_fixture` debe ser `false`. Ese identificador, con el corte, es el que se entrega a Diego para activar los modelos en Marketing (sección 8).
+
+**Si algo falla.** El código de salida indica qué pasó: `2` configuración inválida, `3` base o carpeta inaccesible, `4` falló una etapa y `5` falta una salida o no cumple su contrato. `run.json` nombra la etapa que falló y en ese caso no se publica paquete.
+
+**Tiempos de referencia.** En un ambiente limpio (clon y venv nuevos, Farmacia recién cargada) la corrida completa terminó en 31.4 s: limpieza 1.6 s, pronóstico 22.5 s, compras 0.3 s, reglas 0.5 s y abandono 6.3 s. Contra la Farmacia de PC2 (`pc2-final-002`) tardó unos 35 s. Compras no genera órdenes mientras la configuración no dé por verificado el inventario (`inventario_disponibilidad_verificada: false`): cada serie queda en `sin_correspondencia.csv` con su motivo.
+
+La guía técnica completa está en [`fase2/README.md`](../fase2/README.md).
+
+## 11. Cerrar sesión
+
+Pulse **Cerrar sesión** en la barra lateral. El historial de texto permitido puede recuperarse al volver a entrar con la misma identidad. Los contenidos de herramientas y recursos quedan excluidos de la memoria persistente según la política documentada en [Robotín](../robotin/README.md).
+
+## 12. Evidencias y QA
+
+| Tema | Evidencia |
+| --- | --- |
+| Interfaz de Robotín por rol | [`evidencias/robotin-ui/`](evidencias/robotin-ui/) |
+| MCP Inspector de las cinco tarjetas | [`evidencias/fase1-inspector.md`](evidencias/fase1-inspector.md) y [`evidencias/inspector/`](evidencias/inspector/) |
+| Evaluación del agente y preguntas trampa | [`evidencias/fase1-evaluacion.md`](evidencias/fase1-evaluacion.md) |
+| Citas desde cero, aislamiento y pipeline limpio (#26) | [`qa/citas-y-pipeline-limpio.md`](qa/citas-y-pipeline-limpio.md) |
+| Carga, roles y modelos (#25) | [`qa/farmacia-segunda-instancia.md`](qa/farmacia-segunda-instancia.md), [`qa/matriz-permisos-y-qa.md`](qa/matriz-permisos-y-qa.md) y [`qa/inspector-comandos.md`](qa/inspector-comandos.md) |
+| Cambio de versión de modelos y tiempos | [`qa/cambio-versiones-y-tiempos.md`](qa/cambio-versiones-y-tiempos.md) |
+| Invitaciones reales de Citas con OAuth | [`../servers/citas/evidencias/oauth-prueba-real.md`](../servers/citas/evidencias/oauth-prueba-real.md) |
+| Corrida del pipeline entregada a Marketing | [`../fase2/docs/evidencias/corrida-pc2/`](../fase2/docs/evidencias/corrida-pc2/) |
+| Activación real en Marketing | [`../servers/marketing/evidencias/`](../servers/marketing/evidencias/) |
+
+Para la parte técnica (despliegue por PC, puertos y contratos) consulte el [manual técnico](manual-tecnico.md).
+
+## 13. Verificación de este manual
+
+Los flujos de Citas, MCP Inspector y pipeline se repitieron desde un entorno de prueba limpio el 23 de diciembre de 2026, siguiendo este manual y las guías que enlaza (#26):
+
+* **Citas:** instancia nueva sin citas previas. Se repitieron la consulta de servicios y horarios, la reserva, los traslapes, la cancelación propia, el intento sobre una cita ajena y los rechazos por rol: 26 de 26 casos dieron lo que describe la sección 5.
+* **Pipeline:** clon y venv nuevos y otra base, cambiando solo `FASE2_DATABASE_URL`. Código `0` en 31.4 s y artefactos iguales a los entregados a Marketing, salvo el `run_id`.
+
+Correcciones hechas al seguirlo:
+
+* Los ejemplos de Citas usaban nombres de prueba («Sucursal Demo Centro», toma de presión de 15 minutos). Se cambiaron por los del paquete oficial: sucursales Zona 1, Zona 10, Quetzaltenango y Escuintla, y toma de presión de 10 minutos con cancelación hasta 1 hora antes.
+* Se agregó el mensaje que aparece al cancelar una cita ya cancelada y la regla de traslape (otra sucursal o una cita contigua sí se admiten).
+* La sección del pipeline solo remitía a la guía técnica. Ahora incluye la instalación, la validación previa, el cambio de base, las salidas, los códigos de salida y los tiempos medidos.
+* Marketing mostraba la versión de prueba del modelo (`abandono-v1.0.0-fixture`). Ahora muestra la versión real activa (`pc2-final-002`) y los pasos para cambiar o revertir el paquete.
