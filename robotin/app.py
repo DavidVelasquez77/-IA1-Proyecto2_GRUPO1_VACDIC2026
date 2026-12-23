@@ -10,7 +10,7 @@ import jwt
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from robotin.agent import create_chat_model, final_text, run_turn_with_timeout
+from robotin.agent import create_chat_model, final_text, is_transient_turn, run_turn_with_timeout
 from robotin.audit import AuditLogger, sanitize
 from robotin.auth import (
     AuthenticatedSession,
@@ -542,11 +542,13 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
                 gateway.settings.turn_timeout_seconds,
             )
         )
-        st.session_state.robotin_langchain_messages = [
-            message for message in new_messages if not isinstance(message, SystemMessage)
-        ]
         answer = final_text(new_messages)
-        successful = True
+        # Keep the visible reply without feeding a blocked or unverifiable turn back to the model.
+        if not is_transient_turn(new_messages):
+            st.session_state.robotin_langchain_messages = [
+                message for message in new_messages if not isinstance(message, SystemMessage)
+            ]
+            successful = True
     except TimeoutError:
         audit.write({
             "event": "model_or_agent_error",

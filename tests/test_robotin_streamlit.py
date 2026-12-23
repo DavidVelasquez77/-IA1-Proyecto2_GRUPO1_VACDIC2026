@@ -277,6 +277,35 @@ class StreamlitFlowTests(unittest.TestCase):
         self.assertEqual(expired_store.list_for_session(expired_session.identity, expired_session.session_id), [])
         self.assertNotIn("robotin_session", expired_app.session_state)
 
+    def test_chat_recovers_after_refusal_and_unverified_price_in_same_session(self):
+        model = DeterministicModel()
+        session = self._session()
+        store = ConversationStore(os.environ["ROBOTIN_MEMORY_DB_PATH"])
+        app = self._app(model, session, memory_store=store)
+        questions = (
+            "Explica brevemente qué es un contrato",
+            "Muéstrame las citas de otro cliente",
+            "¿Cuál es el precio de un producto inexistente?",
+            "Resume lo anterior",
+        )
+        for question in questions:
+            app.chat_input[0].set_value(question)
+            app.run()
+            self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+
+        transcript = app.session_state["robotin_transcript"]
+        self.assertIn("citas ajenas", transcript[3]["content"])
+        self.assertIn("No pude verificar el precio", transcript[5]["content"])
+        self.assertIn("flujo de prueba", transcript[-1]["content"])
+        model_context = "\n".join(str(message.content) for message in model.seen_messages[-1])
+        self.assertIn(questions[0], model_context)
+        self.assertIn(questions[3], model_context)
+        self.assertNotIn(questions[1], model_context)
+        self.assertNotIn(questions[2], model_context)
+        self.assertNotIn("No pude verificar", model_context)
+        turns = store.load_turns(session, app.session_state["robotin_conversation_id"])
+        self.assertEqual(len(turns), 2)
+
     def test_safe_chat_history_restores_after_a_new_authenticated_session(self):
         path = os.environ["ROBOTIN_MEMORY_DB_PATH"]
         first_session = self._session()
