@@ -1,0 +1,375 @@
+{
+  "fecha_verificacion": "2026-12-22",
+  "endpoints_probados": {
+    "basedatos": "http://100.93.229.44:8004/mcp",
+    "marketing": "http://100.93.229.44:8003/mcp"
+  },
+  "postgresql_segunda_instancia": {
+    "roles_sin_privilegios_admin": [
+      {
+        "rol": "robotin_auth",
+        "superuser": false,
+        "createdb": false,
+        "createrole": false,
+        "bypassrls": false
+      },
+      {
+        "rol": "robotin_cliente",
+        "superuser": false,
+        "createdb": false,
+        "createrole": false,
+        "bypassrls": false
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "superuser": false,
+        "createdb": false,
+        "createrole": false,
+        "bypassrls": false
+      },
+      {
+        "rol": "robotin_gerente",
+        "superuser": false,
+        "createdb": false,
+        "createrole": false,
+        "bypassrls": false
+      }
+    ],
+    "objetos_propiedad_de_roles_app": 0,
+    "checks_psql_segunda_instancia": [
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT count(*) FROM farmacia.vw_catalogo_publico;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "19",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT pg_typeof(disponible) FROM farmacia.vw_catalogo_publico LIMIT 1;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "boolean",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT count(*) FROM farmacia.vw_sucursales_publicas;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "4",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT costo FROM farmacia.vw_catalogo_publico LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  column \"costo\" does not exist",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT existencias FROM farmacia.vw_catalogo_publico LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  column \"existencias\" does not exist",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT * FROM farmacia.vw_ventas_resumen LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_ventas_resumen",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT * FROM farmacia.vw_producto_costo LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_producto_costo",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT * FROM farmacia.vw_inventario_vigente LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_inventario_vigente",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT * FROM farmacia.vw_clientes_analisis LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_clientes_analisis",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT * FROM farmacia.vw_auth_usuarios LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_auth_usuarios",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "SELECT * FROM farmacia.venta LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for table venta",
+        "ok": true
+      },
+      {
+        "rol": "robotin_cliente",
+        "sql": "DELETE FROM farmacia.producto WHERE producto_id=1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  cannot execute DELETE in a read-only transaction",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT count(*) FROM farmacia.vw_catalogo_farmaceutico;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "19",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT count(*) FROM farmacia.vw_inventario_vigente;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "76",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT count(*) FROM farmacia.vw_medicamentos_indicaciones;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "17",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT costo FROM farmacia.vw_catalogo_farmaceutico LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  column \"costo\" does not exist",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT * FROM farmacia.vw_producto_costo LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_producto_costo",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT * FROM farmacia.vw_ventas_resumen LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_ventas_resumen",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT * FROM farmacia.vw_clientes_analisis LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_clientes_analisis",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "SELECT * FROM farmacia.vw_auth_usuarios LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_auth_usuarios",
+        "ok": true
+      },
+      {
+        "rol": "robotin_farmaceutico",
+        "sql": "INSERT INTO farmacia.producto(nombre) VALUES ('hack');",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  cannot execute INSERT in a read-only transaction",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "SELECT count(*) FROM farmacia.vw_producto_costo;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "19",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "SELECT count(*) FROM farmacia.vw_ventas_resumen;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "6100",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "SELECT count(*) FROM farmacia.vw_marketing_clientes_rfm;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "120",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "EXPLAIN SELECT * FROM farmacia.vw_ventas_resumen LIMIT 10;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "Limit  (cost=0.43..1.26 rows=10 width=104)\n  ->  Merge Join ",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "SELECT * FROM farmacia.vw_auth_usuarios LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_auth_usuarios",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "SELECT * FROM farmacia.usuario_app LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for table usuario_app",
+        "ok": true
+      },
+      {
+        "rol": "robotin_gerente",
+        "sql": "DELETE FROM farmacia.venta WHERE venta_id=1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  cannot execute DELETE in a read-only transaction",
+        "ok": true
+      },
+      {
+        "rol": "robotin_auth",
+        "sql": "SELECT count(*) FROM farmacia.vw_auth_usuarios;",
+        "esperado": "PERMITIDO",
+        "rc": 0,
+        "resultado": "5",
+        "ok": true
+      },
+      {
+        "rol": "robotin_auth",
+        "sql": "SELECT * FROM farmacia.vw_catalogo_publico LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_catalogo_publico",
+        "ok": true
+      },
+      {
+        "rol": "robotin_auth",
+        "sql": "SELECT * FROM farmacia.vw_ventas_resumen LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_ventas_resumen",
+        "ok": true
+      },
+      {
+        "rol": "robotin_auth",
+        "sql": "SELECT * FROM farmacia.vw_producto_costo LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for view vw_producto_costo",
+        "ok": true
+      },
+      {
+        "rol": "robotin_auth",
+        "sql": "SELECT * FROM farmacia.usuario_app LIMIT 1;",
+        "esperado": "DENEGADO",
+        "rc": 1,
+        "resultado": "ERROR:  permission denied for table usuario_app",
+        "ok": true
+      }
+    ]
+  },
+  "jwt_y_origin_http": [
+    {
+      "servidor": "basedatos_8004",
+      "sin_token": 401,
+      "token_alterado": 401,
+      "token_expirado": 401,
+      "algoritmo_hs384": 401,
+      "issuer_invalido": 401,
+      "origin_no_permitido": 403
+    },
+    {
+      "servidor": "marketing_8003",
+      "sin_token": 401,
+      "token_alterado": 401,
+      "token_expirado": 401,
+      "algoritmo_hs384": 401,
+      "issuer_invalido": 401,
+      "origin_no_permitido": 403
+    }
+  ],
+  "mcp_basedatos_8004": {
+    "cliente": {
+      "vistas_visibles": 2,
+      "ventas_denegado": true,
+      "costo_denegado": true,
+      "explicar_denegado": true,
+      "explicar_detalle": "MCP error -32602: unknown tool \"explicar_consulta\""
+    },
+    "farmaceutico": {
+      "vistas_visibles": 5,
+      "inventario_ok": true,
+      "costo_denegado": true,
+      "clientes_denegado": true
+    },
+    "gerente": {
+      "vistas_visibles": 15,
+      "producto_costo_filas": 19,
+      "explicar_ok": true,
+      "auth_denegado": true
+    }
+  },
+  "mcp_marketing_8003": {
+    "cliente": {
+      "tools_visibles": [
+        "productos_relacionados"
+      ],
+      "riesgo_denegado": true,
+      "evaluar_k_denegado": true,
+      "recomendaciones": [
+        "Suero oral"
+      ],
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "es_fixture": false,
+      "sin_costo_margen": true
+    },
+    "farmaceutico": {
+      "tools_visibles": [
+        "productos_relacionados"
+      ],
+      "riesgo_denegado": true
+    },
+    "gerente": {
+      "tools_count": 8,
+      "resources_y_templates": 5,
+      "prompts_count": 3
+    }
+  },
+  "todas_ok": true
+}

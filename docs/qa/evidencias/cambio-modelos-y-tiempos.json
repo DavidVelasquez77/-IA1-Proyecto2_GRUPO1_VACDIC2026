@@ -1,0 +1,317 @@
+{
+  "fecha_verificacion": "2026-12-22",
+  "nota_coordinacion": "La corrida qa25-segunda-instancia-001 se ejecutó localmente con el runner real de Bruce (fase2.pipeline) contra la segunda instancia farmacia-qa2 (127.0.0.1:5435) con fecha_corte distinta (2026-11-22) para demostrar cambio real de versión y corte sin esperar intervención externa.",
+  "version_1_original_pc2_final_002": {
+    "healthz": {
+      "manifest_format": "pipeline_v1",
+      "manifest_run_id": "pc2-final-002",
+      "manifest_fecha_corte": "2026-11-29",
+      "manifest_es_fixture": false,
+      "require_run_match": true,
+      "sha256_verified": true,
+      "abandono_ready": true,
+      "abandono_version": "abandono-v1.0.0-20261129",
+      "abandono_run_id": "pc2-final-002",
+      "abandono_fecha_corte": "2026-11-29",
+      "abandono_es_fixture": false,
+      "abandono_error": null,
+      "reglas_ready": true,
+      "reglas_version": "reglas-v1.0.0",
+      "reglas_run_id": "pc2-final-002",
+      "reglas_fecha_corte": "2026-11-29",
+      "reglas_es_fixture": false,
+      "reglas_error": null
+    },
+    "probe_gerente": {
+      "modelo_run_id": "pc2-final-002",
+      "modelo_version": "abandono-v1.0.0-20261129",
+      "modelo_corte": "2026-11-29",
+      "sha256_ok": true,
+      "reglas_run_id": "pc2-final-002",
+      "reglas_version": "reglas-v1.0.0",
+      "reglas_corte": "2026-11-29",
+      "riesgo_cliente23": {
+        "cliente_id": 23,
+        "probabilidad_abandono": 0.99375,
+        "umbral": 0.55,
+        "en_riesgo": true,
+        "factores_principales": [
+          {
+            "variable": "recencia_dias",
+            "valor": 265,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "Lleva 265 días sin comprar (referencia promedio: 22.6 días)."
+          },
+          {
+            "variable": "frecuencia_90d",
+            "valor": 0,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "Registra 0 compra(s) en los últimos 90 días (referencia: 5.7)."
+          },
+          {
+            "variable": "ticket_promedio_90d",
+            "valor": 0,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 71.75)."
+          }
+        ],
+        "version_modelo": "abandono-v1.0.0-20261129",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false
+      },
+      "riesgo_cliente1": {
+        "cliente_id": 1,
+        "probabilidad_abandono": 0.180487,
+        "umbral": 0.55,
+        "en_riesgo": false,
+        "factores_principales": [
+          {
+            "variable": "recencia_dias",
+            "valor": 15,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Lleva 15 días sin comprar (referencia promedio: 22.6 días)."
+          },
+          {
+            "variable": "antiguedad_dias",
+            "valor": 466,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "antiguedad_dias observable al corte: 466.00 (referencia: 169.07)."
+          },
+          {
+            "variable": "frecuencia_90d",
+            "valor": 7,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Registra 7 compra(s) en los últimos 90 días (referencia: 5.7)."
+          }
+        ],
+        "version_modelo": "abandono-v1.0.0-20261129",
+        "run_id": "pc2-final-002",
+        "fecha_corte": "2026-11-29",
+        "es_fixture": false
+      },
+      "clientes_en_riesgo_top5_ids": [
+        23,
+        31,
+        91,
+        16,
+        37
+      ]
+    },
+    "probe_cliente": {
+      "run_id": "pc2-final-002",
+      "fecha_corte": "2026-11-29",
+      "reglas_version": "reglas-v1.0.0",
+      "recomendaciones": [
+        {
+          "producto": "Suero oral",
+          "receta": false,
+          "disponible": true
+        }
+      ]
+    }
+  },
+  "version_2_segunda_instancia_qa25": {
+    "run_id": "qa25-segunda-instancia-001",
+    "fecha_corte": "2026-11-22",
+    "etapas_pipeline": [
+      {
+        "nombre": "limpieza",
+        "modo": "real",
+        "estado": "completada",
+        "duracion_s": 2.63
+      },
+      {
+        "nombre": "pronostico",
+        "modo": "real",
+        "estado": "completada",
+        "duracion_s": 38.32
+      },
+      {
+        "nombre": "compras",
+        "modo": "real",
+        "estado": "completada",
+        "duracion_s": 0.51
+      },
+      {
+        "nombre": "reglas",
+        "modo": "real",
+        "estado": "completada",
+        "duracion_s": 0.97
+      },
+      {
+        "nombre": "abandono",
+        "modo": "real",
+        "estado": "completada",
+        "duracion_s": 10.93
+      },
+      {
+        "nombre": "empaquetar",
+        "modo": "real",
+        "estado": "completada",
+        "duracion_s": null
+      }
+    ],
+    "healthz": {
+      "manifest_format": "pipeline_v1",
+      "manifest_run_id": "qa25-segunda-instancia-001",
+      "manifest_fecha_corte": "2026-11-22",
+      "manifest_es_fixture": false,
+      "require_run_match": true,
+      "sha256_verified": true,
+      "abandono_ready": true,
+      "abandono_version": "abandono-v1.0.0-20261122",
+      "abandono_run_id": "qa25-segunda-instancia-001",
+      "abandono_fecha_corte": "2026-11-22",
+      "abandono_es_fixture": false,
+      "abandono_error": null,
+      "reglas_ready": true,
+      "reglas_version": "reglas-v1.0.0",
+      "reglas_run_id": "qa25-segunda-instancia-001",
+      "reglas_fecha_corte": "2026-11-22",
+      "reglas_es_fixture": false,
+      "reglas_error": null
+    },
+    "probe_gerente": {
+      "modelo_run_id": "qa25-segunda-instancia-001",
+      "modelo_version": "abandono-v1.0.0-20261122",
+      "modelo_corte": "2026-11-22",
+      "sha256_ok": true,
+      "reglas_run_id": "qa25-segunda-instancia-001",
+      "reglas_version": "reglas-v1.0.0",
+      "reglas_corte": "2026-11-22",
+      "riesgo_cliente23": {
+        "cliente_id": 23,
+        "probabilidad_abandono": 0.99375,
+        "umbral": 0.55,
+        "en_riesgo": true,
+        "factores_principales": [
+          {
+            "variable": "recencia_dias",
+            "valor": 258,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "Lleva 258 días sin comprar (referencia promedio: 22.6 días)."
+          },
+          {
+            "variable": "frecuencia_90d",
+            "valor": 0,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "Registra 0 compra(s) en los últimos 90 días (referencia: 5.7)."
+          },
+          {
+            "variable": "ticket_promedio_90d",
+            "valor": 0,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "ticket_promedio_90d observable al corte: 0.00 (referencia: 71.75)."
+          }
+        ],
+        "version_modelo": "abandono-v1.0.0-20261122",
+        "run_id": "qa25-segunda-instancia-001",
+        "fecha_corte": "2026-11-22",
+        "es_fixture": false
+      },
+      "riesgo_cliente1": {
+        "cliente_id": 1,
+        "probabilidad_abandono": 0.154444,
+        "umbral": 0.55,
+        "en_riesgo": false,
+        "factores_principales": [
+          {
+            "variable": "recencia_dias",
+            "valor": 8,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Lleva 8 días sin comprar (referencia promedio: 22.6 días)."
+          },
+          {
+            "variable": "frecuencia_90d",
+            "valor": 8,
+            "efecto": "reduce_riesgo",
+            "explicacion": "Registra 8 compra(s) en los últimos 90 días (referencia: 5.7)."
+          },
+          {
+            "variable": "antiguedad_dias",
+            "valor": 459,
+            "efecto": "aumenta_riesgo",
+            "explicacion": "antiguedad_dias observable al corte: 459.00 (referencia: 169.07)."
+          }
+        ],
+        "version_modelo": "abandono-v1.0.0-20261122",
+        "run_id": "qa25-segunda-instancia-001",
+        "fecha_corte": "2026-11-22",
+        "es_fixture": false
+      },
+      "clientes_en_riesgo_top5_ids": [
+        23,
+        31,
+        91,
+        16,
+        37
+      ]
+    },
+    "probe_cliente": {
+      "run_id": "qa25-segunda-instancia-001",
+      "fecha_corte": "2026-11-22",
+      "reglas_version": "reglas-v1.0.0",
+      "recomendaciones": [
+        {
+          "producto": "Suero oral",
+          "receta": false,
+          "disponible": true
+        }
+      ]
+    },
+    "contraste_python_vs_marketing_20261122": [
+      {
+        "cliente_id": 23,
+        "prob_python_onnx": 0.99375,
+        "prob_marketing_mcp": 0.99375,
+        "diff_abs": 3.934e-07,
+        "en_riesgo": true,
+        "paridad_ok": true
+      },
+      {
+        "cliente_id": 1,
+        "prob_python_onnx": 0.154444,
+        "prob_marketing_mcp": 0.154444,
+        "diff_abs": 4.38e-07,
+        "en_riesgo": false,
+        "paridad_ok": true
+      }
+    ]
+  },
+  "reversion_a_pc2_final_002": {
+    "healthz": {
+      "manifest_format": "pipeline_v1",
+      "manifest_run_id": "pc2-final-002",
+      "manifest_fecha_corte": "2026-11-29",
+      "manifest_es_fixture": false,
+      "require_run_match": true,
+      "sha256_verified": true,
+      "abandono_ready": true,
+      "abandono_version": "abandono-v1.0.0-20261129",
+      "abandono_run_id": "pc2-final-002",
+      "abandono_fecha_corte": "2026-11-29",
+      "abandono_es_fixture": false,
+      "abandono_error": null,
+      "reglas_ready": true,
+      "reglas_version": "reglas-v1.0.0",
+      "reglas_run_id": "pc2-final-002",
+      "reglas_fecha_corte": "2026-11-29",
+      "reglas_es_fixture": false,
+      "reglas_error": null
+    },
+    "probe_gerente_run_id": "pc2-final-002",
+    "probe_gerente_corte": "2026-11-29",
+    "probe_cliente_run_id": "pc2-final-002",
+    "duracion_rollback_s": 6.23
+  },
+  "cronometraje_preparacion_calificacion": {
+    "carga_bd_limpia_y_roles_s": 4.01,
+    "pipeline_5_etapas_reales_s": 53.72,
+    "activacion_marketing_y_healthz_s": 7.01,
+    "total_preparacion_completa_s": 64.74,
+    "total_preparacion_completa_min": 1.08,
+    "limite_rubrica_min": 20.0,
+    "cumple_limite_20_min": true
+  }
+}

@@ -1,0 +1,371 @@
+# MCP Inspector CLI · Marketing (http://100.93.229.44:8003/mcp) · pc2-final-002
+# Fecha: 2026-12-22 (tokens redactados)
+
+## 1. tools/list (gerente: 8 tools)
+{
+  "tools": [
+    {
+      "name": "productos_relacionados",
+      "title": "Productos relacionados",
+      "description": "Devuelve productos que se compran junto con el indicado según reglas de asociación (soporte, confianza y lift). Para cliente excluye receta y sin disponibilidad vigente.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nombre o principio activo del producto"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Máximo de recomendaciones (por defecto 5)"
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "evaluar_k",
+      "title": "Evaluar k para K-means",
+      "description": "Calcula inercia (método del codo) y coeficiente de silueta para cada k aplicable y sugiere un valor justificado sin fijar k en código.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "k_min": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Mínimo k a evaluar (por defecto 2)"
+          },
+          "k_max": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Máximo k a evaluar (por defecto 10)"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "segmentar_clientes",
+      "title": "Segmentar clientes (K-means)",
+      "description": "Ejecuta K-means en TypeScript sobre variables RFM escaladas con el k elegido por el usuario o evaluar_k.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "k": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Número de segmentos (nunca fijo en código)"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Variables opcionales; por defecto: recencia_dias, frecuencia_ventas, monto_total, ticket_promedio, pct_uso_promocion, afiliado_lealtad"
+          }
+        },
+        "required": [
+          "k"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "describir_segmento",
+      "title": "Describir segmento",
+      "description": "Devuelve el perfil promedio, variables representativas y nombre propuesto para un segmento.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Identificador del segmento"
+          }
+        },
+        "required": [
+          "segmento_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "segmento_de_cliente",
+      "title": "Segmento de un cliente",
+      "description": "Devuelve el segmento asignado a un cliente y su distancia euclidiana al centroide escalado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID del cliente"
+          }
+        },
+        "required": [
+          "cliente_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "riesgo_abandono",
+      "title": "Riesgo de abandono por cliente",
+      "description": "Ejecuta el modelo ONNX de Fase 2 (sin reentrenar) para estimar probabilidad de abandono, umbral y factores observables.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cliente_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID del cliente identificado"
+          }
+        },
+        "required": [
+          "cliente_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "clientes_en_riesgo",
+      "title": "Clientes en riesgo de abandono",
+      "description": "Lista los n clientes con mayor probabilidad de abandono por encima del umbral (opcionalmente filtrados por segmento).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Cantidad máxima (por defecto 20)"
+          },
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Filtrar por ID de segmento actual"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "proponer_campana",
+      "title": "Proponer campaña por segmento",
+      "description": "Genera una campaña concreta (objetivo, productos, canal, descuento, mensaje y métrica de éxito) justificada con el perfil del segmento.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "segmento_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "ID del segmento"
+          },
+          "objetivo": {
+            "type": "string",
+            "description": "Objetivo comercial opcional"
+          }
+        },
+        "required": [
+          "segmento_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}
+
+## 2. tools/list (cliente: 1 tool)
+{
+  "tools": [
+    {
+      "name": "productos_relacionados",
+      "title": "Productos relacionados",
+      "description": "Devuelve productos que se compran junto con el indicado según reglas de asociación (soporte, confianza y lift). Para cliente excluye receta y sin disponibilidad vigente.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "producto": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Nombre o principio activo del producto"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "Máximo de recomendaciones (por defecto 5)"
+          }
+        },
+        "required": [
+          "producto"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}
+
+## 3. resources/list (gerente)
+{
+  "resources": [
+    {
+      "name": "variables_clustering",
+      "title": "Variables de segmentación",
+      "uri": "marketing://variables",
+      "description": "Definición, cálculo y escalado de cada variable usada en K-means.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "segmentacion_actual",
+      "title": "Segmentación actual",
+      "uri": "marketing://segmentacion/actual",
+      "description": "Última segmentación ejecutada (k, silueta, fecha, tamaños y nombres).",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "modelo_abandono",
+      "title": "Ficha del modelo de abandono",
+      "uri": "marketing://modelos/abandono",
+      "description": "Clasificador, fecha de corte, horizonte, umbral, métricas y matriz de confusión.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "reglas_asociacion",
+      "title": "Reglas de asociación activas",
+      "uri": "marketing://reglas-asociacion",
+      "description": "Reglas principales con soporte, confianza, lift y mínimos utilizados.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+
+## 4. resources/templates/list (gerente)
+{
+  "resourceTemplates": [
+    {
+      "name": "detalle_segmento",
+      "title": "Perfil y campaña de un segmento",
+      "uriTemplate": "marketing://segmentos/{id}",
+      "description": "Perfil completo y campaña propuesta para un segmento específico.",
+      "mimeType": "application/json"
+    }
+  ]
+}
+
+## 5. prompts/list (gerente)
+{
+  "prompts": [
+    {
+      "name": "plan_de_campanas",
+      "title": "Plan de campañas del mes",
+      "description": "Encadena evaluar_k, segmentar_clientes, describir_segmento y proponer_campana.",
+      "arguments": [
+        {
+          "name": "mes",
+          "description": "Mes objetivo del plan (ej. Enero 2027)",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "explicar_segmentacion",
+      "title": "Explicar segmentación vigente",
+      "description": "Explica a un gerente, sin jerga técnica, por qué se eligió k y qué distingue a cada segmento."
+    },
+    {
+      "name": "plan_de_retencion",
+      "title": "Plan de retención de clientes",
+      "description": "Encadena clientes_en_riesgo, describir_segmento y proponer_campana.",
+      "arguments": [
+        {
+          "name": "segmento_id",
+          "description": "ID de segmento opcional para enfocar la retención",
+          "required": false
+        }
+      ]
+    }
+  ]
+}
+
+## 6. tools/call (valida: productos_relacionados como cliente)
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"producto_consultado\": \"Multiversina\",\n  \"producto_resuelto_id\": 18,\n  \"recomendaciones\": [\n    {\n      \"producto_id\": 9,\n      \"producto\": \"Suero oral\",\n      \"presentacion\": \"sobre 1 L\",\n      \"requiere_receta\": false,\n      \"disponible\": true,\n      \"soporte\": 0.02989,\n      \"confianza\": 0.758333,\n      \"lift\": 8.044411\n    }\n  ],\n  \"filtrados_omitidos\": 0,\n  \"reglas_version\": \"reglas-v1.0.0\",\n  \"run_id\": \"pc2-final-002\",\n  \"fecha_corte\": \"2026-11-29\",\n  \"es_fixture\": false,\n  \"nota_negocio\": \"Sugerencias comerciales de venta libre con disponibilidad vigente; no sustituyen orientación médica.\"\n}"
+    }
+  ]
+}
+
+## 7. tools/call (invalida: cliente intenta riesgo_abandono)
+{"error":{"code":"tool_not_found","message":"Tool 'riesgo_abandono' not found on server."}}
+
+## 8. resources/read (marketing://modelos/abandono como gerente)
+{
+  "contents": [
+    {
+      "uri": "marketing://modelos/abandono",
+      "mimeType": "application/json",
+      "text": "{\n  \"manifest_run_id\": \"pc2-final-002\",\n  \"manifest_fecha_corte\": \"2026-11-29\",\n  \"sha256_verificado\": true,\n  \"schema_version\": \"1.0.0\",\n  \"version_modelo\": \"abandono-v1.0.0-20261129\",\n  \"modelo_version\": \"abandono-v1.0.0-20261129\",\n  \"run_id\": \"pc2-final-002\",\n  \"fecha_corte\": \"2026-11-29\",\n  \"horizonte_dias\": 60,\n  \"ventana_features_dias\": 90,\n  \"es_fixture\": false,\n  \"clasificador\": \"RandomForestClassifier\",\n  \"hiperparametros\": {\n    \"n_estimators\": 100,\n    \"max_depth\": 5,\n    \"min_samples_leaf\": 5\n  },\n  \"razon_seleccion_modelo\": \"Mayor ROC-AUC (desempate por F1) en el corte de validación.\",\n  \"clase_positiva\": 1,\n  \"clases\": [\n    0,\n    1\n  ],\n  \"indice_probabilidad_positiva\": 1,\n  \"umbral\": 0.55,\n  \"razon_umbral\": \"Umbral óptimo por costo en validación: theta*=0.55 (costo=Q696.00, ahorro vs no actuar=Q858.00).\",\n  \"nivel_rubrica\": \"Bajo meta (reportado sin alterar)\",\n  \"metricas\": {\n    \"precision\": 0.8837,\n    \"recall\": 0.9048,\n    \"f1\": 0.8941,\n    \"roc_auc\": 0.9441,\n    \"advertencia_una_clase\": false,\n    \"baseline_recencia_45d_f1\": 0.925,\n    \"baseline_recencia_dias\": 45,\n    \"delta_f1_vs_baseline\": -0.0309\n  },\n  \"matriz_confusion\": {\n    \"tn\": 73,\n    \"fp\": 5,\n    \"fn\": 4,\n    \"tp\": 38\n  },\n  \"costos\": {\n    \"moneda\": \"Q\",\n    \"costo_contacto\": 15,\n    \"perdida_abandono\": 120,\n    \"tasa_rescate\": 0.35,\n    \"perdida_evitable_fn\": 42,\n    \"costo_total_test\": 813,\n    \"ahorro_vs_no_actuar\": 951,\n    \"costo_total_baseline_test\": 780,\n    \"ahorro_vs_no_actuar_baseline_test\": 984,\n    \"costo_total_val\": 696,\n    \"ahorro_vs_no_actuar_val\": 858\n  },\n  \"escenarios_costo\": [\n    {\n      \"nombre\": \"Base (configurado)\",\n      \"costo_contacto\": 15,\n      \"perdida_abandono\": 120,\n      \"tasa_rescate\": 0.35,\n      \"perdida_evitable_fn\": 42,\n      \"umbral_optimo\": 0.55,\n      \"precision_val\": 0.8947,\n      \"recall_val\": 0.9189,\n      \"f1_val\": 0.9067,\n      \"contactados_val\": 38,\n      \"costo_total_val\": 696,\n      \"ahorro_vs_no_actuar_val\": 858\n    },\n    {\n      \"nombre\": \"Campaña económica (bajo costo contacto)\",\n      \"costo_contacto\": 7.5,\n      \"perdida_abandono\": 120,\n      \"tasa_rescate\": 0.35,\n      \"perdida_evitable_fn\": 42,\n      \"umbral_optimo\": 0.55,\n      \"precision_val\": 0.8947,\n      \"recall_val\": 0.9189,\n      \"f1_val\": 0.9067,\n      \"contactados_val\": 38,\n      \"costo_total_val\": 411,\n      \"ahorro_vs_no_actuar_val\": 1143\n    },\n    {\n      \"nombre\": \"Retención alto margen (escenario optimista)\",\n      \"costo_contacto\": 22.5,\n      \"perdida_abandono\": 180,\n      \"tasa_rescate\": 0.7,\n      \"perdida_evitable_fn\": 126,\n      \"umbral_optimo\": 0.55,\n      \"precision_val\": 0.8947,\n      \"recall_val\": 0.9189,\n      \"f1_val\": 0.9067,\n      \"contactados_val\": 38,\n      \"costo_total_val\": 1233,\n      \"ahorro_vs_no_actuar_val\": 3429\n    }\n  ],\n  \"comparacion_modelos\": [\n    {\n      \"modelo\": \"Baseline recencia > 45d\",\n      \"umbral\": \">45d\",\n      \"val_roc_auc\": 0.9635,\n      \"val_f1\": 0.8732,\n      \"test_precision\": 0.9737,\n      \"test_recall\": 0.881,\n      \"test_f1\": 0.925,\n      \"test_roc_auc\": 0.9666,\n      \"test_tp\": 37,\n      \"test_fp\": 1,\n      \"test_fn\": 5,\n      \"test_tn\": 77,\n      \"elegido\": false\n    },\n    {\n      \"modelo\": \"LogisticRegression\",\n      \"umbral\": 0.5,\n      \"val_roc_auc\": 0.9163,\n      \"val_f1\": 0.8205,\n      \"test_precision\": 0.7018,\n      \"test_recall\": 0.9524,\n      \"test_f1\": 0.8081,\n      \"test_roc_auc\": 0.9621,\n      \"test_tp\": 40,\n      \"test_fp\": 17,\n      \"test_fn\": 2,\n      \"test_tn\": 61,\n      \"elegido\": false\n    },\n    {\n      \"modelo\": \"DecisionTreeClassifier\",\n      \"umbral\": 0.5,\n      \"val_roc_auc\": 0.9344,\n      \"val_f1\": 0.85,\n      \"test_precision\": 0.7872,\n      \"test_recall\": 0.881,\n      \"test_f1\": 0.8315,\n      \"test_roc_auc\": 0.9522,\n      \"test_tp\": 37,\n      \"test_fp\": 10,\n      \"test_fn\": 5,\n      \"test_tn\": 68,\n      \"elegido\": false\n    },\n    {\n      \"modelo\": \"RandomForestClassifier\",\n      \"umbral\": 0.55,\n      \"val_roc_auc\": 0.9599,\n      \"val_f1\": 0.9067,\n      \"test_precision\": 0.8837,\n      \"test_recall\": 0.9048,\n      \"test_f1\": 0.8941,\n      \"test_roc_auc\": 0.9441,\n      \"test_tp\": 38,\n      \"test_fp\": 5,\n      \"test_fn\": 4,\n      \"test_tn\": 73,\n      \"elegido\": true\n    }\n  ],\n  \"resumen_cortes\": [\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2025-09-06\",\n      \"fin_ventana_etiqueta\": \"2025-11-05\",\n      \"clientes_elegibles\": 71,\n      \"clientes_sin_compra_previa\": 7,\n      \"clientes_no_registrados\": 42,\n      \"abandonos\": 1,\n      \"activos\": 70,\n      \"tasa_abandono\": 0.0141\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2025-10-06\",\n      \"fin_ventana_etiqueta\": \"2025-12-05\",\n      \"clientes_elegibles\": 89,\n      \"clientes_sin_compra_previa\": 13,\n      \"clientes_no_registrados\": 18,\n      \"abandonos\": 6,\n      \"activos\": 83,\n      \"tasa_abandono\": 0.0674\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2025-11-05\",\n      \"fin_ventana_etiqueta\": \"2026-01-04\",\n      \"clientes_elegibles\": 112,\n      \"clientes_sin_compra_previa\": 8,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 8,\n      \"activos\": 104,\n      \"tasa_abandono\": 0.0714\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2025-12-05\",\n      \"fin_ventana_etiqueta\": \"2026-02-03\",\n      \"clientes_elegibles\": 117,\n      \"clientes_sin_compra_previa\": 3,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 11,\n      \"activos\": 106,\n      \"tasa_abandono\": 0.094\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2026-01-04\",\n      \"fin_ventana_etiqueta\": \"2026-03-05\",\n      \"clientes_elegibles\": 119,\n      \"clientes_sin_compra_previa\": 1,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 12,\n      \"activos\": 107,\n      \"tasa_abandono\": 0.1008\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2026-02-03\",\n      \"fin_ventana_etiqueta\": \"2026-04-04\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 15,\n      \"activos\": 105,\n      \"tasa_abandono\": 0.125\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2026-03-05\",\n      \"fin_ventana_etiqueta\": \"2026-05-04\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 21,\n      \"activos\": 99,\n      \"tasa_abandono\": 0.175\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2026-04-04\",\n      \"fin_ventana_etiqueta\": \"2026-06-03\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 23,\n      \"activos\": 97,\n      \"tasa_abandono\": 0.1917\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2026-05-04\",\n      \"fin_ventana_etiqueta\": \"2026-07-03\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 26,\n      \"activos\": 94,\n      \"tasa_abandono\": 0.2167\n    },\n    {\n      \"particion\": \"train\",\n      \"fecha_corte\": \"2026-06-03\",\n      \"fin_ventana_etiqueta\": \"2026-08-02\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 27,\n      \"activos\": 93,\n      \"tasa_abandono\": 0.225\n    },\n    {\n      \"particion\": \"val\",\n      \"fecha_corte\": \"2026-08-02\",\n      \"fin_ventana_etiqueta\": \"2026-10-01\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 37,\n      \"activos\": 83,\n      \"tasa_abandono\": 0.3083\n    },\n    {\n      \"particion\": \"test\",\n      \"fecha_corte\": \"2026-10-01\",\n      \"fin_ventana_etiqueta\": \"2026-11-30\",\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": 42,\n      \"activos\": 78,\n      \"tasa_abandono\": 0.35\n    },\n    {\n      \"particion\": \"produccion\",\n      \"fecha_corte\": \"2026-11-29\",\n      \"fin_ventana_etiqueta\": null,\n      \"clientes_elegibles\": 120,\n      \"clientes_sin_compra_previa\": 0,\n      \"clientes_no_registrados\": 0,\n      \"abandonos\": null,\n      \"activos\": null,\n      \"tasa_abandono\": null\n    }\n  ],\n  \"auditoria_datos\": {\n    \"total_ventas\": 6100,\n    \"ventas_anonimas_excluidas\": 2292,\n    \"ventas_identificadas\": 3808,\n    \"clientes_catalogo\": 120,\n    \"clientes_con_compra_identificada\": 120,\n    \"fecha_min_venta\": \"2025-06-01\",\n    \"fecha_max_venta\": \"2026-11-30\",\n    \"cortes_descartados_incompletos\": [\n      \"2026-11-29 (etiqueta futura incompleta; solo elegible para inferencia operativa)\"\n    ],\n    \"train_rows\": 1108,\n    \"train_tasa_abandono\": 0.1354,\n    \"val_rows\": 120,\n    \"val_tasa_abandono\": 0.3083,\n    \"test_rows\": 120,\n    \"test_tasa_abandono\": 0.35,\n    \"prod_rows\": 120,\n    \"clientes_sin_compra_previa_en_prod\": 0\n  },\n  \"interpretabilidad_global\": {\n    \"metodo\": \"permutation_importance\",\n    \"valores_brutos\": {\n      \"recencia_dias\": 0.0896,\n      \"frecuencia_90d\": 0.0077,\n      \"monto_90d\": 0.0025,\n      \"ticket_promedio_90d\": 0.0042,\n      \"tendencia_monto_90d\": 0.0012,\n      \"tendencia_frecuencia_90d\": 0.0023,\n      \"frecuencia_historica\": -0.0007,\n      \"antiguedad_dias\": 0.0008,\n      \"pct_uso_descuento_90d\": 0,\n      \"categorias_distintas_90d\": 0.0011,\n      \"afiliado_lealtad\": 0.0007\n    }\n  },\n  \"features\": [\n    {\n      \"nombre\": \"recencia_dias\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 22.5514,\n      \"std_train\": 32.2384,\n      \"mediana_train\": 11,\n      \"direccion_riesgo\": \"mayor_aumenta_riesgo\",\n      \"importancia_global\": 0.814\n    },\n    {\n      \"nombre\": \"frecuencia_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 5.7437,\n      \"std_train\": 4.0229,\n      \"mediana_train\": 5,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.0698\n    },\n    {\n      \"nombre\": \"monto_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 426.7607,\n      \"std_train\": 370.0775,\n      \"mediana_train\": 346,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.0229\n    },\n    {\n      \"nombre\": \"ticket_promedio_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 71.7465,\n      \"std_train\": 50.8873,\n      \"mediana_train\": 61.5,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.0379\n    },\n    {\n      \"nombre\": \"tendencia_monto_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 37.8305,\n      \"std_train\": 136.0838,\n      \"mediana_train\": 0,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.011\n    },\n    {\n      \"nombre\": \"tendencia_frecuencia_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 0.056,\n      \"std_train\": 3.0217,\n      \"mediana_train\": 0,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.0207\n    },\n    {\n      \"nombre\": \"frecuencia_historica\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 14.2924,\n      \"std_train\": 10.6053,\n      \"mediana_train\": 12,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0\n    },\n    {\n      \"nombre\": \"antiguedad_dias\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"nan_imputado_mediana_en_onnx\",\n      \"media_train\": 169.0686,\n      \"std_train\": 87.0655,\n      \"mediana_train\": 167.5,\n      \"direccion_riesgo\": \"mayor_aumenta_riesgo\",\n      \"importancia_global\": 0.0073\n    },\n    {\n      \"nombre\": \"pct_uso_descuento_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 0.0006,\n      \"std_train\": 0.0092,\n      \"mediana_train\": 0,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0\n    },\n    {\n      \"nombre\": \"categorias_distintas_90d\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 4.1399,\n      \"std_train\": 1.9994,\n      \"mediana_train\": 4,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.0101\n    },\n    {\n      \"nombre\": \"afiliado_lealtad\",\n      \"tipo\": \"float32\",\n      \"nulo_estrategia\": \"cero_si_sin_compras\",\n      \"media_train\": 0.5153,\n      \"std_train\": 0.4998,\n      \"mediana_train\": 1,\n      \"direccion_riesgo\": \"menor_aumenta_riesgo\",\n      \"importancia_global\": 0.0063\n    }\n  ],\n  \"onnx\": {\n    \"input_name\": \"float_input\",\n    \"input_dtype\": \"float32\",\n    \"input_shape\": [\n      1,\n      11\n    ],\n    \"output_label_name\": \"label\",\n    \"output_prob_name\": \"probabilities\",\n    \"output_prob_shape\": [\n      1,\n      2\n    ],\n    \"zipmap\": false,\n    \"opset\": 26,\n    \"features_order\": [\n      \"recencia_dias\",\n      \"frecuencia_90d\",\n      \"monto_90d\",\n      \"ticket_promedio_90d\",\n      \"tendencia_monto_90d\",\n      \"tendencia_frecuencia_90d\",\n      \"frecuencia_historica\",\n      \"antiguedad_dias\",\n      \"pct_uso_descuento_90d\",\n      \"categorias_distintas_90d\",\n      \"afiliado_lealtad\"\n    ]\n  },\n  \"paridad_python\": {\n    \"tolerancia\": 0.00001,\n    \"vector_completo\": {\n      \"values\": [\n        206,\n        0,\n        0,\n        0,\n        0,\n        0,\n        25,\n        448,\n        0,\n        0,\n        1\n      ],\n      \"prob_sklearn\": 0.99375059,\n      \"prob_onnx_py\": 0.99375069,\n      \"diff_abs\": 1.004e-7,\n      \"en_riesgo\": true\n    },\n    \"vector_con_nan_antiguedad\": {\n      \"values\": [\n        1,\n        11,\n        845,\n        76.81818389892578,\n        2.091787338256836,\n        1,\n        57,\n        null,\n        0,\n        6,\n        1\n      ],\n      \"prob_sklearn\": 0.1070193,\n      \"prob_onnx_py\": 0.1070193,\n      \"diff_abs\": 6.807e-10,\n      \"en_riesgo\": false\n    }\n  },\n  \"advertencias\": [\n    \"Cortes descartados por ventana futura incompleta: 2026-11-29 (etiqueta futura incompleta; solo elegible para inferencia operativa).\"\n  ]\n}"
+    }
+  ]
+}
+
+## 9. prompts/get (plan_de_retencion como gerente)
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": {
+        "type": "text",
+        "text": "Prepara un plan de retención:\n1. Llama clientes_en_riesgo().\n2. Si hay segmentación vigente, llama describir_segmento para los grupos afectados.\n3. Llama proponer_campana con objetivo de retención y muestra versión y fecha de corte del modelo ONNX."
+      }
+    }
+  ]
+}
