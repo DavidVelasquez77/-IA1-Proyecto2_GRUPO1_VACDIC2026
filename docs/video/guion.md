@@ -6,6 +6,8 @@
 **Formato:** Narración de voz clara + rótulos breves en pantalla (sin exponer contraseñas, tokens JWT, claves API de Anthropic, correos reales ni rutas privadas).  
 **URL principal de Robotín (PC4 por Tailscale):** `http://100.105.61.66:8501`
 
+Los tiempos de las escenas son los del guion de edición. El [archivo final verificado](evidencia.md) dura **5:14**.
+
 ---
 
 ## 1. Arquitectura, dos modelos LLM y responsables por escena
@@ -30,7 +32,7 @@ Al estar los cuatro equipos unidos en la red privada de **Tailscale** (`taile871
 
 | # | Requisito obligatorio (tabla `PR2.pdf`) | Escena | Cubierto |
 | ---: | --- | --- | --- |
-| 1 | Duración máxima **6 minutos** | Total `5:55` | Sí |
+| 1 | Duración máxima **6 minutos** | Guion hasta `5:55`. Video publicado `5:14`. | Sí |
 | 2 | Los **tres roles** (`Cliente`, `Farmacéutico`, `Gerente`) | Escena 1 (`0:00–0:32`) | Sí |
 | 3 | **Una pregunta por cada una de las 5 tarjetas** | Escenas 2, 3, 4, 5 y 8 | Sí |
 | 4 | **Una pregunta que encadena herramientas** (con trazas) | Escena 2 (`0:32–1:12`) | Sí |

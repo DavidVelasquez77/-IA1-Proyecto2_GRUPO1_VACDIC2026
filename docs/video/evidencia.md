@@ -16,8 +16,8 @@ Video final grabado sobre el entorno real distribuido por Tailscale, con duraci�
 | **Enlace final** | <https://drive.google.com/file/d/1NmoWfas3veWpXLIwgG_Rvy7CWjCkqLeD/view?usp=sharing> |
 | **Duración exacta** | **`5:14`**|
 | **Audio / rótulos** | Narración de voz en español + rótulos breves en pantalla |
-| **Prueba de acceso externo (incógnito / otra cuenta)** | Pendiente de confirmación final del revisor |
-| **Revisión cruzada (David o Bruce / Gahel)** | Pendiente en este PR |
+| **Prueba de acceso externo** | El enlace copiado de Drive abrió y empezó a reproducirse en una ventana privada de Brave sin sesión; el reproductor mostró **5:14**. |
+| **Revisión cruzada (David o Bruce / Gahel)** | Pendiente de revisión audiovisual completa del equipo |
 
 ---
 
@@ -41,7 +41,7 @@ Video final grabado sobre el entorno real distribuido por Tailscale, con duraci�
 
 - [x] Duración total **`5:14`** (`<= 6:00` minutos).
 - [x] Archivo `.mp4` alojado en Google Drive, fuera del repositorio Git.
-- [ ] Confirmar en ventana de incógnito que el enlace abre sin pedir permiso de acceso.
+- [x] El enlace exacto de Drive se abrió y reprodujo sin cuenta en Brave privado.
 - [ ] Confirmar revisión completa (audio, legibilidad y ausencia de credenciales/tokens/correos reales) por parte de **David** (`@DavidVelasquez77`), **Bruce** (`@Carbonell-Castillo`) o **Gahel** (`@HHelado`).
 
 ---
@@ -50,3 +50,9 @@ Video final grabado sobre el entorno real distribuido por Tailscale, con duraci�
 
 - Guion por escenas y responsables: [`docs/video/guion.md`](guion.md)
 - Capturas GUI de referencia de Inspector y Robotín: [`docs/evidencias/inspector/`](../evidencias/inspector/) y [`docs/evidencias/robotin-ui/`](../evidencias/robotin-ui/)
+
+## 5. Comprobación del enlace desde PC4
+
+El 23 de diciembre de 2026, la vista autenticada de Drive mostraba acceso general para cualquier persona con el enlace. En Brave privado, la URL sin el sufijo de uso compartido devolvió «El archivo que solicitaste no existe». El enlace exacto copiado con **Copiar enlace**, incluido `?usp=sharing`, abrió el reproductor y permitió iniciar la reproducción sin cuenta. El reproductor mostró **5:14** también en la vista autenticada. Para la entrega, usa el enlace de la tabla.
+
+Los **5:55** del guion eran el límite previsto del montaje. La duración del archivo publicado es **5:14**. Esta comprobación valida acceso, inicio de reproducción y duración. La revisión del audio, legibilidad y privacidad de todo el metraje queda a cargo del equipo.

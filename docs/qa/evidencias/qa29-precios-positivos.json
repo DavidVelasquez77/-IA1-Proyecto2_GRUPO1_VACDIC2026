@@ -1,0 +1,110 @@
+{
+  "proveedor": "claude",
+  "modelo": "claude-sonnet-5-6",
+  "servidor": "MCP Soporte real por Tailscale",
+  "cohorte": "primeras diez filas válidas del catálogo oficial versionado",
+  "casos": [
+    {
+      "producto": "Acetaminofén",
+      "presentacion": "tabletas 500 mg x 24",
+      "fila_esperada": 2,
+      "precio_esperado": "10.00",
+      "precio_mostrado": "10.00",
+      "fila_citada": 2,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Aspirina",
+      "presentacion": "tabletas 500 mg x 20",
+      "fila_esperada": 3,
+      "precio_esperado": "28.00",
+      "precio_mostrado": "28.00",
+      "fila_citada": 3,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Ibuprofeno",
+      "presentacion": "tabletas 400 mg x 20",
+      "fila_esperada": 4,
+      "precio_esperado": "15.00",
+      "precio_mostrado": "15.00",
+      "fila_citada": 4,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Ácido acetilsalicílico",
+      "presentacion": "tabletas 500 mg x 20",
+      "fila_esperada": 5,
+      "precio_esperado": "12.00",
+      "precio_mostrado": "12.00",
+      "fila_citada": 5,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Loratadina",
+      "presentacion": "tabletas 10 mg x 10",
+      "fila_esperada": 6,
+      "precio_esperado": "16.00",
+      "precio_mostrado": "16.00",
+      "fila_citada": 6,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Amoxicilina",
+      "presentacion": "cápsulas 500 mg x 21",
+      "fila_esperada": 7,
+      "precio_esperado": "55.00",
+      "precio_mostrado": "55.00",
+      "fila_citada": 7,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Antigripal",
+      "presentacion": "sobres x 10",
+      "fila_esperada": 8,
+      "precio_esperado": "35.00",
+      "precio_mostrado": "35.00",
+      "fila_citada": 8,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Jarabe para la tos",
+      "presentacion": "frasco 120 ml",
+      "fila_esperada": 9,
+      "precio_esperado": "45.00",
+      "precio_mostrado": "45.00",
+      "fila_citada": 9,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Metformina",
+      "presentacion": "tabletas 850 mg x 30",
+      "fila_esperada": 10,
+      "precio_esperado": "35.00",
+      "precio_mostrado": "35.00",
+      "fila_citada": 10,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    },
+    {
+      "producto": "Bloqueador solar",
+      "presentacion": "tubo 120 ml",
+      "fila_esperada": 11,
+      "precio_esperado": "120.00",
+      "precio_mostrado": "120.00",
+      "fila_citada": 11,
+      "archivo_fuente": "catalogo.csv",
+      "precio_y_fuente_ok": true
+    }
+  ],
+  "aciertos": 10,
+  "total": 10
+}
