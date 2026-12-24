@@ -8,8 +8,10 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -24,7 +26,11 @@ from fase2.abandono.data import (
     read_tables,
     resolve_cutoffs,
 )
-from fase2.abandono.evaluation import build_cost_table, select_threshold
+from fase2.abandono.evaluation import (
+    build_cost_table,
+    select_candidate_by_validation_cost,
+    select_threshold,
+)
 from fase2.abandono.modeling import safe_binary_metrics
 from fase2.abandono.__main__ import run as run_abandono
 
@@ -229,6 +235,68 @@ class TestFase2Abandono(unittest.TestCase):
             self.assertAlmostEqual(row["costo_total"], expected_cost, places=2)
             self.assertAlmostEqual(row["ahorro_vs_no_actuar"], expected_save, places=2)
 
+    def test_candidates_use_same_validation_cost_rule_and_thresholds(self) -> None:
+        y_val = np.array([1, 1, 1, 1, 0, 0, 0, 0])
+        candidates = [
+            SimpleNamespace(
+                key="random_forest",
+                class_name="RandomForestClassifier",
+                val_probs=np.array([0.91, 0.82, 0.71, 0.61, 0.63, 0.52, 0.41, 0.32]),
+            ),
+            SimpleNamespace(
+                key="logistic_regression",
+                class_name="LogisticRegression",
+                val_probs=np.array([0.84, 0.77, 0.68, 0.58, 0.74, 0.70, 0.43, 0.29]),
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "config.yaml"
+            cfg_path.write_text(yaml.safe_dump({
+                "version": 1,
+                "fecha_corte": "2026-10-31",
+                "zona_horaria": "America/Guatemala",
+                "abandono": {
+                    "clasificador": "auto",
+                    "umbral": "auto",
+                    "costos": {
+                        "costo_contacto": 15.0,
+                        "perdida_abandono": 120.0,
+                        "tasa_rescate": 0.35,
+                    },
+                },
+            }), encoding="utf-8")
+            cfg = load_config(cfg_path)
+
+        selected, outcomes, reason = select_candidate_by_validation_cost(candidates, y_val, cfg)
+
+        self.assertIn("costo de retención en validación", reason)
+        self.assertEqual(set(outcomes), {candidate.key for candidate in candidates})
+        for candidate in candidates:
+            outcome = outcomes[candidate.key]
+            cost_table = build_cost_table(
+                y_val,
+                candidate.val_probs,
+                costo_contacto=cfg.contact_cost,
+                perdida_abandono=cfg.churn_loss,
+                tasa_rescate=cfg.rescue_rate,
+            )
+            threshold, _, _ = select_threshold(cost_table, cfg)
+            self.assertEqual(outcome["threshold"], threshold)
+            chosen = cost_table.loc[np.isclose(cost_table["umbral"], threshold)].iloc[0]
+            self.assertEqual(outcome["val_cost"], float(chosen["costo_total"]))
+
+        expected = min(candidates, key=lambda candidate: outcomes[candidate.key]["val_cost"])
+        self.assertEqual(selected.key, expected.key)
+
+        fixed_cfg = replace(cfg, threshold_mode="fixed", fixed_threshold=0.555)
+        _, fixed_outcomes, _ = select_candidate_by_validation_cost(candidates, y_val, fixed_cfg)
+        for candidate in candidates:
+            outcome = fixed_outcomes[candidate.key]
+            self.assertEqual(outcome["threshold"], 0.555)
+            metrics = outcome["val_metrics"]
+            expected_cost = (metrics.tp + metrics.fp) * cfg.contact_cost + metrics.fn * cfg.rescue_rate * cfg.churn_loss
+            self.assertEqual(outcome["val_cost"], expected_cost)
+
     def test_end_to_end_csv_export_pipeline_cli_and_py_ts_parity(self) -> None:
         tables = _make_synthetic_tables()
         with tempfile.TemporaryDirectory() as tmp:
@@ -327,7 +395,7 @@ class TestFase2Abandono(unittest.TestCase):
                         for _, r in joined.iterrows()
                     ]
                     js = (
-                        f"import {{ computeClientChurnFeatures }} from {json.dumps(str(dist_artifacts))};"
+                        f"import {{ computeClientChurnFeatures }} from {json.dumps(dist_artifacts.as_uri())};"
                         f"const out = computeClientChurnFeatures({json.dumps(ts_lines)}, {json.dumps(cut_str)});"
                         "console.log(JSON.stringify(out));"
                     )

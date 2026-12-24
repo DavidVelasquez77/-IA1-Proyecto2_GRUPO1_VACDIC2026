@@ -105,3 +105,7 @@ Las pruebas verifican:
   * En **prueba**, la regla fija `recencia_dias > 45` alcanzó `F1 = 0.9250` (`TP=37, FP=1, FN=5, TN=77`, `ROC-AUC=0.9666`), porque en la base sintética los clientes abandonan de forma acumulativa y permanente (mediana de recencia de los abandonos en prueba: `174 días`).
   * `RandomForestClassifier` (umbral `0.55` elegido por costo en validación) obtuvo `ROC-AUC = 0.9441`, `Precision = 0.8837`, `Recall = 0.9048` (detecta 1 abandono más que la línea base), `F1 = 0.8941`, `costo_total = Q813.00` (ahorro `Q951.00` vs no actuar; frente a `Q780.00` de la línea base).
   * Siguiendo la regla de integridad de `#15` y `PR2.pdf`, los resultados se publican sin alterar ni ajustar sobre `test`.
+
+### Criterio del selector en la rama de mejora de métricas
+
+Los números anteriores son evidencia histórica de `pc2-final-002` y de la corrida `revision-local-20261223-203802`; se conservan sin reescribir. El selector actualizado ajusta cada candidato con entrenamiento, selecciona sus hiperparámetros con ROC-AUC de validación y obtiene para cada clasificador un umbral con el mismo costo de retención, grilla y restricción de recall sobre validación. Con `clasificador: auto`, elige el menor costo de validación; los desempates usan ROC-AUC, F1 y cercanía del umbral a `0.50`. Después evalúa una sola vez cada elección sobre las mismas filas del corte de prueba. La comparación CSV mantiene sus columnas y muestra cada modelo con su umbral seleccionado por este criterio.
