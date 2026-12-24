@@ -418,6 +418,8 @@ def _render_resources(gateway: MCPGateway, session: AuthenticatedSession, snapsh
 
 
 def _render_pending_actions(gateway: MCPGateway, session: AuthenticatedSession) -> None:
+    if gateway.pending_actions.expire_for_session(session.identity, session.session_id):
+        st.warning("La solicitud de confirmación venció. No se ejecutó. Solicítala de nuevo si aún la necesitas.")
     actions = gateway.pending_actions.list_for_session(session.identity, session.session_id)
     if not actions:
         return
@@ -441,6 +443,7 @@ def _render_pending_actions(gateway: MCPGateway, session: AuthenticatedSession) 
                 except Exception:
                     st.session_state.robotin_action_notice = "La acción falló o su resultado quedó incierto. Robotín no la reintentó."
                     st.session_state.robotin_action_result = None
+                _save_traces(gateway)
                 st.rerun()
             if cancel:
                 try:
@@ -463,13 +466,24 @@ def _render_action_notice() -> None:
         st.json(result)
 
 
+def _save_traces(gateway: MCPGateway, turn_number: int | None = None) -> None:
+    events = st.session_state.robotin_trace_events
+    events.extend({**event, "turn_number": turn_number} for event in gateway.trace_events)
+    gateway.trace_events.clear()
+
+
 def _render_traces() -> None:
     with st.expander("Trazas de herramientas"):
         events = st.session_state.get("robotin_trace_events", [])
         if not events:
-            st.caption("Todavía no hay llamadas de herramientas en esta sesión.")
-        for event in events[-50:]:
-            st.json(event)
+            st.caption("Todavía no se han usado herramientas, recursos ni prompts en esta sesión.")
+        previous_turn = object()
+        for event in events:
+            turn_number = event.get("turn_number")
+            if turn_number != previous_turn:
+                st.markdown(f"**Turno {turn_number}**" if turn_number else "**Acciones desde la interfaz**")
+                previous_turn = turn_number
+            st.json({key: value for key, value in event.items() if key != "turn_number"})
 
 
 def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: dict[str, CardSnapshot]) -> None:
@@ -513,7 +527,9 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
         return
 
     audit = gateway.audit
-    audit.log_message(session.identity.sub, session.identity.role, question)
+    turn_id = uuid.uuid4().hex
+    turn_number = len(transcript) // 2 + 1
+    audit.log_message(session.identity.sub, session.identity.role, question, turn_id=turn_id)
     transcript.append({"role": "user", "content": question})
     context = st.session_state.get("robotin_pending_context", "")
     st.session_state.robotin_pending_context = ""
@@ -540,6 +556,7 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
                 question,
                 context or None,
                 gateway.settings.turn_timeout_seconds,
+                role=session.identity.role,
             )
         )
         answer = final_text(new_messages)
@@ -565,7 +582,7 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
             "error_code": "agent_run_failed",
         })
         answer = "No fue posible completar la respuesta. Revisa el estado de las tarjetas y del modelo configurado."
-    st.session_state.robotin_trace_events.extend(gateway.trace_events)
+    audit.log_message(session.identity.sub, session.identity.role, answer, turn_id=turn_id, assistant=True)
     transcript.append({"role": "assistant", "content": answer})
     turn_messages = new_messages[len(prior_messages) + 1:]
     has_tool_activity = (
@@ -603,6 +620,7 @@ def _render_chat(gateway: MCPGateway, session: AuthenticatedSession, snapshot: d
                 "No se pudo guardar el historial. El chat seguirá funcionando "
                 "solo durante la sesión actual."
             )
+    _save_traces(gateway, turn_number)
     st.rerun()
 
 
@@ -643,6 +661,7 @@ def main() -> None:
     _render_pending_actions(gateway, session)
     _render_chat(gateway, session, snapshot)
     _render_resources(gateway, session, snapshot)
+    _save_traces(gateway)
     _render_traces()
 
 

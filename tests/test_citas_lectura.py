@@ -211,5 +211,43 @@ class LecturasHttpTests(unittest.TestCase):
             self._llamar(token("cliente", cliente_id=15), pedir)
 
 
+class PromptsCitasTests(unittest.TestCase):
+    """Los prompts se prueban por MCP sin conectar a PostgreSQL ni a Google."""
+
+    _llamar = LecturasHttpTests._llamar
+
+    @classmethod
+    def setUpClass(cls):
+        from servers.citas.calendario import CalendarioSimulado
+        from servers.citas.config import Config
+        from servers.citas.servicio import CitasService
+        from citas_mcp_support import TEST_SECRET
+
+        config = Config(database_url="", jwt_secret=TEST_SECRET, allowed_origins=(TEST_ORIGIN,))
+        cls.servidor = ServidorCitas(CitasService(config, None, CalendarioSimulado())).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.servidor.stop()
+
+    def test_resumen_exige_verificar_disponibilidad(self):
+        guia = self._llamar(token("gerente"), lambda c: c.get_prompt("resumen_agenda", {"sucursal": "2", "fecha": "2026-12-24"}))
+        texto = guia.messages[0].content.text
+        for referencia in ("agenda_sucursal", "citas://agenda/2/2026-12-24", "listar_servicios", "consultar_disponibilidad", "No deduzcas disponibilidad"):
+            self.assertIn(referencia, texto)
+
+    def test_reserva_indica_confirmacion_en_interfaz(self):
+        guia = self._llamar(token("cliente", cliente_id=15), lambda c: c.get_prompt("agendar_guiado", {"servicio": "presion"}))
+        texto = guia.messages[0].content.text
+        for referencia in ("consultar_disponibilidad", "agendar_cita", "Confirmar acción", "resultado del servidor"):
+            self.assertIn(referencia, texto)
+
+    def test_prompts_respetan_rol(self):
+        with self.assertRaises(Exception):
+            self._llamar(token("cliente", cliente_id=15), lambda c: c.get_prompt("resumen_agenda", {"sucursal": "2", "fecha": "2026-12-24"}))
+        with self.assertRaises(Exception):
+            self._llamar(token("gerente"), lambda c: c.get_prompt("agendar_guiado", {"servicio": "presion"}))
+
+
 if __name__ == "__main__":
     unittest.main()

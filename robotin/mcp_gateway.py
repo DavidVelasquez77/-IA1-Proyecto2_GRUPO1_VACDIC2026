@@ -16,6 +16,7 @@ from langchain_core.tools import BaseTool, StructuredTool
 from robotin.audit import AuditLogger
 from robotin.auth import AuthenticatedSession
 from robotin.confirmations import ConfirmationError, PendingAction, PendingActionStore
+from robotin.price_matching import catalog_presentation
 from robotin.security import tool_data, trusted_catalog, validate_tool_arguments
 from robotin.permissions import (
     CapabilityDenied,
@@ -328,6 +329,16 @@ class MCPGateway:
                         # La identidad de la herramienta queda fijada en el servidor.
                         validate_tool_arguments(schema, arguments)
                         value = await self.invoke_tool(session, bound_card, bound_name, arguments, writes)
+                        if (bound_card == "soporte" and bound_name == "consultar_precio"
+                                and isinstance(value, dict)
+                                and value.get("motivo") == "presentacion_no_encontrada"):
+                            original = arguments.get("presentacion")
+                            normalized = catalog_presentation(original)
+                            if original and normalized != original:
+                                value = await self.invoke_tool(
+                                    session, bound_card, bound_name,
+                                    {**arguments, "presentacion": normalized}, writes,
+                                )
                         return tool_data(bound_card, bound_name, value)
                     return invoke
 
@@ -356,10 +367,9 @@ class MCPGateway:
             self._record(session, "tool", card, tool, arguments, None, "denegado", started, "permission_denied")
             raise
         if (card, tool) in (writes if writes is not None else write_actions(self.settings.roles)):
-            pending = self.pending_actions.create(session.identity, session.session_id, card, tool, arguments)
-            result = {"estado": "pendiente_confirmacion", "accion_id": pending.action_id}
+            self.pending_actions.create(session.identity, session.session_id, card, tool, arguments)
             self._record(session, "tool", card, tool, arguments, {"estado": "pendiente_confirmacion"}, "pendiente_confirmacion", started)
-            return "La acción quedó pendiente. Robotín espera confirmación explícita antes de invocarla."
+            return {"estado": "pendiente_confirmacion"}
         return await self._execute_tool(session, card, tool, arguments, started)
 
     async def _execute_tool(

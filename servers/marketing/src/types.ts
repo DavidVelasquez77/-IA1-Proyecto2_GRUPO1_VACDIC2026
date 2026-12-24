@@ -135,12 +135,23 @@ export interface ChurnFeatureMeta {
   importancia_global: number;
 }
 
+export interface ChurnSegmenter {
+  metodo: "kmeans_rfm_estandarizado";
+  variables: string[];
+  medianas: number[];
+  media: number[];
+  escala: number[];
+  centros_escalados: number[][];
+  k: number;
+}
+
 export interface ChurnMetrics {
   schema_version: string;
   version_modelo: string;
   modelo_version?: string;
   run_id: string;
   fecha_corte: string;
+  corte_operativo?: string;
   horizonte_dias: number;
   ventana_features_dias: number;
   es_fixture: boolean;
@@ -161,6 +172,7 @@ export interface ChurnMetrics {
   matriz_confusion: { tn: number; fp: number; fn: number; tp: number };
   costos?: Record<string, number | string>;
   features: ChurnFeatureMeta[];
+  segmentacion_features?: ChurnSegmenter;
   onnx: {
     input_name: string;
     input_dtype: string;

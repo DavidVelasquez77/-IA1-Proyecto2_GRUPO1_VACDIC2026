@@ -91,8 +91,8 @@ class CalendarioGoogle:
         )
         ocupados: list[Intervalo] = []
         for calendario in calendarios:
-            info = datos.get("calendars", {}).get(calendario, {})
-            if info.get("errors"):
+            info = datos.get("calendars", {}).get(calendario)
+            if info is None or info.get("errors"):
                 raise CalendarioError("freebusy devolvió errores para un calendario")
             for bloque in info.get("busy", []):
                 ocupados.append((datetime.fromisoformat(bloque["start"].replace("Z", "+00:00")),

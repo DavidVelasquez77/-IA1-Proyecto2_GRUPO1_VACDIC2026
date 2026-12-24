@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import os
 import asyncio
+import json
 import tempfile
 import time
 import unittest
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -166,6 +168,7 @@ class StreamlitFlowTests(unittest.TestCase):
         app.run()
         self.assertFalse(app.exception, [str(error.value) for error in app.exception])
         self.assertTrue(any(button.label == "Confirmar acción" for button in app.button))
+        self.assertIn("Confirmar acción", app.session_state["robotin_transcript"][-1]["content"])
         return app
 
     def test_model_selector_keeps_choice_for_session(self):
@@ -228,11 +231,25 @@ class StreamlitFlowTests(unittest.TestCase):
         self.assertEqual(write_call_count("citas", "agendar_cita"), 1)
         self.assertEqual(store.list_for_session(session.identity, session.session_id), [])
         self.assertTrue(any("respondió a la acción confirmada" in item.value for item in app.info))
+        booking = [event for event in app.session_state["robotin_trace_events"]
+                   if event["capability"] == "agendar_cita"]
+        self.assertEqual([event["outcome"] for event in booking], ["pendiente_confirmacion", "ok"])
+        self.assertEqual(booking[0]["turn_number"], 1)
+        self.assertTrue(any("agendar_cita" in str(item.value) for item in app.json))
 
         app.run()
         self.assertEqual(write_call_count("citas", "agendar_cita"), 1)
         with self.assertRaises(Exception):
             store.get(action_id, session.identity, session.session_id)
+
+    def test_expired_confirmation_is_visible_and_does_not_write(self):
+        app = self._ask_to_reserve()
+        store = app.session_state["robotin_pending_actions"]
+        store.clock = lambda: float("inf")
+        app.run()
+        self.assertFalse(app.exception, [str(error.value) for error in app.exception])
+        self.assertTrue(any("venció" in warning.value for warning in app.warning))
+        self.assertEqual(write_call_count("citas", "agendar_cita"), 0)
 
     def test_prompt_survives_rerun_and_is_added_to_the_next_model_turn(self):
         model = DeterministicModel()
@@ -242,6 +259,7 @@ class StreamlitFlowTests(unittest.TestCase):
         next(button for button in app.button if button.label == "Cargar prompt como contexto").click().run()
         self.assertFalse(app.exception, [str(error.value) for error in app.exception])
         self.assertTrue(any("prompt quedó como contexto" in item.value for item in app.success))
+        self.assertTrue(any("agendar_guiado" in str(item.value) for item in app.json))
 
         app.chat_input[0].set_value("Resume el servicio elegido")
         app.run()
@@ -254,6 +272,29 @@ class StreamlitFlowTests(unittest.TestCase):
         )
         self.assertIn("Plantilla ficticia citas.agendar_guiado", all_content)
         self.assertIn("SERVICIO-DEMO", all_content)
+
+    def test_resource_trace_and_private_message_audit(self):
+        app = self._app(DeterministicModel())
+        next(button for button in app.button if button.label == "Consultar recurso").click().run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("citas://" in str(item.value) for item in app.json))
+        app.chat_input[0].set_value("Texto ficticio para verificar la bitácora")
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(
+            sum(event["kind"] == "resource" for event in app.session_state["robotin_trace_events"]), 1,
+        )
+        audit_path = Path(os.environ["ROBOTIN_AUDIT_LOG"])
+        events = [json.loads(line) for line in audit_path.read_text(encoding="utf-8").splitlines()]
+        messages = [event for event in events if event["event"] in {"user_message", "assistant_message"}]
+        sent, replied = messages[-2:]
+        self.assertEqual([sent["event"], replied["event"]], ["user_message", "assistant_message"])
+        self.assertTrue(sent["turn_id"])
+        self.assertEqual(sent["turn_id"], replied["turn_id"])
+        for event in (sent, replied):
+            self.assertEqual(event["role"], "cliente")
+            self.assertTrue(event["timestamp"])
+            self.assertEqual(event["message_content"], "[omitido por privacidad]")
 
     def test_missing_required_prompt_argument_shows_validation_error(self):
         app = self._app(DeterministicModel())

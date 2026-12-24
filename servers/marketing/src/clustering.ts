@@ -238,13 +238,14 @@ export function evaluateK(
     tabla.push({ k, inercia, silueta });
   }
 
-  // Elegimos el k con mayor silueta; en empate (<= 0.005), el menor k más interpretable
-  let best = tabla[0];
-  for (const entry of tabla.slice(1)) {
-    if (entry.silueta > best.silueta + 0.005) {
-      best = entry;
-    }
-  }
+  const silhouetteTolerance = 0.005;
+  const maximum = tabla.reduce((best, entry) => entry.silueta > best.silueta ? entry : best);
+  const selected = tabla.find((entry) => maximum.silueta - entry.silueta <= silhouetteTolerance)!;
+  const justification = selected.k === maximum.k
+    ? `k=${selected.k} obtuvo la silueta máxima (${selected.silueta.toFixed(4)}).`
+    : `k=${maximum.k} obtuvo la silueta máxima (${maximum.silueta.toFixed(4)}). ` +
+      `Se sugiere k=${selected.k} (${selected.silueta.toFixed(4)}) porque es el menor k ` +
+      `a no más de ${silhouetteTolerance} puntos del máximo.`;
 
   const adjustedNote =
     effectiveMax < kMax
@@ -260,10 +261,10 @@ export function evaluateK(
     variables_usadas: usedVars,
     variables_excluidas_constantes: excludedConstantVars,
     tabla,
-    k_sugerido: best.k,
+    k_sugerido: selected.k,
     justificacion:
-      `Se sugiere k=${best.k} por alcanzar el mejor coeficiente de silueta (${best.silueta.toFixed(4)}) ` +
-      `con inercia ${best.inercia.toFixed(2)} sobre ${n} clientes.${adjustedNote}`,
+      `${justification} Su inercia es ${selected.inercia.toFixed(2)} sobre ${n} clientes. ` +
+      `La tabla permite revisar el codo antes de elegir el k definitivo.${adjustedNote}`,
   };
 }
 

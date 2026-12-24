@@ -56,6 +56,14 @@ Fallo de red MCP -> timeout/error registrado sin secretos -> aviso seguro en UI
 
 El token de servicio para Medicina y Marketing es externo a este cliente y no se debe confundir con el JWT de usuario. Su formato, emisor, claims, obtención, rotación y validación deben acordarse con los responsables de esas tarjetas. Este demo únicamente implementa el JWT de usuario descrito en los contratos actuales.
 
+## Descubrimiento MCP y trazas
+
+Al iniciar sesión, Robotín descubre las herramientas, los recursos, las plantillas y los prompts que ofrecen las tarjetas del rol. `contracts/roles.yaml` define los permisos. Antes de entregar una herramienta al agente, el cliente comprueba que esté publicada por la tarjeta, permitida para el rol y registrada en `robotin/tool_catalog.json`. Ese catálogo define los esquemas de argumentos que valida el gateway. Al incorporar una herramienta autorizada, se actualizan sus permisos y su esquema local.
+
+El panel **Trazas de herramientas** agrupa las llamadas del chat por turno. Muestra también las consultas de recursos y plantillas, las cargas de prompts y el resultado de las escrituras confirmadas desde la interfaz. Cada evento identifica la tarjeta, la capacidad, los argumentos, el resultado y el tiempo, con los campos sensibles redactados.
+
+La bitácora JSONL registra la pregunta y la respuesta con el mismo identificador de turno, el rol, la fecha, la hora y la longitud del mensaje. Por privacidad, omite el texto de ambos mensajes.
+
 ## Preparación local en PC4
 
 Requisitos para esta configuración: Windows con Docker Desktop Compose 2.24.4 o posterior y Python 3.12 o 3.14. El stack de PC4 tiene proyecto, red y puertos propios. Se conecta por el puerto publicado a la copia aislada de Farmacia que se inicia con el overlay de este issue; no monta ni altera el volumen del proyecto base.

@@ -157,6 +157,7 @@ class AutorizacionTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.canjear({"refresh_token": "r", "scope": ALCANCES[0]})
 
+    @unittest.skipUnless(os.name == "posix", "Los permisos 0600 requieren un sistema POSIX")
     def test_token_se_guarda_con_permisos_600(self):
         with tempfile.TemporaryDirectory() as carpeta:
             ruta = os.path.join(carpeta, "token.json")

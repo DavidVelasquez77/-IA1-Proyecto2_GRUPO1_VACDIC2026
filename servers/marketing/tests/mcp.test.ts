@@ -180,6 +180,10 @@ describe("Servidor MCP Marketing: permisos, 8 tools, 5 resources y 3 prompts", (
       const atRisk = JSON.parse(((await ger.callTool({ name: "clientes_en_riesgo", arguments: { n: 10 } })).content[0] as { text: string }).text);
       expect(atRisk.run_id).toBe("fixture-dev-001");
       expect(atRisk.clientes.length).toBeGreaterThanOrEqual(1);
+      const limited = JSON.parse(((await ger.callTool({ name: "clientes_en_riesgo", arguments: { n: 1 } })).content[0] as { text: string }).text);
+      expect(limited.total_devueltos).toBe(1);
+      expect(limited.total_en_riesgo).toBe(atRisk.total_en_riesgo);
+      expect(limited.total_evaluados).toBeGreaterThanOrEqual(limited.total_en_riesgo);
 
       // Lectura de recursos y prompts
       for (const uri of [

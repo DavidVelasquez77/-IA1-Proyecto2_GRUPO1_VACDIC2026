@@ -38,7 +38,7 @@ export function loadConfig(): MarketingConfig {
     throw new Error("BASE_DATOS_MCP_URL es obligatorio");
   }
 
-  const pageSize = Number(process.env.MARKETING_DB_PAGE_SIZE ?? "200");
+  const pageSize = Number(process.env.MARKETING_DB_PAGE_SIZE ?? "500");
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
     throw new Error("MARKETING_DB_PAGE_SIZE debe estar entre 1 y 500");
   }

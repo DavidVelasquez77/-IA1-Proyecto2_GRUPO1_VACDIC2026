@@ -285,6 +285,19 @@ class AgentTests(unittest.TestCase):
 
 
 class AuditTests(unittest.TestCase):
+    def test_marketing_trace_keeps_model_metadata_and_redacts_customer_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "audit.jsonl"
+            audit = AuditLogger(path)
+            result = ('{"cliente_id":23,"fecha_corte":"2026-11-29",'
+                      '"version_modelo":"abandono-v1.0.0-20261129","telefono":"5555-1234","edad":30}')
+            trace = audit.log_capability("1", "gerente", "tool", "marketing", "riesgo_abandono", {}, result)
+            self.assertEqual(trace["result"]["fecha_corte"], "2026-11-29")
+            self.assertEqual(trace["result"]["version_modelo"], "abandono-v1.0.0-20261129")
+            self.assertEqual(trace["result"]["cliente_id"], "[omitido]")
+            self.assertEqual(trace["result"]["edad"], "[omitido]")
+            self.assertNotIn("5555-1234", path.read_text(encoding="utf-8"))
+
     def test_trace_omits_secrets_and_personal_data(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "audit.jsonl"

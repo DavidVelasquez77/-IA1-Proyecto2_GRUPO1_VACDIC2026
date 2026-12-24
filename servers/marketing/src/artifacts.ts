@@ -5,6 +5,7 @@ import * as ort from "onnxruntime-node";
 import type {
   ChurnFeatureMeta,
   ChurnMetrics,
+  ChurnSegmenter,
   ClientSaleLine,
   ParsedPackageManifest,
   RulesMetrics,
@@ -80,6 +81,7 @@ export interface PackageValidationResult {
 }
 
 export interface ChurnPrediction {
+  corte_operativo?: string;
   cliente_id: number;
   probabilidad_abandono: number;
   umbral: number;
@@ -268,6 +270,12 @@ function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
   }
   assertCompatibleSchemaMajor(obj.schema_version, "abandono/metrics.json", "1");
   assertISODate(obj.fecha_corte, "abandono/metrics.json");
+  if (obj.corte_operativo !== undefined) {
+    assertISODate(obj.corte_operativo, "corte_operativo de abandono");
+    if (String(obj.corte_operativo) > String(obj.fecha_corte)) {
+      throw new Error("corte_operativo de abandono posterior a fecha_corte.");
+    }
+  }
 
   if (typeof obj.modelo_version === "string" && obj.modelo_version !== obj.version_modelo) {
     throw new Error(
@@ -295,6 +303,20 @@ function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
   if (Array.isArray(onnx.input_shape) && onnx.input_shape.length === 2 && onnx.input_shape[1] !== features.length) {
     throw new Error(`onnx.input_shape[1] (${onnx.input_shape[1]}) != cantidad de features (${features.length}).`);
   }
+  if (onnx.features_order.includes("segmento_kmeans")) {
+    const s = obj.segmentacion_features as ChurnSegmenter | undefined;
+    const names = ["recencia_dias", "frecuencia_90d", "monto_90d"];
+    const validVector = (v: unknown): v is number[] =>
+      Array.isArray(v) && v.length === names.length && v.every(Number.isFinite);
+    if (!s || s.metodo !== "kmeans_rfm_estandarizado" ||
+        !Array.isArray(s.variables) || s.variables.join(",") !== names.join(",") ||
+        !validVector(s.media) || !validVector(s.escala) || s.escala.some((v) => v <= 0) ||
+        !validVector(s.medianas) || !Number.isInteger(s.k) || s.k < 1 ||
+        !Array.isArray(s.centros_escalados) || s.centros_escalados.length !== s.k ||
+        !s.centros_escalados.every(validVector)) {
+      throw new Error("Segmentador de abandono inválido o incompleto.");
+    }
+  }
   const idxPos = Number(obj.indice_probabilidad_positiva);
   if (!Number.isInteger(idxPos) || idxPos < 0 || idxPos > 10) {
     throw new Error("indice_probabilidad_positiva inválido en metrics.json.");
@@ -309,6 +331,28 @@ function validateChurnMetrics(obj: Record<string, unknown>): ChurnMetrics {
     throw new Error("umbral inválido en metrics.json (debe estar en (0, 1)).");
   }
   return obj as unknown as ChurnMetrics;
+}
+
+/** Asigna el centro aprendido en Python sin reajustar K-means con clientes nuevos. */
+export function applyChurnSegment(
+  features: Record<string, number>,
+  segmenter: ChurnSegmenter,
+): number {
+  const scaled = segmenter.variables.map((name, i) => {
+    const raw = features[name];
+    const value = Number.isFinite(raw) ? raw : segmenter.medianas[i];
+    return (value - segmenter.media[i]) / segmenter.escala[i];
+  });
+  let best = 0;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < segmenter.centros_escalados.length; i++) {
+    const distance = scaled.reduce((sum, value, j) => sum + (value - segmenter.centros_escalados[i][j]) ** 2, 0);
+    if (distance < bestDistance) {
+      best = i;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 function validateRulesPackage(obj: Record<string, unknown>): RulesPackage {
@@ -1031,14 +1075,19 @@ export class ArtifactStore {
 
   async predictClient(clienteId: number, featureMap: Record<string, number>): Promise<ChurnPrediction> {
     const metrics = this.getChurnMetrics();
+    const prepared = { ...featureMap };
+    if (metrics.onnx.features_order.includes("segmento_kmeans")) {
+      if (!metrics.segmentacion_features) throw new Error("Falta el segmentador del modelo de abandono.");
+      prepared.segmento_kmeans = applyChurnSegment(prepared, metrics.segmentacion_features);
+    }
     const vector = metrics.onnx.features_order.map((name) => {
-      const val = featureMap[name];
+      const val = prepared[name];
       return val === undefined ? Number.NaN : val;
     });
     const res = await this.predictRawVector(vector);
 
     const scored = metrics.features.map((meta) => {
-      const raw = featureMap[meta.nombre];
+      const raw = prepared[meta.nombre];
       const safeVal = Number.isFinite(raw) ? raw : meta.media_train;
       const z = meta.std_train > 1e-12 ? (safeVal - meta.media_train) / meta.std_train : 0;
       const sign = meta.direccion_riesgo === "mayor_aumenta_riesgo" ? 1 : -1;
@@ -1063,6 +1112,7 @@ export class ArtifactStore {
       version_modelo: metrics.version_modelo,
       run_id: metrics.run_id,
       fecha_corte: metrics.fecha_corte,
+      corte_operativo: metrics.corte_operativo ?? metrics.fecha_corte,
       es_fixture: Boolean(metrics.es_fixture),
     };
   }

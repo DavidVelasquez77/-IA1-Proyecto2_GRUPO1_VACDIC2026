@@ -88,6 +88,9 @@ describe("Clustering K-means, codo, silueta y campañas", () => {
     const rows = makeSyntheticClients();
     const ev = evaluateK(rows, 2, 6);
     expect(ev.k_sugerido).toBe(3);
+    const maximum = Math.max(...ev.tabla.map((candidate) => candidate.silueta));
+    expect(ev.k_sugerido).toBe(ev.tabla.find((candidate) => maximum - candidate.silueta <= 0.005)?.k);
+    expect(ev.justificacion).toContain(`silueta máxima (${maximum.toFixed(4)})`);
     const state = segmentClients(rows, 3);
     expect(state.silueta).toBeGreaterThan(0.5);
     expect(state.segmentos).toHaveLength(3);

@@ -34,6 +34,8 @@ Servidor MCP **Marketing** en **TypeScript (Node.js 22)** con SDK oficial `@mode
 
 ---
 
+`clientes_en_riesgo` evalúa los clientes con compras identificadas hasta el corte del modelo. Devuelve `total_evaluados` para esa población, `total_en_riesgo` después del filtro opcional por segmento y `total_devueltos` para la lista limitada a `n`. La lectura paginada reutiliza una sesión MCP por consulta. El tamaño predeterminado es 500 filas. En un despliegue existente, comprueba `MARKETING_DB_PAGE_SIZE` en el archivo de entorno, ya que un valor explícito prevalece sobre el predeterminado.
+
 ## 3. Levantar en PC2 con Docker Compose
 
 Con `servers/basedatos` ya levantado en `:8004/mcp`:

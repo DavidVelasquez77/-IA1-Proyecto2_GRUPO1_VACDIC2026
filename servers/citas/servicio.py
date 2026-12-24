@@ -77,6 +77,8 @@ class CitasService:
 
     def _ocupado_calendar(self, tx: Transaccion, sucursal_id: int, desde: datetime, hasta: datetime):
         calendarios = tx.calendarios(sucursal_id)
+        if not calendarios or any(not c or not c.strip() or c.strip().upper().startswith("REEMPLAZAR") for c in calendarios):
+            raise CitasError("CALENDAR_UNAVAILABLE")
         try:
             return self.calendario.freebusy(calendarios, desde, hasta)
         except CalendarioError:
