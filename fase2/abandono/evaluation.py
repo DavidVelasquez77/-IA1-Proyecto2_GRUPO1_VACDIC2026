@@ -96,6 +96,82 @@ def select_threshold(
     }
 
 
+def select_candidate_by_validation_cost(
+    candidates: list[TrainedCandidate],
+    y_val: np.ndarray,
+    config: ChurnConfig,
+) -> tuple[TrainedCandidate, dict[str, dict[str, Any]], str]:
+    """Apply one business-cost rule to every candidate using validation only.
+
+    Each candidate gets its own threshold selected from the same validation
+    rows, cost assumptions, threshold grid, and recall constraint. A fixed
+    configured threshold is shared by all candidates. Test predictions are
+    intentionally not accepted by this function.
+    """
+    if not candidates:
+        raise ValueError("Se requiere al menos un candidato entrenado para seleccionar por costo.")
+
+    outcomes: dict[str, dict[str, Any]] = {}
+    for candidate in candidates:
+        cost_table = build_cost_table(
+            y_val,
+            candidate.val_probs,
+            costo_contacto=config.contact_cost,
+            perdida_abandono=config.churn_loss,
+            tasa_rescate=config.rescue_rate,
+        )
+        threshold, threshold_reason, threshold_meta = select_threshold(cost_table, config)
+        val_metrics = safe_binary_metrics(
+            y_val,
+            (candidate.val_probs >= threshold).astype(int),
+            candidate.val_probs,
+        )
+        val_cost = (
+            (val_metrics.tp + val_metrics.fp) * config.contact_cost
+            + val_metrics.fn * config.rescue_rate * config.churn_loss
+        )
+        outcomes[candidate.key] = {
+            "threshold": threshold,
+            "threshold_reason": threshold_reason,
+            "threshold_meta": threshold_meta,
+            "cost_table": cost_table,
+            "val_metrics": val_metrics,
+            "val_cost": float(val_cost),
+        }
+
+    if config.classifier == "auto":
+        def selection_key(candidate: TrainedCandidate) -> tuple[float, float, float, float, str]:
+            outcome = outcomes[candidate.key]
+            auc = outcome["val_metrics"].roc_auc
+            return (
+                outcome["val_cost"],
+                -(auc if auc is not None else -1.0),
+                -outcome["val_metrics"].f1,
+                abs(outcome["threshold"] - 0.5),
+                candidate.key,
+            )
+
+        selected = min(
+            candidates,
+            key=selection_key,
+        )
+        reason = (
+            "Modelo y umbral seleccionados por menor costo de retención en validación; "
+            "desempate por mayor ROC-AUC, mayor F1, cercanía del umbral a 0.50 y nombre. "
+            "El corte de prueba solo evalúa la elección."
+        )
+    else:
+        selected = next((candidate for candidate in candidates if candidate.key == config.classifier), None)
+        if selected is None:
+            raise ValueError(f"El candidato configurado no está disponible: {config.classifier}.")
+        reason = (
+            f"Modelo seleccionado explícitamente por configuración ({config.classifier}); "
+            "su umbral se eligió por el costo de retención en validación. El corte de prueba solo evalúa la elección."
+        )
+
+    return selected, outcomes, reason
+
+
 def evaluate_cost_scenarios(
     y_val: np.ndarray,
     val_probs: np.ndarray,

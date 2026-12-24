@@ -13,12 +13,11 @@ import pandas as pd
 from .config import ChurnConfig, ConfigError, load_config
 from .data import FEATURE_NAMES, build_temporal_splits, read_tables
 from .evaluation import (
-    build_cost_table,
     build_risk_list_with_segments,
     compute_global_importance_and_meta,
     evaluate_cost_scenarios,
     explain_local_client,
-    select_threshold,
+    select_candidate_by_validation_cost,
 )
 from .export import export_model_and_metrics
 from .modeling import rubric_level, safe_binary_metrics, train_and_compare
@@ -37,18 +36,18 @@ def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
         flush=True,
     )
 
-    candidates, selected, info = train_and_compare(splits.train, splits.val, splits.test, config)
+    candidates, _, info = train_and_compare(splits.train, splits.val, splits.test, config)
     y_val = splits.val["abandono"].to_numpy(dtype=int)
     y_test = splits.test["abandono"].to_numpy(dtype=int)
 
-    cost_table_val = build_cost_table(
-        y_val,
-        selected.val_probs,
-        costo_contacto=config.contact_cost,
-        perdida_abandono=config.churn_loss,
-        tasa_rescate=config.rescue_rate,
+    selected, candidate_decisions, selection_reason = select_candidate_by_validation_cost(
+        candidates, y_val, config,
     )
-    chosen_threshold, threshold_reason, thr_meta = select_threshold(cost_table_val, config)
+    selected_decision = candidate_decisions[selected.key]
+    chosen_threshold = float(selected_decision["threshold"])
+    threshold_reason = str(selected_decision["threshold_reason"])
+    thr_meta = dict(selected_decision["threshold_meta"])
+    cost_table_val = selected_decision["cost_table"]
     cost_scenarios = evaluate_cost_scenarios(y_val, selected.val_probs, config)
 
     # Evaluación final única sobre el corte de prueba con el umbral elegido en validación.
@@ -83,7 +82,8 @@ def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
     }
     rubric_status = rubric_level(test_metrics.roc_auc, test_metrics.f1, baseline_test.f1)
 
-    # Tabla comparativa completa (modelos al umbral elegido en val para el elegido; 0.50 para los demás + baseline).
+    # Cada clasificador se evalúa en prueba con su propio umbral seleccionado
+    # bajo el mismo costo de negocio y únicamente con el corte de validación.
     comp_rows: list[dict[str, Any]] = [
         {
             "modelo": f"Baseline recencia > {config.baseline_recency_days}d",
@@ -102,12 +102,13 @@ def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
         }
     ]
     for cand in candidates:
-        thr_eval = chosen_threshold if cand.key == selected.key else 0.50
+        decision = candidate_decisions[cand.key]
+        thr_eval = float(decision["threshold"])
         tm = safe_binary_metrics(y_test, (cand.test_probs >= thr_eval).astype(int), cand.test_probs)
-        vm = safe_binary_metrics(y_val, (cand.val_probs >= thr_eval).astype(int), cand.val_probs)
+        vm = decision["val_metrics"]
         comp_rows.append({
             "modelo": cand.class_name,
-            "umbral": round(thr_eval, 2),
+            "umbral": round(thr_eval, 4),
             "val_roc_auc": vm.roc_auc if vm.roc_auc is None else round(vm.roc_auc, 4),
             "val_f1": round(vm.f1, 4),
             "test_precision": round(tm.precision, 4),
@@ -146,7 +147,7 @@ def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
         sample_vector=sample_row_high,
         sample_vector_low=sample_row_low,
         rubric_status=rubric_status,
-        selection_reason=info["selection_reason"],
+        selection_reason=selection_reason,
         audit=splits.audit,
         model_comparison=comp_rows,
     )
