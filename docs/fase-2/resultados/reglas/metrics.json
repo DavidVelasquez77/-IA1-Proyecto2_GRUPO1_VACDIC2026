@@ -28,20 +28,22 @@
     "canastas_anonimas": 2292,
     "canastas_train": 5781,
     "canastas_un_item_train": 3465,
-    "canastas_prueba_totales": 319,
-    "canastas_evaluables_prueba": 138,
-    "canastas_insuficientes_un_item_prueba": 181,
-    "total_consultas_evaluadas": 302
+    "canastas_prueba_totales": 391,
+    "canastas_evaluables_prueba": 163,
+    "canastas_insuficientes_un_item_prueba": 228,
+    "canastas_train_evaluacion": 5390,
+    "total_consultas_evaluadas": 352
   },
   "evaluacion_top_5": {
     "top_k": 5,
-    "acierto_reglas": 0.65894,
-    "acierto_top_5_sobre_cubiertas": 0.868996,
-    "acierto_baseline_mas_vendidos": 0.745033,
-    "mejora_relativa_pct": -11.56,
-    "cobertura_reglas": 0.758278,
-    "consultas_con_candidatos_reglas": 229,
-    "consultas_sin_candidatos_reglas": 73
+    "estado": "evaluado",
+    "acierto_reglas": 0.585227,
+    "acierto_top_5_sobre_cubiertas": 0.844262,
+    "acierto_baseline_mas_vendidos": 0.701705,
+    "mejora_relativa_pct": -16.6,
+    "cobertura_reglas": 0.693182,
+    "consultas_con_candidatos_reglas": 244,
+    "consultas_sin_candidatos_reglas": 108
   },
   "resumen_reglas": {
     "total_reglas_exportadas": 8,
@@ -55,71 +57,71 @@
       "posicion": 1,
       "producto_id": 5,
       "nombre": "Antigripal",
-      "ventas": 1265,
-      "unidades": 1735
+      "ventas": 1176,
+      "unidades": 1617
     },
     {
       "posicion": 2,
       "producto_id": 3,
       "nombre": "Acetaminofén",
-      "ventas": 921,
-      "unidades": 1275
+      "ventas": 851,
+      "unidades": 1170
     },
     {
       "posicion": 3,
       "producto_id": 7,
       "nombre": "Pañuelos desechables",
-      "ventas": 766,
-      "unidades": 1003
+      "ventas": 707,
+      "unidades": 931
     },
     {
       "posicion": 4,
       "producto_id": 8,
       "nombre": "Vitamina C",
-      "ventas": 649,
-      "unidades": 888
+      "ventas": 614,
+      "unidades": 839
     },
     {
       "posicion": 5,
-      "producto_id": 6,
-      "nombre": "Jarabe para la tos",
-      "ventas": 574,
-      "unidades": 766
+      "producto_id": 4,
+      "nombre": "Ibuprofeno",
+      "ventas": 533,
+      "unidades": 741
     },
     {
       "posicion": 6,
-      "producto_id": 4,
-      "nombre": "Ibuprofeno",
-      "ventas": 571,
-      "unidades": 791
+      "producto_id": 6,
+      "nombre": "Jarabe para la tos",
+      "ventas": 532,
+      "unidades": 711
     },
     {
       "posicion": 7,
       "producto_id": 9,
       "nombre": "Suero oral",
-      "ventas": 545,
-      "unidades": 747
+      "ventas": 519,
+      "unidades": 713
     },
     {
       "posicion": 8,
       "producto_id": 13,
       "nombre": "Metformina",
-      "ventas": 381,
-      "unidades": 529
+      "ventas": 356,
+      "unidades": 498
     },
     {
       "posicion": 9,
-      "producto_id": 10,
-      "nombre": "Omeprazol",
-      "ventas": 373,
-      "unidades": 521
+      "producto_id": 12,
+      "nombre": "Loratadina",
+      "ventas": 342,
+      "unidades": 463
     },
     {
       "posicion": 10,
-      "producto_id": 12,
-      "nombre": "Loratadina",
-      "ventas": 364,
-      "unidades": 499
+      "producto_id": 10,
+      "nombre": "Omeprazol",
+      "ventas": 341,
+      "unidades": 475
     }
   ],
   "propuestas_comerciales": [
@@ -136,6 +138,7 @@
           "precio_venta": 9.0,
           "costo": 3.5,
           "margen_unitario": 5.5,
+          "margen_disponible": true,
           "requiere_receta": false
         },
         {
@@ -146,6 +149,7 @@
           "precio_venta": 25.0,
           "costo": 9.0,
           "margen_unitario": 16.0,
+          "margen_disponible": true,
           "requiere_receta": false
         }
       ],
@@ -171,7 +175,9 @@
       "costo_conjunto_q": 12.5,
       "margen_unitario_conjunto_q": 21.5,
       "margen_pct": 63.24,
-      "requiere_receta_alguno": false
+      "margen_disponible": true,
+      "requiere_receta_alguno": false,
+      "criterio_seleccion": "Margen conjunto positivo verificable, luego lift y margen; confirmar stock antes de exhibir."
     },
     {
       "propuesta_id": 2,
@@ -186,6 +192,7 @@
           "precio_venta": 38.0,
           "costo": 17.0,
           "margen_unitario": 21.0,
+          "margen_disponible": true,
           "requiere_receta": false
         },
         {
@@ -196,6 +203,7 @@
           "precio_venta": 45.0,
           "costo": 20.0,
           "margen_unitario": 25.0,
+          "margen_disponible": true,
           "requiere_receta": false
         }
       ],
@@ -221,7 +229,9 @@
       "costo_conjunto_q": 37.0,
       "margen_unitario_conjunto_q": 46.0,
       "margen_pct": 55.42,
-      "requiere_receta_alguno": false
+      "margen_disponible": true,
+      "requiere_receta_alguno": false,
+      "criterio_seleccion": "Margen conjunto positivo verificable, luego lift y margen; confirmar stock antes de exhibir."
     },
     {
       "propuesta_id": 3,
@@ -236,6 +246,7 @@
           "precio_venta": 35.0,
           "costo": 16.0,
           "margen_unitario": 19.0,
+          "margen_disponible": true,
           "requiere_receta": false
         },
         {
@@ -246,6 +257,7 @@
           "precio_venta": 14.0,
           "costo": 6.0,
           "margen_unitario": 8.0,
+          "margen_disponible": true,
           "requiere_receta": false
         }
       ],
@@ -271,7 +283,155 @@
       "costo_conjunto_q": 22.0,
       "margen_unitario_conjunto_q": 27.0,
       "margen_pct": 55.1,
-      "requiere_receta_alguno": false
+      "margen_disponible": true,
+      "requiere_receta_alguno": false,
+      "criterio_seleccion": "Margen conjunto positivo verificable, luego lift y margen; confirmar stock antes de exhibir."
     }
-  ]
+  ],
+  "protocolo_evaluacion": {
+    "calibracion_minimos": {
+      "inicio_validacion": "2026-08-31",
+      "fin_validacion": "2026-09-27",
+      "estado": "evaluado",
+      "candidatos": [
+        {
+          "min_support": 0.002,
+          "min_confidence": 0.05,
+          "reglas": 9,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.002,
+          "min_confidence": 0.1,
+          "reglas": 9,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.002,
+          "min_confidence": 0.2,
+          "reglas": 9,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.005,
+          "min_confidence": 0.05,
+          "reglas": 8,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.005,
+          "min_confidence": 0.1,
+          "reglas": 8,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.005,
+          "min_confidence": 0.2,
+          "reglas": 8,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.01,
+          "min_confidence": 0.05,
+          "reglas": 8,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.01,
+          "min_confidence": 0.1,
+          "reglas": 8,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        },
+        {
+          "min_support": 0.01,
+          "min_confidence": 0.2,
+          "reglas": 8,
+          "acierto": 0.619403,
+          "baseline": 0.664179,
+          "cobertura": 0.731343,
+          "consultas": 268
+        }
+      ],
+      "sugerido": {
+        "min_support": 0.01,
+        "min_confidence": 0.2
+      },
+      "aplicado": {
+        "min_support": 0.01,
+        "min_confidence": 0.2
+      }
+    },
+    "metodo": "ultimas_semanas_hasta_corte",
+    "inicio_prueba": "2026-09-28",
+    "fin_prueba": "2026-11-01",
+    "fin_entrenamiento": "2026-09-27",
+    "reglas_evaluacion": {
+      "total_reglas_exportadas": 8,
+      "reglas_simples": 8,
+      "reglas_multi_antecedente": 0,
+      "lift_max": 8.007401,
+      "lift_mediana": 5.534344
+    },
+    "reglas_publicadas": "Reajustadas con todas las canastas hasta fecha_corte."
+  },
+  "regla_destacada": {
+    "antecedentes": [
+      "Suero oral"
+    ],
+    "consecuentes": [
+      "Multiversina"
+    ],
+    "lift": 8.119778,
+    "canastas_con_regla": 173,
+    "canastas_totales": 5781,
+    "interpretacion": "La frecuencia de descuento observada no aporta evidencia de una mayor concentración en la regla. Conviene revisar el periodo y posibles quiebres antes de atribuir una causa.",
+    "canastas_regla_con_descuento": 0,
+    "proporcion_regla_con_descuento": 0.0,
+    "canastas_antecedente": 545,
+    "canastas_antecedente_con_descuento": 0,
+    "proporcion_antecedente_con_descuento": 0.0,
+    "canastas_regla_por_mes": {
+      "2025-07": 17,
+      "2025-09": 13,
+      "2026-02": 13,
+      "2026-05": 13,
+      "2026-09": 13,
+      "2025-06": 12,
+      "2025-08": 11,
+      "2026-03": 11,
+      "2025-11": 10,
+      "2026-07": 10,
+      "2025-10": 9,
+      "2026-01": 9,
+      "2025-12": 8,
+      "2026-08": 7,
+      "2026-10": 7,
+      "2026-04": 6,
+      "2026-06": 4
+    }
+  }
 }
