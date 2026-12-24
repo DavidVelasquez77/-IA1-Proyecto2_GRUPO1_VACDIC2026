@@ -34,8 +34,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-robotin.lock.txt
       - name: Instalar dependencias fijadas
-        run: python -m pip install -r requirements-robotin.lock.txt
+        run: python -m pip install -r requirements-robotin.lock.txt pytest==9.2.0
       - name: Ejecutar pruebas de Citas
-        run: python -m unittest discover -s tests -p "test_citas*.py" -v
+        run: python -m pytest -v tests/test_citas*.py
       - name: Construir imagen del servidor
         run: docker build -f servers/citas/Dockerfile -t robotin-citas:ci .
