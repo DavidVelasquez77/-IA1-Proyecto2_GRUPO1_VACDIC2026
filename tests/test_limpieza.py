@@ -196,6 +196,15 @@ class ReglasTests(LimpiezaBase):
         self.assertEqual(self.eventos(r, "R13")[0].llave, 9901)
         self.assertEqual(self.destino(r, "sucursal", 9901), {"conservada", "descartada"})
 
+    def test_r13_venta_con_otro_id_se_reporta_sin_eliminar(self):
+        copia = dict(self.fila("venta", 0))
+        copia["venta_id"] = "799999"
+        self.datos["venta"][1].append(copia)
+        r = self.correr()
+        candidatos = [e for e in self.eventos(r, "R13") if e.accion == "reportar"]
+        self.assertTrue(any({700001, 799999} <= set(e.llave) for e in candidatos))
+        self.assertEqual(self.destino(r, "venta", 799999), {"conservada"})
+
     def test_r14_misma_llave_con_datos_incompatibles_va_toda_a_cuarentena(self):
         self.agregar("producto", producto_id="900004", precio_venta="10.00")
         self.agregar("producto", producto_id="900004", precio_venta="12.00")
@@ -217,6 +226,16 @@ class ReglasTests(LimpiezaBase):
         equivalencias[("producto", "nombre", "analgesico demo 500 mg")] = "Analgésico Demo 500 mg"
         r = limpiar(self.datos, Parametros(FORMATOS, date(2026, 11, 29), equivalencias))
         self.assertEqual(self.valor(r, "producto", 900010, "nombre"), "Analgésico Demo 500 mg")
+
+    def test_r16_equivalencias_de_laboratorio_del_catalogo(self):
+        from fase2.limpieza.__main__ import EQUIVALENCIAS as archivo_equivalencias
+
+        equivalencias = cargar_equivalencias(leer(archivo_equivalencias)[1])
+        self.fila("producto", 0)["laboratorio"] = "Genfar S.A."
+        self.fila("producto", 1)["laboratorio"] = "GENFAR"
+        r = limpiar(self.datos, Parametros(FORMATOS, date(2026, 11, 29), equivalencias))
+        self.assertEqual(self.valor(r, "producto", 900001, "laboratorio"), "Genfar")
+        self.assertEqual(self.valor(r, "producto", 900002, "laboratorio"), "Genfar")
 
     def test_r17_referencias_rotas_van_a_cuarentena_en_cascada(self):
         self.fila("detalle_venta", 0)["venta_id"] = "799999"
@@ -250,6 +269,12 @@ class ReglasTests(LimpiezaBase):
         r = self.correr()
         self.assertEqual({(e.tabla, e.llave) for e in self.eventos(r, "R20")},
                          {("producto", 900001), ("detalle_venta", 600002), ("venta", 700001)})
+
+    def test_r20_precio_unitario_cero_se_descarta(self):
+        self.fila("detalle_venta", 0)["precio_unitario"] = "0"
+        r = self.correr()
+        self.assertEqual(self.destino(r, "detalle_venta", 600001), {"descartada"})
+        self.assertTrue(any(e.llave == 600001 for e in self.eventos(r, "R20")))
 
     def test_r21_atipico_valido_se_reporta_y_se_conserva(self):
         for i in range(6):
@@ -361,7 +386,11 @@ class ComandoYReporteTests(unittest.TestCase):
         codigo, _ = self.correr("--entrada", str(MUESTRAS / "limpia"), "--salida", str(self.tmp / "s"), "--fecha-corte", "2026-11-29")
         self.assertEqual(codigo, 0)
         for ruta in (MUESTRAS / "limpia").glob("*.csv"):
-            self.assertEqual((self.tmp / "s" / "datos" / ruta.name).read_bytes(), ruta.read_bytes(), ruta.name)
+            # Git puede entregar CRLF en Windows. El contenido CSV debe coincidir.
+            self.assertEqual(
+                (self.tmp / "s" / "datos" / ruta.name).read_text(encoding="utf-8"),
+                ruta.read_text(encoding="utf-8"), ruta.name,
+            )
 
     def test_encabezado_invalido_termina_con_codigo_3(self):
         entrada = self.tmp / "entrada"

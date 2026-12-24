@@ -78,6 +78,8 @@ VALIDADORES: dict[str, Callable[[Path, date], list[str]]] = {
 # Reportes que se copian a paquete/reportes cuando la etapa los produjo.
 REPORTES = {
     "limpieza": ("reporte_calidad.json", "reporte_calidad.md"),
-    "pronostico": ("reporte-quiebres-pronostico.html", "metricas_pronostico.csv", "pronostico_compras.csv"),
+    "pronostico": ("reporte-quiebres-pronostico.html", "metricas.png", "series_y_quiebres.png", "quiebres.png",
+                  "metricas_pronostico.csv", "pronostico_compras.csv", "quiebres.csv",
+                  "decisiones_precio_promocion.csv", "importancia_variables.csv"),
     "compras": ("reporte_compras.md",),
 }

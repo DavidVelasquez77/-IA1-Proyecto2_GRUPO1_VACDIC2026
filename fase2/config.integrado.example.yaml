@@ -38,18 +38,19 @@ compras:
 
 etapas:
   limpieza:
-    modo: real                          # #22: limpia los CSV de origen.practica.directorio
-    comando: [python, -m, fase2.limpieza]
+    modo: real                          # Limpia las vistas analíticas de la base configurada
+    comando: [python, -m, fase2.limpieza.analitica]
+    usa_postgres: true
     depende_de: []
     salidas_obligatorias:
-      - datos/cliente.csv
-      - datos/detalle_venta.csv
+      - datos/detalle.csv
       - datos/producto.csv
       - datos/sucursal.csv
-      - datos/venta.csv
+      - datos/ventas.csv
+      - origen_analitico.json
       - reporte_calidad.json
     parametros:
-      equivalencias: fase2/limpieza/equivalencias.csv   # tabla versionada de valores equivalentes (R09/R16)
+      equivalencias: fase2/limpieza/equivalencias.csv
       atipico_factor_iqr: 3.0                           # R21: límite Q3 + k·IQR
       atipico_veces_mediana: 5.0                        # R21: y al menos k veces la mediana
   pronostico:

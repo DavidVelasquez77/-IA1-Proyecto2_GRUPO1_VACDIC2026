@@ -32,7 +32,7 @@ class RulesConfig:
     sql_dump: Path | None
     cutoff: date
     timezone: str
-    eval_weeks: int | None
+    eval_weeks: int
     run_id: str
     reglas_version: str
     schema_version: str
@@ -88,6 +88,8 @@ def _resolve_relative(base_dir: Path, raw_path: str | Path) -> Path:
 
 
 def _infer_es_fixture(root: dict[str, Any], params: dict[str, Any]) -> bool:
+    if root.get("es_fixture") is True:
+        return True
     if "es_fixture" in params and isinstance(params["es_fixture"], bool):
         return params["es_fixture"]
     etapas = root.get("etapas")
@@ -155,7 +157,7 @@ def load_config(
 
     eval_weeks_raw = ov.get("semanas_evaluacion", params.get("semanas_evaluacion", 4))
     if eval_weeks_raw in (None, "", "null"):
-        eval_weeks: int | None = None
+        eval_weeks = 4
     else:
         try:
             eval_weeks = int(eval_weeks_raw)
@@ -228,7 +230,7 @@ def load_config(
     elif origin.get("csv_dir"):
         csv_dir = _resolve_relative(base_dir, str(origin["csv_dir"]))
         source_mode = "csv"
-    elif origin.get("sql_dump"):
+    elif origin.get("sql_dump") and not os.environ.get(url_env):
         sql_dump = _resolve_relative(base_dir, str(origin["sql_dump"]))
         source_mode = "sql_dump"
     elif origin.get("practica") and isinstance(origin["practica"], dict) and origin["practica"].get("directorio") and not os.environ.get(url_env):

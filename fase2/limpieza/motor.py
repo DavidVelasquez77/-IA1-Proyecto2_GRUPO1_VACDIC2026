@@ -324,9 +324,24 @@ class Limpiador:
             if llaves:
                 reportes.append(Evento("R09", tabla, "reportar", llaves, f"Valores de {campo} fuera del dominio; se conservan sin forzar."))
         if "venta" in r:
-            sin_cliente = [_llave(v["venta_id"]) for v in conservadas("venta") if not v["cliente_id"]]
+            ventas = conservadas("venta")
+            sin_cliente = [_llave(v["venta_id"]) for v in ventas if not v["cliente_id"]]
             if sin_cliente:
                 reportes.append(Evento("R11", "venta", "ninguna", sin_cliente, "Venta sin cliente identificado; se conserva con nulo."))
+            # Dos IDs distintos pueden corresponder a ventas legítimas. Se señalan
+            # para revisión sin eliminar ninguna ni afectar sus detalles.
+            candidatas: dict[tuple[str, str, str, str], list[str]] = defaultdict(list)
+            for venta in ventas:
+                if venta["cliente_id"]:
+                    clave = (venta["cliente_id"], venta["sucursal_id"], venta["fecha"][:16], venta["total"])
+                    candidatas[clave].append(venta["venta_id"])
+            for ids in candidatas.values():
+                if len(ids) > 1:
+                    reportes.append(Evento(
+                        "R13", "venta", "reportar", [_llave(i) for i in ids],
+                        "Posible duplicado con IDs distintos: mismo cliente, sucursal, minuto y total. "
+                        "Se conservan las ventas para revisión de sus detalles.",
+                    ))
         if "producto" in r:
             productos = conservadas("producto")
             por_nombre: dict[str, list[dict[str, str]]] = defaultdict(list)
@@ -382,7 +397,8 @@ class Limpiador:
             f"{f[pk]}={f[campo]} (percentil {100 * sum(1 for v in valores if v <= Decimal(f[campo])) // len(valores)})" for f in marcados
         )
         return [Evento("R21", tabla, "reportar", [_llave(f[pk]) for f in marcados],
-                       f"{campo} atípico pero válido sobre el límite {limite:.2f}: {detalle}. Se conserva.")]
+                       f"{campo} atípico sobre el límite estadístico {limite:.2f}: {detalle}. "
+                       "Se conserva sin imputar un valor. Pendiente de revisión antes del análisis.")]
 
 
 def _decimal_o_none(texto: str) -> Decimal | None:

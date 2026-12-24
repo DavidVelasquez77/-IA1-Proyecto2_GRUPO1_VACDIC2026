@@ -218,7 +218,7 @@ def write_report_and_csvs(
 {local_html}
 
 <h2>5. Clientes en riesgo por segmento y propuestas de retención</h2>
-<p>Segmentación K-means ajustada únicamente sobre RFM &le; {html.escape(config.cutoff.isoformat())} (sin fuga futura). Límites: los supuestos de costo ({html.escape(config.currency)}{config.contact_cost:.2f} contacto, {html.escape(config.currency)}{config.churn_loss:.2f} margen perdido, tasa rescate {config.rescue_rate:.2f}) son parámetros de negocio editables y no márgenes contables históricos por cliente.</p>
+<p>Segmentación K-means ajustada únicamente con RFM de entrenamiento. Los clientes del corte operativo se asignan a los centros congelados. Los supuestos de costo ({html.escape(config.currency)}{config.contact_cost:.2f} contacto, {html.escape(config.currency)}{config.churn_loss:.2f} margen perdido, tasa rescate {config.rescue_rate:.2f}) son parámetros de negocio editables y no márgenes contables históricos por cliente.</p>
 {_table_html(segments_df)}
 <h3>Top 15 clientes en corte operativo</h3>
 {_table_html(risk_df.head(15))}

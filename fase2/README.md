@@ -1,5 +1,7 @@
 # Pipeline de Fase 2
 
+Para cargar el script del tutor, configurar la conexión y abrir los resultados, consulta la [guía de ejecución con la base del tutor](../docs/fase-2/guia-ejecucion-tutor.md).
+
 Runner local del issue **#21 (`RBT-M4-01`)**. Sigue el contrato de [contracts/pipeline.md](../contracts/pipeline.md).
 
 ## Ejecutar el ejemplo
@@ -70,6 +72,10 @@ python -m fase2.limpieza --entrada /ruta/paquete/practica --salida salidas/limpi
 * Códigos: `0` bien, `2` configuración inválida, `3` falta la entrada o un encabezado no coincide (R01, `ESQUEMA_INVALIDO`) y `4` si la segunda pasada no es idempotente.
 
 ## Quiebres, pronóstico y compras (#23)
+
+La [guía de verificación del módulo 10](../docs/fase-2/verificacion-modulo10.md)
+explica la limpieza de vistas, las hipótesis por quiebre, las variables auditables,
+la importancia del modelo y la lectura de las decisiones y compras.
 
 El módulo ejecutable `fase2.pronostico` lee Farmacia con una transacción de solo lectura, valida los granos y conserva el contrato `pronostico_compras.csv` del #17. Requiere las dependencias fijadas en `requirements-fase2.txt`. `fase2/config.example.yaml` y `fase2/config.pronostico.example.yaml` son conservadoras: `ventas_completas` e `inventario_disponibilidad_verificada` quedan en `false`. La configuración explícita `fase2/pronostico/config.example.yaml` habilita ambos como supuestos exclusivos de la copia sintética de demostración. Para otra base, empiece con ambos en `false` y habilítelos solo con evidencia verificable. La URL solo se entrega mediante `FASE2_DATABASE_URL` y el corte se cambia en YAML, sin modificar código.
 

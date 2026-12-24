@@ -193,6 +193,12 @@ class ConfigValidationTests(RunnerTestCase):
 
 
 class ExecutionTests(RunnerTestCase):
+    def test_stage_logs_use_utf8_even_with_legacy_console_encoding(self) -> None:
+        with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252"}):
+            code, output = run_cli("--config", self.write_config(), "--run-id", "run-utf8")
+        self.assertEqual(code, EXIT_OK, output)
+        self.assertIn("→", (self.run_dir("run-utf8") / "logs" / "limpieza.log").read_text(encoding="utf-8"))
+
     def test_simulated_run_publishes_package(self) -> None:
         code, output = run_cli("--config", self.write_config(), "--run-id", "run-prueba-001")
         self.assertEqual(code, EXIT_OK, output)

@@ -18,7 +18,7 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.utils.class_weight import compute_sample_weight
 
 from .config import ChurnConfig
-from .data import FEATURE_NAMES
+from .segmentation import MODEL_FEATURE_NAMES, add_segment_feature, fit_segmenter
 
 CANONICAL_NAMES = {
     "logistic_regression": "LogisticRegression",
@@ -68,6 +68,7 @@ class TrainedCandidate:
     train_means: dict[str, float]
     train_stds: dict[str, float]
     train_medians: dict[str, float]
+    segmentador: dict[str, Any]
 
 
 def safe_binary_metrics(
@@ -198,7 +199,7 @@ def _train_reference_stats(X_train: np.ndarray) -> tuple[dict[str, float], dict[
     means: dict[str, float] = {}
     stds: dict[str, float] = {}
     medians: dict[str, float] = {}
-    for idx, name in enumerate(FEATURE_NAMES):
+    for idx, name in enumerate(MODEL_FEATURE_NAMES):
         col = X_train[:, idx]
         finite = col[np.isfinite(col)]
         if finite.size == 0:
@@ -233,12 +234,16 @@ def train_and_compare(
     config: ChurnConfig,
 ) -> tuple[list[TrainedCandidate], TrainedCandidate, dict[str, Any]]:
     """Entrena los 3 clasificadores obligatorios (más gradient_boosting si se solicita)."""
-    feature_cols = list(FEATURE_NAMES)
-    X_train = train_df[feature_cols].to_numpy(dtype=np.float32)
+    segmentador = fit_segmenter(train_df, config.risk_segments_k, config.random_seed)
+    train_features = add_segment_feature(train_df, segmentador)
+    val_features = add_segment_feature(val_df, segmentador)
+    test_features = add_segment_feature(test_df, segmentador)
+    feature_cols = list(MODEL_FEATURE_NAMES)
+    X_train = train_features[feature_cols].to_numpy(dtype=np.float32)
     y_train = train_df["abandono"].to_numpy(dtype=int)
-    X_val = val_df[feature_cols].to_numpy(dtype=np.float32)
+    X_val = val_features[feature_cols].to_numpy(dtype=np.float32)
     y_val = val_df["abandono"].to_numpy(dtype=int)
-    X_test = test_df[feature_cols].to_numpy(dtype=np.float32)
+    X_test = test_features[feature_cols].to_numpy(dtype=np.float32)
     y_test = test_df["abandono"].to_numpy(dtype=int)
 
     if len(np.unique(y_train)) < 2:
@@ -290,6 +295,7 @@ def train_and_compare(
             train_means=means,
             train_stds=stds,
             train_medians=medians,
+            segmentador=segmentador,
         ))
 
     if config.classifier == "auto":

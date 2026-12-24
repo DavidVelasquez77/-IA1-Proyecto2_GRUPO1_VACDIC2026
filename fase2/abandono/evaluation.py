@@ -6,13 +6,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.cluster import KMeans
 from sklearn.inspection import permutation_importance
-from sklearn.preprocessing import StandardScaler
 
 from .config import ChurnConfig
-from .data import FEATURE_NAMES
 from .modeling import TrainedCandidate, safe_binary_metrics
+from .segmentation import MODEL_FEATURE_NAMES, add_segment_feature
 
 DEFAULT_THRESHOLDS = [round(x, 2) for x in np.arange(0.10, 0.91, 0.05)]
 
@@ -228,13 +226,14 @@ def compute_global_importance_and_meta(
     seed: int = 19,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Calcula importancia global (coeficientes en LR, permutación en árboles/bosque) y metadatos."""
-    X_val = val_df[list(FEATURE_NAMES)].to_numpy(dtype=np.float32)
+    val_features = add_segment_feature(val_df, candidate.segmentador)
+    X_val = val_features[list(MODEL_FEATURE_NAMES)].to_numpy(dtype=np.float32)
     y_val = val_df["abandono"].to_numpy(dtype=int)
     single_class = len(np.unique(y_val)) < 2
     clf = candidate.pipeline.named_steps["clf"]
 
     # Dirección esperada de riesgo basada en correlación univariada o coeficiente LR.
-    raw_weights = np.zeros(len(FEATURE_NAMES), dtype=float)
+    raw_weights = np.zeros(len(MODEL_FEATURE_NAMES), dtype=float)
     directions: list[str] = []
     method = "permutation_importance"
 
@@ -243,7 +242,7 @@ def compute_global_importance_and_meta(
         raw_weights = np.abs(coefs)
         directions = ["mayor_aumenta_riesgo" if c >= 0 else "menor_aumenta_riesgo" for c in coefs]
         method = "coeficientes_estandarizados"
-        detail_map = {name: round(float(coefs[i]), 4) for i, name in enumerate(FEATURE_NAMES)}
+        detail_map = {name: round(float(coefs[i]), 4) for i, name in enumerate(MODEL_FEATURE_NAMES)}
     else:
         scoring = "f1" if single_class else "roc_auc"
         perm = permutation_importance(
@@ -255,8 +254,8 @@ def compute_global_importance_and_meta(
             random_state=seed,
         )
         raw_weights = np.maximum(perm.importances_mean, 0.0)
-        detail_map = {name: round(float(perm.importances_mean[i]), 4) for i, name in enumerate(FEATURE_NAMES)}
-        for i, name in enumerate(FEATURE_NAMES):
+        detail_map = {name: round(float(perm.importances_mean[i]), 4) for i, name in enumerate(MODEL_FEATURE_NAMES)}
+        for i, name in enumerate(MODEL_FEATURE_NAMES):
             col = X_val[:, i]
             mask = np.isfinite(col)
             if mask.sum() >= 3 and np.std(col[mask]) > 1e-12 and not single_class:
@@ -269,16 +268,20 @@ def compute_global_importance_and_meta(
 
     total_w = float(np.sum(raw_weights))
     if total_w <= 1e-12:
-        norm_weights = np.full(len(FEATURE_NAMES), 1.0 / len(FEATURE_NAMES))
+        norm_weights = np.full(len(MODEL_FEATURE_NAMES), 1.0 / len(MODEL_FEATURE_NAMES))
     else:
         norm_weights = raw_weights / total_w
 
     features_meta: list[dict[str, Any]] = []
-    for i, name in enumerate(FEATURE_NAMES):
+    for i, name in enumerate(MODEL_FEATURE_NAMES):
         features_meta.append({
             "nombre": name,
             "tipo": "float32",
-            "nulo_estrategia": "nan_imputado_mediana_en_onnx" if name == "antiguedad_dias" else "cero_si_sin_compras",
+            "nulo_estrategia": (
+                "medianas_rfm_del_segmentador" if name == "segmento_kmeans"
+                else "nan_imputado_mediana_en_onnx" if name == "antiguedad_dias"
+                else "cero_si_sin_compras"
+            ),
             "media_train": round(candidate.train_means[name], 4),
             "std_train": round(candidate.train_stds[name], 4),
             "mediana_train": round(candidate.train_medians[name], 4),
@@ -333,6 +336,8 @@ def explain_local_client(
             text = f"Usa descuento en el {raw * 100:.0f}% de sus líneas en 90 días."
         elif name == "afiliado_lealtad":
             text = "Está afiliado al programa de lealtad." if raw >= 0.5 else "No está afiliado al programa de lealtad."
+        elif name == "segmento_kmeans":
+            text = f"Pertenece al grupo de comportamiento de compra {int(raw) + 1}, según recencia, frecuencia y gasto."
         else:
             text = f"{name} observable al corte: {raw:.2f} (promedio: {meta['media_train']:.2f})."
 
@@ -391,13 +396,10 @@ def build_risk_list_with_segments(
     df["umbral"] = round(float(threshold), 2)
     df["en_riesgo"] = df["probabilidad_abandono"] >= float(threshold)
 
-    rfm_cols = ["recencia_dias", "frecuencia_90d", "monto_90d"]
-    X_rfm = df[rfm_cols].fillna(0.0).to_numpy(dtype=float)
-    n_k = max(2, min(config.risk_segments_k, len(df) - 1))
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X_rfm)
-    km = KMeans(n_clusters=n_k, random_state=config.random_seed, n_init=10)
-    df["segmento_id"] = km.fit_predict(X_scaled)
+    # El llamador aplica el segmentador de entrenamiento, igual al usado por el modelo.
+    if "segmento_kmeans" not in df:
+        raise ValueError("Falta segmento_kmeans del segmentador de entrenamiento.")
+    df["segmento_id"] = df["segmento_kmeans"].astype(int) + 1
 
     # Nombres descriptivos basados en gasto promedio del segmento (orden determinista).
     seg_stats = (
@@ -412,8 +414,9 @@ def build_risk_list_with_segments(
         "Clientes frecuentes intermedios",
         "Compra ocasional / baja actividad",
     ]
-    for rank, srow in seg_stats.iterrows():
+    for _, srow in seg_stats.iterrows():
         sid = int(srow["segmento_id"])
+        rank = sid - 1
         name_map[sid] = labels_pool[rank] if rank < len(labels_pool) else f"Segmento {rank + 1}"
     df["segmento_nombre"] = df["segmento_id"].map(name_map)
 

@@ -35,7 +35,7 @@ def agrupar(eventos: list[Evento]) -> list[dict[str, Any]]:
         grupos[(e.regla_id, e.tabla, e.accion, e.motivo)].extend(llaves)
     return [
         {"regla_id": r, "tabla": t, "accion": a, "filas": len(llaves), "llaves": llaves, "motivo": m}
-        for (r, t, a, m), llaves in sorted(grupos.items(), key=lambda g: (g[0][0], ORDEN.index(g[0][1]), g[0][2], g[0][3]))
+        for (r, t, a, m), llaves in sorted(grupos.items(), key=lambda g: (g[0][0], ORDEN.index(g[0][1]) if g[0][1] in ORDEN else len(ORDEN), g[0][1], g[0][2], g[0][3]))
     ]
 
 

@@ -25,6 +25,8 @@ NUMERIC = [
     "lag_1", "lag_2", "lag_4", "media_4", "media_8", "n_obs_4", "n_obs_8",
     "semanas_desde_ultima_venta", "existencias_al_origen", "antiguedad_inventario_dias",
     "foto_cero_stock_al_origen", "horizonte", "semana_objetivo_sin", "semana_objetivo_cos",
+    "descuento_observado_origen", "descuento_medio_4",
+    "descuento_promocion_objetivo_conocido", "cierre_objetivo_conocido", "casos_ira_ultimo_reporte_conocido",
 ]
 CATEGORICAL = ["producto_id", "sucursal_id", "categoria", "principio_activo", "tipo_laboratorio", "region"]
 MODEL_NAMES = ("ingenuo", "ridge", "bosque_aleatorio", "sarima")
@@ -73,17 +75,22 @@ def series_scope_at_cutoff(
 
 def _history_state(series: pd.DataFrame) -> dict[str, Any]:
     valid: dict[date, float] = {}
+    discounts: dict[date, float] = {}
     inventory: list[tuple[date, float]] = []
     for row in series.itertuples(index=False):
         week = _date(row.week_start)
         if bool(row.demand_eligible) and pd.notna(row.units):
             valid[week] = float(row.units)
+            discount = getattr(row, "descuento_pct_medio", None)
+            if pd.notna(discount):
+                discounts[week] = float(discount)
         if pd.notna(row.inventario_fecha_semana) and pd.notna(row.existencias_foto_semana):
             inventory.append((_date(row.inventario_fecha_semana), float(row.existencias_foto_semana)))
     inventory.sort()
     return {
         "valid": valid,
         "valid_weeks": sorted(valid),
+        "discounts": discounts,
         "inventory": inventory,
         "inventory_dates": [row[0] for row in inventory],
         "metadata": series.iloc[0],
@@ -92,6 +99,7 @@ def _history_state(series: pd.DataFrame) -> dict[str, Any]:
 
 def _feature_from_state(
     state: dict[str, Any], origin_week: date, target_week: date, horizon: int, config: ForecastConfig,
+    signals=None,
 ) -> dict[str, Any] | None:
     valid: dict[date, float] = state["valid"]
     valid_weeks: list[date] = state["valid_weeks"]
@@ -104,6 +112,9 @@ def _feature_from_state(
                if origin_week - timedelta(weeks=i) in valid]
     recent8 = [valid[origin_week - timedelta(weeks=i)] for i in range(8)
                if origin_week - timedelta(weeks=i) in valid]
+    discounts = state["discounts"]
+    recent_discounts = [discounts[origin_week - timedelta(weeks=i)] for i in range(4)
+                        if origin_week - timedelta(weeks=i) in discounts]
     last_week = valid_weeks[end_position - 1]
     cutoff_day = origin_week + timedelta(days=6)
     stock = np.nan
@@ -119,6 +130,8 @@ def _feature_from_state(
             stockout = float(stock == 0)
     week_number = int(pd.Timestamp(target_week).isocalendar().week)
     meta = state["metadata"]
+    known = (signals.variables(meta["producto_id"], meta["sucursal_id"], meta.get("categoria"),
+                               meta.get("region"), origin_week, target_week) if signals else {})
     return {
         "lag_1": valid.get(origin_week, np.nan),
         "lag_2": valid.get(origin_week - timedelta(weeks=1), np.nan),
@@ -134,6 +147,11 @@ def _feature_from_state(
         "horizonte": int(horizon),
         "semana_objetivo_sin": math.sin(2 * math.pi * week_number / 52.1775),
         "semana_objetivo_cos": math.cos(2 * math.pi * week_number / 52.1775),
+        "descuento_observado_origen": discounts.get(origin_week, np.nan),
+        "descuento_medio_4": float(np.mean(recent_discounts)) if recent_discounts else np.nan,
+        "descuento_promocion_objetivo_conocido": known.get("descuento_promocion_objetivo_conocido", np.nan),
+        "cierre_objetivo_conocido": known.get("cierre_objetivo_conocido", np.nan),
+        "casos_ira_ultimo_reporte_conocido": known.get("casos_ira_ultimo_reporte_conocido", np.nan),
         "producto_id": str(int(meta["producto_id"])),
         "sucursal_id": str(int(meta["sucursal_id"])),
         "categoria": str(meta.get("categoria") or "desconocida"),
@@ -204,6 +222,7 @@ def training_rows(
     cutoff: date,
     horizon: int,
     config: ForecastConfig,
+    signals=None,
 ) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
     """Crea ejemplos cuyo objetivo terminó no después del corte de evaluación."""
     maps = _series_map(panel)
@@ -220,7 +239,7 @@ def training_rows(
             target = target_by_week.get(target_week)
             if target is None or not bool(target.demand_eligible) or pd.isna(target.units):
                 continue
-            features = _feature_from_state(state, origin, target_week, horizon, config)
+            features = _feature_from_state(state, origin, target_week, horizon, config, signals)
             if features is None:
                 continue
             x_rows.append(features)
@@ -326,11 +345,11 @@ def _common_predictions(predictions: pd.DataFrame, models: tuple[str, ...]) -> p
 
 
 def compare_models(
-    panel: pd.DataFrame, config: ForecastConfig,
+    panel: pd.DataFrame, config: ForecastConfig, signals=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[date], str, pd.DataFrame]:
     evaluation_end = min(config.coverage_end, config.cutoff)
     folds = _folds(panel, config, evaluation_end)
-    training_cache = {h: training_rows(panel, evaluation_end, h, config) for h in range(1, config.horizon + 1)}
+    training_cache = {h: training_rows(panel, evaluation_end, h, config, signals) for h in range(1, config.horizon + 1)}
     all_predictions: list[dict[str, Any]] = []
     target_counts: dict[int, int] = {h: 0 for h in range(1, config.horizon + 1)}
     maps = _series_map(panel)
@@ -371,7 +390,7 @@ def compare_models(
                 series = maps[key]
                 state = states[key]
                 base = _baseline_from_state(state, cutoff_week, config)
-                features = _feature_from_state(state, cutoff_week, target_week, horizon, config)
+                features = _feature_from_state(state, cutoff_week, target_week, horizon, config, signals)
                 x_test = pd.DataFrame([features], columns=NUMERIC + CATEGORICAL) if features is not None else None
                 for model_name in config.models:
                     estimate = np.nan
@@ -514,7 +533,28 @@ def key_cols_for_common() -> list[str]:
     return ["corte", "producto_id", "sucursal_id", "horizonte", "semana_inicio"]
 
 
-def forecast_current(panel: pd.DataFrame, config: ForecastConfig, model_name: str) -> pd.DataFrame:
+def _importance_rows(estimator: Pipeline, model_name: str, horizon: int, count: int) -> list[dict[str, Any]]:
+    """Importancia descriptiva del ajuste final, sin interpretar efectos causales."""
+    names = estimator.named_steps["preparar"].get_feature_names_out()
+    model = estimator.named_steps["modelo"]
+    if model_name == "ridge":
+        coefficients = np.asarray(model.coef_, dtype=float)
+        values = np.abs(coefficients)
+        method = "coeficiente_absoluto_tras_escalado"
+    else:
+        coefficients = np.full(len(names), np.nan)
+        values = np.asarray(model.feature_importances_, dtype=float)
+        method = "reduccion_impureza_bosque"
+    total = float(values.sum())
+    return [{"modelo": model_name, "horizonte": horizon, "variable": str(name),
+             "importancia_relativa": float(value / total) if total else 0.0,
+             "coeficiente": float(coef) if np.isfinite(coef) else None,
+             "metodo": method, "n_entrenamiento": count}
+            for name, value, coef in zip(names, values, coefficients)]
+
+
+def forecast_current(panel: pd.DataFrame, config: ForecastConfig, model_name: str,
+                     importance_rows: list[dict[str, Any]] | None = None, signals=None) -> pd.DataFrame:
     cutoff_week = config.cutoff - timedelta(days=config.cutoff.weekday())
     eligible_keys, _ = series_scope_at_cutoff(panel, config.cutoff, config)
     all_maps = _series_map(panel)
@@ -529,7 +569,7 @@ def forecast_current(panel: pd.DataFrame, config: ForecastConfig, model_name: st
     if model_name in {"ridge", "bosque_aleatorio"}:
         train_cutoff = min(config.cutoff, config.coverage_end)
         for horizon in range(1, config.horizon + 1):
-            train_x, train_y, _ = training_rows(panel, train_cutoff, horizon, config)
+            train_x, train_y, _ = training_rows(panel, train_cutoff, horizon, config, signals)
             if len(train_x) < 12:
                 fitted[horizon] = (None, int(len(train_x)), 0.0, "entrenamiento_insuficiente_menos_de_12_filas")
                 continue
@@ -538,6 +578,8 @@ def forecast_current(panel: pd.DataFrame, config: ForecastConfig, model_name: st
             try:
                 estimator.fit(train_x, train_y)
                 fitted[horizon] = (estimator, int(len(train_x)), (time.perf_counter() - fit_start) * 1000, "")
+                if importance_rows is not None:
+                    importance_rows.extend(_importance_rows(estimator, model_name, horizon, len(train_x)))
             except Exception as exc:
                 fitted[horizon] = (None, int(len(train_x)), (time.perf_counter() - fit_start) * 1000,
                                    f"fallo_ajuste:{type(exc).__name__}")
@@ -546,7 +588,7 @@ def forecast_current(panel: pd.DataFrame, config: ForecastConfig, model_name: st
         target_week = cutoff_week + timedelta(weeks=horizon)
         for key, series in maps.items():
             state = states[key]
-            features = _feature_from_state(state, cutoff_week, target_week, horizon, config) if model_name in {"ridge", "bosque_aleatorio"} else None
+            features = _feature_from_state(state, cutoff_week, target_week, horizon, config, signals) if model_name in {"ridge", "bosque_aleatorio"} else None
             chosen = model_name
             prediction: float | None = None
             reason = ""
@@ -670,8 +712,10 @@ def break_table(panel: pd.DataFrame, tables: dict[str, pd.DataFrame], config: Fo
                 "evidencia": " | ".join(evidence),
                 "explicacion_tentativa": cause,
             })
-    return pd.DataFrame(alerts, columns=[
+    frame = pd.DataFrame(alerts, columns=[
         "producto_id", "sucursal_id", "semana_inicio", "unidades_observadas", "referencia_unidades",
         "delta_unidades", "delta_pct", "direccion", "estado_observacion", "importe_neto_observado",
         "importe_neto_referencia", "delta_importe_neto", "evidencia_tablas", "evidencia", "explicacion_tentativa",
     ])
+    from .explicaciones import explicar_quiebres
+    return explicar_quiebres(frame, panel, tables)

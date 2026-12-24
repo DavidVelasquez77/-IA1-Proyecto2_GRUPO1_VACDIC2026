@@ -92,7 +92,7 @@ TABLAS: dict[str, Tabla] = {
             Columna("venta_id", "entero"),
             Columna("producto_id", "entero"),
             Columna("cantidad", "entero", minimo=CERO, minimo_exclusivo=True),
-            Columna("precio_unitario", "decimal", minimo=CERO),
+            Columna("precio_unitario", "decimal", minimo=CERO, minimo_exclusivo=True),
             Columna("descuento", "decimal", minimo=CERO, maximo=Decimal("100")),
         ),
         referencias=(("venta_id", "venta"), ("producto_id", "producto")),

@@ -113,9 +113,10 @@ def run_stage(stage: Stage, config: Config, run_dir: Path, run_id: str) -> tuple
         shutil.copytree(stage.fixture_dir, stage_dir, dirs_exist_ok=True)
         log_path.write_text(f"Etapa simulada: copia de {stage.fixture_dir}\n", encoding="utf-8")
     else:
-        command = [*stage.comando, "--config", str(run_dir / "config.efectiva.yaml"),
+        executable = sys.executable if stage.comando[0] == "python" else stage.comando[0]
+        command = [executable, *stage.comando[1:], "--config", str(run_dir / "config.efectiva.yaml"),
                    "--run-dir", str(run_dir), "--salida", str(stage_dir)]
-        env = {**os.environ, "ROBOTIN_RUN_ID": run_id,
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "ROBOTIN_RUN_ID": run_id,
                "ROBOTIN_FECHA_CORTE": config.fecha_corte.isoformat(),
                "ROBOTIN_ZONA_HORARIA": config.zona_horaria}
         with log_path.open("w", encoding="utf-8") as log:
@@ -284,7 +285,7 @@ def _execute_stages(config: Config, run_id: str, stages: list[Stage], partial: b
     if exit_code == EXIT_OK and not partial:
         real = {s.nombre for s in stages if s.modo == "real"}
         # Basta una etapa simulada (incluida la limpieza) para que todo el paquete sea de prueba.
-        es_fixture = any(s.modo == "simulada" for s in stages)
+        es_fixture = config.raw.get("es_fixture") is True or any(s.modo == "simulada" for s in stages)
         current["etapa"] = "empaquetar"
         try:
             package = build_package(config, run_dir, run_id, real, es_fixture, run["origen"])

@@ -40,18 +40,21 @@ Documento del issue **#16 (`RBT-M3-01`)**. Define qué revisa el módulo `fase2/
 | `R11` | `venta.cliente_id` | Nulo permitido | Ninguna | `cliente_id` vacío | Conservada con nulo | Venta sin cliente identificado: el esquema lo admite. | Conteo de ventas sin cliente conservadas |
 | `R12` | Todas | Duplicado exacto | `descartar` copias | Dos filas idénticas en todas las columnas | Se conserva una; la otra se cuenta como duplicada | Información repetida. | Llave y número de copias eliminadas |
 | `R13` | Todas | Duplicado lógico | `descartar` copias | Misma fila que solo difiere en espacios, mayúsculas o formato de fecha | Se conserva una después de normalizar | Es el mismo registro con distinta representación. | Llaves agrupadas y normalización que las igualó |
+
 | `R14` | Todas · PK | Conflicto de llave | `cuarentena` todas las versiones | `producto_id = 7` en dos filas con `precio_venta` distinto | Ambas a cuarentena como conflicto | No hay criterio para elegir cuál es correcta. | Todas las versiones con la misma llave en cuarentena |
 | `R15` | `producto` | Mismo nombre, otra presentación | Ninguna | `Acetaminofén 500 mg` tabletas y jarabe | Ambas conservadas | Son productos distintos válidos. | Pares nombre-presentación conservados |
 | `R16` | `producto.nombre`, `producto.laboratorio` | Nombre inconsistente | `corregir` / `reportar` | `Acetaminofen` y `Acetaminofén` | Solo se unifican si están en la tabla de equivalencias; una coincidencia por similitud se reporta como ambigua | No se deduce una equivalencia solo por parecido. | Pares unificados y pares ambiguos reportados |
 | `R17` | `detalle_venta` → `venta`, `producto`; `venta` → `sucursal`, `cliente` | Referencia rota | `cuarentena` | `detalle.venta_id = 999` inexistente | A cuarentena como huérfano | La relación no se puede verificar con las entradas disponibles. | Llave huérfana y tabla de referencia |
 | `R18` | `detalle_venta.cantidad` | Valor imposible | `descartar` | `0`, `-2` | Descartada | El esquema exige cantidad positiva. | Llave y valor imposible |
 | `R19` | `detalle_venta.descuento` | Fuera de rango | `descartar` | `-5`, `120` | Descartada | El descuento es un porcentaje entre 0 y 100. | Llave y valor fuera de rango |
-| `R20` | Precios, costos y totales | Valor negativo o cero | `descartar` | `precio_venta = 0`, `precio_unitario = -1` | Descartada | Contradice el esquema. | Llave, campo y valor |
-| `R21` | `detalle_venta.cantidad`, precios | Atípico válido | `reportar` | Cantidad 40 cuando la mediana es 1 | Conservada y listada | Puede ser una compra real. Sin evidencia no se elimina. | Llave, valor y percentil que lo marca |
+| `R20` | Precios, costos y totales | Valor fuera de rango | `descartar` | `precio_venta = 0`, `precio_unitario = 0`, costo negativo | Descartada | Los precios deben ser positivos y los costos y totales no negativos. | Llave, campo y valor |
+| `R21` | `detalle_venta.cantidad`, precios | Atípico estadístico | `reportar` | Cantidad 40 cuando la mediana es 1 | Conservada y listada para revisión | Puede ser una compra real. Sin evidencia no se elimina ni se imputa. Revisar antes del análisis. | Llave, valor y percentil que lo marca |
 | `R22` | `producto` | Costo mayor que precio | `reportar` | `costo = 30`, `precio_venta = 25` | Conservada y listada | Puede ser una promoción o un error; se informa al dueño del análisis. | Llave, costo y precio |
 | `R23` | `venta.total` | Total distinto de la suma del detalle | `reportar` | Total `100.00` y detalle neto `95.00` | Conservada, diferencia registrada | La regla de redondeo y descuentos no está confirmada; no se corrige. | Llave, total y suma del detalle |
 | `R24` | `cliente.correo` | Formato inválido | `anular_campo` | `correo-sin-arroba` | Nulo; solo se registra el `cliente_id` | Dato opcional. El valor no se copia al reporte. | Solo `cliente_id`; nunca el correo |
 | `R25` | Todas | Entrada ya limpia | Ninguna | Salida de una corrida anterior | Mismo contenido, 0 correcciones y 0 descartes | Idempotencia. | Hash de entrada y salida; 0 cambios |
+
+En ventas con IDs distintos, el mismo cliente identificado, sucursal, minuto y total generan una alerta R13 para revisar los detalles. Se conservan ambas ventas hasta confirmar si son duplicadas.
 
 Las reglas `R17` y `R23` se evalúan solo cuando están disponibles las dos tablas relacionadas. Si falta una, se reporta `no_evaluada` en lugar de declarar éxito.
 

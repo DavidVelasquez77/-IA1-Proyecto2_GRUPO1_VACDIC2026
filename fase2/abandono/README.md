@@ -1,5 +1,21 @@
 # Módulo `fase2/abandono/` — Clasificación de abandono y exportación ONNX (`#19`)
 
+Los nuevos entrenamientos incorporan el segmento K-means de RFM al clasificador.
+Los centros y la escala se ajustan solo con entrenamiento y se guardan en
+`metrics.json`. Marketing los reutiliza para calcular el tensor. Los modelos
+históricos de 11 variables siguen siendo compatibles.
+
+Para ejecutar el [notebook reproducible](../notebooks/modulo11_reproducible.ipynb)
+con datos sintéticos y sin credenciales, instala `requirements-notebooks.txt`.
+El generador permite repetir la ejecución desde la raíz del repositorio.
+
+```bash
+python scripts/crear_notebook_modulo11.py --ejecutar
+```
+
+El notebook escribe modelos y reportes de demostración en una carpeta temporal.
+Para evaluar la base del tutor, usa el CLI con `FASE2_DATABASE_URL` autorizado.
+
 Implementa el diseño metodológico de [#15](../../docs/fase-2/diseno-clasificacion-abandono.md), las definiciones de variables y etiqueta de [abandono-variables-y-etiqueta.md](../../docs/fase-2/abandono-variables-y-etiqueta.md) y el contrato ONNX de [contracts/abandono-onnx.md](../../contracts/abandono-onnx.md).
 
 ## 1. Entorno y dependencias

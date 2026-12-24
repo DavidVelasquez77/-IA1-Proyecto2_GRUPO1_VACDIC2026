@@ -35,6 +35,7 @@ class PreparedBaskets:
     audit: dict[str, int]
     min_observed_date: date | None
     max_observed_date: date | None
+    basket_dates: dict[int, date]
 
 
 def _parse_bool(value: Any) -> bool:
@@ -240,9 +241,9 @@ def prepare_baskets(tables: dict[str, pd.DataFrame], config: RulesConfig) -> Pre
     else:
         producto["requiere_receta"] = False
     if "precio_venta" in producto.columns:
-        producto["precio_venta"] = pd.to_numeric(producto["precio_venta"], errors="coerce").fillna(0.0)
+        producto["precio_venta"] = pd.to_numeric(producto["precio_venta"], errors="coerce")
     else:
-        producto["precio_venta"] = 0.0
+        producto["precio_venta"] = float("nan")
     if "costo" in producto.columns:
         producto["costo"] = pd.to_numeric(producto["costo"], errors="coerce")
     else:
@@ -346,8 +347,11 @@ def prepare_baskets(tables: dict[str, pd.DataFrame], config: RulesConfig) -> Pre
             if test_end_date is None or f_dt <= test_end_date:
                 test_baskets_all.append((vid, sorted(items_set)))
 
+    line_columns = ["venta_id", "producto_id", "cantidad", "fecha_dt"]
+    if "descuento" in det_valid.columns:
+        line_columns.append("descuento")
     train_lines = (
-        det_valid.loc[det_valid["fecha_dt"] <= config.cutoff, ["venta_id", "producto_id", "cantidad"]].copy()
+        det_valid.loc[det_valid["fecha_dt"] <= config.cutoff, line_columns].copy()
         if not det_valid.empty
         else pd.DataFrame(columns=["venta_id", "producto_id", "cantidad"])
     )
@@ -377,4 +381,22 @@ def prepare_baskets(tables: dict[str, pd.DataFrame], config: RulesConfig) -> Pre
         audit=audit,
         min_observed_date=min_observed_date,
         max_observed_date=max_observed_date,
+        basket_dates=sale_dates,
     )
+
+
+def historical_evaluation_split(
+    prepared: PreparedBaskets, config: RulesConfig,
+) -> tuple[list[tuple[int, frozenset[int]]], pd.DataFrame, list[tuple[int, list[int]]], date]:
+    """Reserva las últimas semanas hasta el corte; nunca usa ventas posteriores."""
+    weeks = config.eval_weeks or 4
+    test_start = config.cutoff - timedelta(weeks=weeks) + timedelta(days=1)
+    training = [(vid, items) for vid, items in prepared.train_baskets if prepared.basket_dates[vid] < test_start]
+    testing = [
+        (vid, sorted(items)) for vid, items in prepared.train_baskets
+        if test_start <= prepared.basket_dates[vid] <= config.cutoff
+    ]
+    lines = prepared.train_lines
+    if "fecha_dt" in lines:
+        lines = lines.loc[lines["fecha_dt"] < test_start].copy()
+    return training, lines, testing, test_start

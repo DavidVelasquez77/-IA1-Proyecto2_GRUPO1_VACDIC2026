@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import inspect
+import math
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from mlxtend.frequent_patterns import apriori, association_rules, fpgrowth
 
@@ -97,14 +99,15 @@ def mine_association_rules(
         use_colnames=True,
         max_len=config.max_len,
     )
-    if itemsets.empty:
+    if itemsets.empty or not itemsets["itemsets"].map(len).ge(2).any():
         return []
 
-    raw_rules = _call_association_rules(
-        itemsets,
-        num_itemsets=len(ohe),
-        min_confidence=config.min_confidence,
-    )
+    # mlxtend también calcula certainty, indefinida para confianza marginal 1.
+    # Las métricas usadas aquí se validan explícitamente abajo.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        raw_rules = _call_association_rules(
+            itemsets, num_itemsets=len(ohe), min_confidence=config.min_confidence,
+        )
     if raw_rules.empty:
         return []
 
@@ -122,7 +125,9 @@ def mine_association_rules(
         soporte = float(row.support)
         confianza = float(row.confidence)
         lift = float(row.lift)
-        if soporte <= 0.0 or confianza < config.min_confidence or not (lift > lift_floor):
+        if not all(math.isfinite(v) for v in (soporte, confianza, lift)):
+            continue
+        if soporte <= 0.0 or confianza < config.min_confidence or not (lift > lift_floor) or round(lift, 6) <= 1.0:
             continue
         tipo_regla = "simple" if len(ants) == 1 else "multi_antecedente"
         mined.append(

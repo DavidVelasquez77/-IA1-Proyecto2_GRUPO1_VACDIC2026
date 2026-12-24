@@ -364,9 +364,12 @@ def resolve_cutoffs(
     config: ChurnConfig,
     min_date: date,
     max_date: date,
+    *,
+    operational_max_date: date | None = None,
 ) -> tuple[list[date], date, date, date, list[str]]:
     """Resuelve o valida cortes cronológicos estrictamente separados por horizonte."""
     h = timedelta(days=config.horizon_days)
+    operational_max = operational_max_date or max_date
     w = timedelta(days=config.feature_window_days)
     earliest = min_date + w
     latest_labeled = max_date - h
@@ -405,9 +408,9 @@ def resolve_cutoffs(
             raise ConfigError(
                 f"Corte de prueba {test_c} incompleto: requiere {test_c + h} <= {max_date}."
             )
-        prod_c = config.prod_cutoff or max_date
-        if prod_c > max_date:
-            prod_c = max_date
+        prod_c = min(config.prod_cutoff or config.cutoff, operational_max)
+        if prod_c < val_c + h:
+            raise ConfigError("El corte operativo precede al fin de las etiquetas de validación.")
         return train_cs, val_c, test_c, prod_c, discarded
 
     # Modo automático: cortes hacia atrás desde T_max garantizando separación exacta >= H.
@@ -432,7 +435,9 @@ def resolve_cutoffs(
         discarded.append(
             f"{config.cutoff.isoformat()} (etiqueta futura incompleta; solo elegible para inferencia operativa)"
         )
-    prod_c = min(config.prod_cutoff or max_date, max_date)
+    prod_c = min(config.prod_cutoff or config.cutoff, operational_max)
+    if prod_c < val_c + h:
+        raise ConfigError("El corte operativo precede al fin de las etiquetas de validación.")
     return train_cs, val_c, test_c, prod_c, discarded
 
 
@@ -444,9 +449,16 @@ def build_temporal_splits(
     _, _, base_audit = _normalize_tables(tables)
     min_date = date.fromisoformat(base_audit["fecha_min_venta"])
     max_date = config.max_observed_date or date.fromisoformat(base_audit["fecha_max_venta"])
-    effective_max = min(max_date, date.fromisoformat(base_audit["fecha_max_venta"]))
+    # La fecha configurada delimita lo observable en esta corrida, incluso si
+    # la base contiene ventas posteriores.
+    effective_max = min(max_date, config.cutoff, date.fromisoformat(base_audit["fecha_max_venta"]))
 
-    train_cs, val_c, test_c, prod_c, discarded = resolve_cutoffs(config, min_date, effective_max)
+    # La última venta no tiene por qué ocurrir el día del corte. La cobertura
+    # declarada limita la fecha operativa cuando se conoce.
+    operational_max = min(config.cutoff, config.max_observed_date or config.cutoff)
+    train_cs, val_c, test_c, prod_c, discarded = resolve_cutoffs(
+        config, min_date, effective_max, operational_max_date=operational_max,
+    )
 
     cutoff_summary: list[dict[str, Any]] = []
     train_frames: list[pd.DataFrame] = []

@@ -32,6 +32,7 @@ from fase2.abandono.evaluation import (
     select_threshold,
 )
 from fase2.abandono.modeling import safe_binary_metrics
+from fase2.abandono.segmentation import MODEL_FEATURE_NAMES, add_segment_feature, fit_segmenter
 from fase2.abandono.__main__ import run as run_abandono
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +135,52 @@ def _write_csv_dir(tables: dict[str, pd.DataFrame], target: Path) -> Path:
 
 
 class TestFase2Abandono(unittest.TestCase):
+    def test_operational_cutoff_excludes_later_sales_from_all_splits(self) -> None:
+        tables = _make_synthetic_tables()
+        observed = pd.to_datetime(tables["venta"]["fecha"]).dt.date
+        cutoff = max(d for d in observed if d <= date(2026, 8, 31))
+        cfg = replace(
+            load_config(ROOT / "fase2/abandono/config.example.yaml"),
+            cutoff=cutoff, prod_cutoff=cutoff, max_observed_date=None,
+        )
+        truncated = {k: v.copy() for k, v in tables.items()}
+        truncated["venta"] = truncated["venta"].loc[observed <= cutoff].copy()
+        full = build_temporal_splits(tables, cfg)
+        past = build_temporal_splits(truncated, cfg)
+        self.assertEqual(full.max_observed_date, cutoff)
+        for name in ("train", "val", "test", "prod"):
+            pd.testing.assert_frame_equal(getattr(full, name), getattr(past, name))
+
+    def test_segmenter_frozen_on_training_and_node_parity(self) -> None:
+        train = pd.DataFrame({
+            "recencia_dias": [1, 2, 50, 52, 100, 110],
+            "frecuencia_90d": [10, 9, 3, 2, 0, 0],
+            "monto_90d": [500, 480, 100, 90, 0, 0],
+        })
+        segmenter = fit_segmenter(train, 3, 19)
+        original = json.dumps(segmenter, sort_keys=True)
+        query = pd.DataFrame({
+            "recencia_dias": [2.0, 53.0, 109.0, np.nan],
+            "frecuencia_90d": [9.0, 2.0, 0.0, 1.0],
+            "monto_90d": [480.0, 90.0, 0.0, 10.0],
+        })
+        expected = add_segment_feature(query, segmenter)["segmento_kmeans"].astype(int).tolist()
+        self.assertEqual(expected[:3], [0, 1, 2])
+        self.assertEqual(json.dumps(segmenter, sort_keys=True), original)
+        dist = ROOT / "servers/marketing/dist/artifacts.js"
+        if shutil.which("node") and dist.is_file():
+            rows = query.astype(object).where(pd.notna(query), None).to_dict("records")
+            # JSON null se omite para representar una variable faltante en TypeScript.
+            rows = [{k: v for k, v in row.items() if v is not None} for row in rows]
+            js = (
+                f"import {{ applyChurnSegment }} from {json.dumps(dist.as_uri())};"
+                f"const s = {json.dumps(segmenter)}; const rows = {json.dumps(rows)};"
+                "console.log(JSON.stringify(rows.map(r => applyChurnSegment(r, s))));"
+            )
+            proc = subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(json.loads(proc.stdout), expected)
+
     def test_future_sale_only_changes_label_never_features(self) -> None:
         tables = _make_synthetic_tables()
         cutoff = date(2026, 6, 30)
@@ -353,7 +400,9 @@ class TestFase2Abandono(unittest.TestCase):
             self.assertEqual(metrics["fecha_corte"], "2026-10-31")
             self.assertEqual(metrics["es_fixture"], False)
             self.assertEqual(metrics["version_modelo"], metrics["modelo_version"])
-            self.assertEqual(metrics["onnx"]["features_order"], list(FEATURE_NAMES))
+            self.assertEqual(metrics["onnx"]["features_order"], list(MODEL_FEATURE_NAMES))
+            self.assertIn("segmentacion_features", metrics)
+            self.assertEqual(metrics["onnx"]["input_shape"][1], len(MODEL_FEATURE_NAMES))
 
             # Paridad real Python <-> TypeScript (onnxruntime-node) si Node + deps están disponibles
             if shutil.which("node") and (ROOT / "servers/marketing/node_modules/onnxruntime-node").is_dir():
@@ -370,6 +419,26 @@ class TestFase2Abandono(unittest.TestCase):
                 # Paridad exacta de cálculo de variables al corte (Python vs TypeScript artifacts.ts)
                 dist_artifacts = ROOT / "servers/marketing/dist/artifacts.js"
                 if dist_artifacts.is_file():
+                    vector = metrics["paridad_python"]["vector_completo"]
+                    raw_features = dict(zip(metrics["onnx"]["features_order"], vector["values"]))
+                    raw_features.pop("segmento_kmeans")
+                    js_predict = (
+                        f"import {{ ArtifactStore }} from {json.dumps(dist_artifacts.as_uri())};"
+                        f"const store = new ArtifactStore({json.dumps(str(out_dir.parent))});"
+                        "const report = await store.load();"
+                        "if (!report.abandono.ready) throw new Error(report.abandono.error);"
+                        f"const result = await store.predictClient(1, {json.dumps(raw_features)});"
+                        "console.log(JSON.stringify(result));"
+                    )
+                    prediction = subprocess.run(
+                        ["node", "--input-type=module", "-e", js_predict],
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(prediction.returncode, 0, prediction.stderr or prediction.stdout)
+                    result = json.loads(prediction.stdout)
+                    self.assertAlmostEqual(result["probabilidad_abandono"], vector["prob_onnx_py"], places=5)
+                    self.assertEqual(result["en_riesgo"], vector["en_riesgo"])
+
                     cid = 1
                     cut_str = "2026-06-30"
                     py_df, _ = compute_features_at_cutoff(tables, date.fromisoformat(cut_str))

@@ -49,6 +49,8 @@ def export_rules_and_metrics(
     summary_rules: dict[str, Any],
     proposals: list[dict[str, Any]],
     baseline_ranking: list[dict[str, Any]],
+    evaluation_protocol: dict[str, Any] | None = None,
+    surprising_rule: dict[str, Any] | None = None,
 ) -> tuple[Path, Path, dict[str, Any], dict[str, Any]]:
     meta = _shared_metadata(config)
 
@@ -63,6 +65,7 @@ def export_rules_and_metrics(
     }
     eval_payload = {
         "top_k": eval_metrics["top_k"],
+        "estado": eval_metrics["estado"],
         "acierto_reglas": eval_metrics["acierto_reglas"],
         "acierto_top_5_sobre_cubiertas": eval_metrics["acierto_top_5_sobre_cubiertas"],
         "acierto_baseline_mas_vendidos": eval_metrics["acierto_baseline_mas_vendidos"],
@@ -79,6 +82,8 @@ def export_rules_and_metrics(
         "resumen_reglas": summary_rules,
         "baseline_top_10": baseline_ranking[:10],
         "propuestas_comerciales": proposals,
+        "protocolo_evaluacion": evaluation_protocol,
+        "regla_destacada": surprising_rule,
     }
 
     reglas_path = _write_json(output_dir / "reglas.json", reglas_payload)
