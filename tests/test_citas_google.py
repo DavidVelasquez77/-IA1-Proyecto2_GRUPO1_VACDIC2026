@@ -59,6 +59,11 @@ class GoogleAdapterTests(unittest.TestCase):
         with self.assertRaises(CalendarioError):
             cal.freebusy(["cal-demo"], INICIO, FIN)
 
+    def test_freebusy_sin_respuesta_para_un_calendario_falla(self):
+        cal = self.crear(lambda r: httpx.Response(200, json={"calendars": {}}))
+        with self.assertRaises(CalendarioError):
+            cal.freebusy(["cal-demo"], INICIO, FIN)
+
     def test_insertar_envia_id_determinista_y_propiedades_privadas(self):
         cal = self.crear(lambda r: httpx.Response(200, json={"id": "x"}))
         cal.insertar("cal demo", evento_id(7), INICIO, FIN, "Cita Robotín: Toma", {"cita_id": "7"})

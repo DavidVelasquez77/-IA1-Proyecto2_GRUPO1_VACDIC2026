@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,7 @@ from skl2onnx import convert_sklearn
 from skl2onnx.common.data_types import FloatTensorType
 
 from .config import ChurnConfig
-from .data import FEATURE_NAMES
+from .segmentation import MODEL_FEATURE_NAMES
 from .modeling import TrainedCandidate
 
 
@@ -32,11 +33,11 @@ def _onnx_parity_vectors(
         vec = np.asarray(row, dtype=np.float32).reshape(1, -1).copy()
         for j in range(vec.shape[1]):
             if not np.isfinite(vec[0, j]):
-                vec[0, j] = float(candidate.train_medians[FEATURE_NAMES[j]])
+                vec[0, j] = float(candidate.train_medians[MODEL_FEATURE_NAMES[j]])
         return vec
 
     vec_full = _clean_finite(sample_row_high)
-    nan_idx = list(FEATURE_NAMES).index("antiguedad_dias")
+    nan_idx = list(MODEL_FEATURE_NAMES).index("antiguedad_dias")
     vec_nan = _clean_finite(sample_row_low if sample_row_low is not None else sample_row_high)
     vec_nan[0, nan_idx] = np.nan
 
@@ -87,6 +88,7 @@ def export_model_and_metrics(
     audit: dict[str, Any],
     model_comparison: list[dict[str, Any]],
     sample_vector_low: np.ndarray | None = None,
+    operational_cutoff: date | None = None,
 ) -> tuple[Path, Path, dict[str, Any]]:
     """Convierte el pipeline a model.onnx, inspecciona tensores reales y genera metrics.json."""
     output_dir = output_dir.resolve()
@@ -94,7 +96,7 @@ def export_model_and_metrics(
     model_path = output_dir / "model.onnx"
     metrics_path = output_dir / "metrics.json"
 
-    n_features = len(FEATURE_NAMES)
+    n_features = len(MODEL_FEATURE_NAMES)
     clf = candidate.pipeline.named_steps["clf"]
     initial_types = [("float_input", FloatTensorType([None, n_features]))]
     options = {type(clf): {"zipmap": False}}
@@ -148,6 +150,7 @@ def export_model_and_metrics(
         "modelo_version": config.version_modelo,
         "run_id": config.run_id,
         "fecha_corte": config.cutoff.isoformat(),
+        "corte_operativo": (operational_cutoff or config.cutoff).isoformat(),
         "horizonte_dias": config.horizon_days,
         "ventana_features_dias": config.feature_window_days,
         "es_fixture": config.es_fixture,
@@ -169,6 +172,7 @@ def export_model_and_metrics(
         "auditoria_datos": audit,
         "interpretabilidad_global": importance_info,
         "features": features_meta,
+        "segmentacion_features": candidate.segmentador,
         "onnx": {
             "input_name": in_meta.name,
             "input_dtype": "float32" if "float" in in_meta.type else in_meta.type,
@@ -178,7 +182,7 @@ def export_model_and_metrics(
             "output_prob_shape": [1, len(candidate.classes)],
             "zipmap": False,
             "opset": opset_main,
-            "features_order": list(FEATURE_NAMES),
+            "features_order": list(MODEL_FEATURE_NAMES),
         },
         "paridad_python": parity,
         "advertencias": warnings,

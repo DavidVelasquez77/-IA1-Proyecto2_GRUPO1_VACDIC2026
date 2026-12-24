@@ -122,8 +122,12 @@ def crear_servidor(citas: CitasService) -> MCPServer:
         return (
             f"Ayuda a reservar el servicio «{servicio}». Pasos: 1) llama a listar_servicios para confirmar el servicio; "
             "2) pide la sucursal y la fecha; 3) llama a consultar_disponibilidad; 4) propone hasta tres espacios "
-            "devueltos por la herramienta; 5) muestra un resumen y pide confirmación explícita; 6) solo entonces llama "
-            "a agendar_cita. Nunca inventes horarios. A un cliente nunca le pidas su cliente_id: viene de su sesión."
+            "devueltos por la herramienta; 5) pide al usuario que elija uno y muestra el resumen. "
+            "En Robotín, llama a agendar_cita para preparar la solicitud con el horario elegido y pide que use "
+            "el botón Confirmar acción de la interfaz. La llamada queda pendiente hasta esa confirmación. "
+            "En otro cliente, obtén confirmación explícita antes de ejecutar la escritura. No afirmes que está "
+            "reservada hasta recibir el resultado del servidor. Nunca inventes horarios. A un cliente nunca "
+            "le pidas su cliente_id: viene de su sesión."
         )
 
     @mcp.prompt()
@@ -131,9 +135,12 @@ def crear_servidor(citas: CitasService) -> MCPServer:
         """Guía para resumir la agenda de una sucursal en una fecha."""
         _exigir_prompt(ctx, {"farmaceutico", "gerente"})
         return (
-            f"Lee el recurso citas://agenda/{sucursal}/{fecha} y resume: citas por servicio, espacios libres, "
-            "asistencias registradas y cancelaciones. Usa solo los identificadores de la agenda; no pidas ni muestres "
-            "nombres, correos ni otros datos personales."
+            f"Consulta la agenda de la sucursal {sucursal} para {fecha} con agenda_sucursal o el recurso "
+            f"citas://agenda/{sucursal}/{fecha}. Resume las citas por servicio, asistencias y cancelaciones. "
+            "Para informar espacios libres, consulta listar_servicios y luego consultar_disponibilidad para cada "
+            "servicio pertinente en esa sucursal y fecha. Usa únicamente los espacios devueltos; si no puedes "
+            "verificarlos, indícalo. No deduzcas disponibilidad de la ausencia de citas. Usa solo identificadores "
+            "de la agenda; no pidas ni muestres nombres, correos ni otros datos personales."
         )
 
     return mcp

@@ -22,8 +22,8 @@ jobs:
       - name: Probar pipeline, pronóstico SARIMA y contratos de análisis
         run: >-
           python -m unittest -v
-          tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion
-          tests.test_fase2_pronostico tests.test_fase2_sarima tests.test_fase2_reglas
+          tests.test_pipeline_runner tests.test_pipeline_contract tests.test_pipeline_integracion tests.test_reproducir_fase2
+          tests.test_fase2_pronostico tests.test_fase2_sarima tests.test_fase2_modulo10 tests.test_fase2_reglas tests.test_fase2_modulo12
           tests.test_abandono_design_contracts tests.test_reglas_asociacion_contracts
       - name: Ejecutar pruebas de limpieza por regla
         run: python -m pytest tests/test_limpieza.py -v
@@ -31,6 +31,23 @@ jobs:
         run: python -m fase2.pipeline --config fase2/config.example.yaml --run-id ci-ejemplo
       - name: Probar órdenes de compra CSV por proveedor
         run: python -m unittest discover -s tests -p "test_fase2_compras.py" -v
+
+  notebook-modulo10:
+    name: Ejecutar notebook reproducible del módulo 10
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Configurar Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias de notebooks
+        run: python -m pip install -r requirements-notebooks.txt
+      - name: Registrar kernel de la corrida
+        run: python -m ipykernel install --sys-prefix --name robotin-fase2
+      - name: Ejecutar con datos sintéticos
+        run: python scripts/ejecutar_notebook_modulo10.py
 
   test-abandono:
     name: Probar abandono sin fuga, ONNX y paridad Python-TS

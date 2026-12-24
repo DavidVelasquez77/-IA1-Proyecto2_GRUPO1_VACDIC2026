@@ -1,0 +1,6 @@
+-r requirements-fase2.txt
+jupyterlab==4.7.0
+ipykernel==7.4.0
+nbclient==0.11.0
+nbformat==5.11.1
+nbconvert==7.18.0

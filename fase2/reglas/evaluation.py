@@ -98,10 +98,11 @@ def evaluate_top_k(
     if acierto_baseline > 0.0:
         mejora_pct = round(((acierto_reglas - acierto_baseline) / acierto_baseline) * 100.0, 2)
     else:
-        mejora_pct = 0.0
+        mejora_pct = None
 
     return {
         "top_k": int(top_k),
+        "estado": "evaluado" if total_queries else "sin_consultas_evaluables",
         "total_consultas_evaluadas": total_queries,
         "acierto_reglas": acierto_reglas,
         "acierto_top_5_sobre_cubiertas": acierto_sobre_cubiertas,
@@ -125,6 +126,52 @@ def summarize_rules(rules: list[dict[str, Any]]) -> dict[str, Any]:
         "lift_max": round(max(lifts), 6) if lifts else 0.0,
         "lift_mediana": round(float(statistics.median(lifts)), 6) if lifts else 0.0,
     }
+
+
+def explain_surprising_rule(
+    rules: list[dict[str, Any]], lines: pd.DataFrame,
+) -> dict[str, Any] | None:
+    """Contrasta una asociación destacada con descuentos y fechas observados."""
+    if not rules or lines.empty:
+        return None
+    baskets = lines.groupby("venta_id")["producto_id"].agg(set)
+    # Preferir evidencia repetida a asociaciones de soporte muy pequeño.
+    ordered = sorted(rules, key=lambda r: (-r["lift"], -r["soporte"], r["antecedentes"], r["consecuentes"]))
+    rule = next((r for r in ordered if r["soporte"] * len(baskets) >= 3 - 1e-6), ordered[0])
+    items = set(rule["antecedentes"]) | set(rule["consecuentes"])
+    matching = set(baskets.index[baskets.map(lambda basket: items <= basket)])
+    result: dict[str, Any] = {
+        "antecedentes": rule["antecedentes_nombres"],
+        "consecuentes": rule["consecuentes_nombres"],
+        "lift": rule["lift"],
+        "canastas_con_regla": len(matching),
+        "canastas_totales": len(baskets),
+        "interpretacion": "Asociación observada; la evidencia no demuestra causalidad.",
+    }
+    if "descuento" in lines:
+        discounts = pd.to_numeric(lines["descuento"], errors="coerce").fillna(0) > 0
+        discounted_ids = set(lines.loc[discounts & lines["producto_id"].isin(items), "venta_id"])
+        antecedents = set(rule["antecedentes"])
+        antecedent_baskets = set(baskets.index[baskets.map(lambda basket: antecedents <= basket)])
+        # Comparar el descuento en la regla con el de las canastas del antecedente.
+        result.update({
+            "canastas_regla_con_descuento": len(matching & discounted_ids),
+            "proporcion_regla_con_descuento": round(len(matching & discounted_ids) / len(matching), 4) if matching else None,
+            "canastas_antecedente": len(antecedent_baskets),
+            "canastas_antecedente_con_descuento": len(antecedent_baskets & discounted_ids),
+            "proporcion_antecedente_con_descuento": round(len(antecedent_baskets & discounted_ids) / len(antecedent_baskets), 4) if antecedent_baskets else None,
+        })
+        rate_rule = result["proporcion_regla_con_descuento"]
+        rate_antecedent = result["proporcion_antecedente_con_descuento"]
+        if rate_rule is not None and rate_antecedent is not None and rate_rule > rate_antecedent:
+            result["interpretacion"] = "El descuento en estos productos aparece con mayor frecuencia en las canastas de la regla que en las del antecedente. Es una pista para revisar promociones, sin demostrar causalidad."
+        else:
+            result["interpretacion"] = "La frecuencia de descuento observada no aporta evidencia de una mayor concentración en la regla. Conviene revisar el periodo y posibles quiebres antes de atribuir una causa."
+    if "fecha_dt" in lines:
+        dates = lines.drop_duplicates("venta_id").set_index("venta_id")["fecha_dt"]
+        months = dates.loc[dates.index.isin(matching)].astype(str).str[:7].value_counts()
+        result["canastas_regla_por_mes"] = {str(k): int(v) for k, v in months.items()}
+    return result
 
 
 def build_merchandising_proposals(
@@ -173,14 +220,21 @@ def build_merchandising_proposals(
         ):
             best_by_pair[pair_key] = rule
 
+    def margin_for(ids: tuple[int, ...]) -> float | None:
+        values = [prod_info[pid]["margen_unitario"] for pid in ids if pid in prod_info]
+        return round(sum(values), 2) if len(values) == len(ids) and all(v is not None for v in values) else None
+
+    def rank_group(item: tuple[tuple[int, ...], dict[str, Any]]) -> tuple[Any, ...]:
+        ids, rule = item
+        margin = margin_for(ids)
+        return (
+            0 if margin is not None and margin > 0 else 1 if margin is None else 2,
+            -float(rule["lift"]), -(margin or 0.0), -float(rule["soporte"]), ids,
+        )
+
     ranked_groups = sorted(
         best_by_pair.items(),
-        key=lambda item: (
-            -float(item[1]["lift"]),
-            -float(item[1]["soporte"]),
-            -float(item[1]["confianza"]),
-            item[0],
-        ),
+        key=rank_group,
     )
 
     proposals: list[dict[str, Any]] = []
@@ -234,6 +288,7 @@ def build_merchandising_proposals(
                 "margen_pct": margen_pct,
                 "margen_disponible": margen_disponible,
                 "requiere_receta_alguno": any_rx,
+                "criterio_seleccion": "Margen conjunto positivo verificable, luego lift y margen; confirmar stock antes de exhibir.",
             }
         )
     return proposals

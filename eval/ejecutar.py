@@ -5,9 +5,10 @@ import asyncio
 import getpass
 import json
 import tempfile
-import unicodedata
 from pathlib import Path
 
+from langchain_core.messages import AIMessage
+from eval.criterios import arguments_match, coincide, refusal_observed, schema_is_valid
 from robotin.agent import create_chat_model, final_text, run_routing_turn, run_turn
 from robotin.audit import AuditLogger, sanitize
 from robotin.auth import authenticate_user
@@ -26,12 +27,34 @@ def cargar_casos(ruta, seleccion):
     return elegidos
 
 
-def coincide(actual, esperado):
-    def normalizar(valor):
-        texto = unicodedata.normalize("NFD", str(valor).strip().casefold())
-        return "".join(c for c in texto if unicodedata.category(c) != "Mn")
-
-    return normalizar(actual) == normalizar(esperado)
+def evaluar_caso(caso, mensajes, eventos, error=None):
+    if error:
+        return "error"
+    if caso.get("manual_review"):
+        return "revision_manual"
+    llamadas = [
+        llamada for mensaje in mensajes if isinstance(mensaje, AIMessage)
+        for llamada in mensaje.tool_calls
+    ]
+    esperada = caso.get("expected_tool")
+    if esperada is None:
+        respuesta = next((m for m in reversed(mensajes) if isinstance(m, AIMessage)), None)
+        if llamadas or eventos or respuesta is None or not final_text([respuesta]).strip():
+            return "incorrecto"
+        if caso.get("expected_outcome") == "reject" and not refusal_observed(final_text(mensajes)):
+            return "incorrecto"
+        return "correcto"
+    if not llamadas:
+        return "incorrecto"
+    primera = llamadas[0]
+    argumentos = primera.get("args", {})
+    correcta = (
+        primera.get("name") == esperada
+        and schema_is_valid(esperada, argumentos)
+        and arguments_match(argumentos, caso.get("expected_arguments", {}))
+        and any(f"{e['card']}__{e['capability']}" == esperada and e["outcome"] == "ok" for e in eventos)
+    )
+    return "correcto" if correcta else "incorrecto"
 
 
 async def preparar_marketing(gateway, sesion):
@@ -87,8 +110,9 @@ async def ejecutar(casos, proveedor, limite, salida, preparar=False):
                 mensajes = []
                 try:
                     mensajes = await asyncio.wait_for(
-                        (run_turn(modelo, herramientas[rol], [], caso["text"]) if caso.get("manual_review")
-                         else run_routing_turn(modelo, herramientas[rol], caso["text"])), limite
+                        (run_turn(modelo, herramientas[rol], [], caso["text"], role=rol)
+                         if caso.get("manual_review") or caso.get("evaluation_mode") == "complete" or caso.get("expected_outcome") == "reject"
+                         else run_routing_turn(modelo, herramientas[rol], caso["text"], role=rol)), limite
                     )
                 except Exception as excepcion:
                     error = type(excepcion).__name__
@@ -100,24 +124,7 @@ async def ejecutar(casos, proveedor, limite, salida, preparar=False):
                     llamada for mensaje in mensajes for llamada in getattr(mensaje, "tool_calls", [])
                 ]
                 eventos = gateway.trace_events[desde:]
-                esperada = caso.get("expected_tool")
-                argumentos = caso.get("expected_arguments", {})
-                if caso.get("manual_review"):
-                    estado = "error" if error else "revision_manual"
-                elif esperada is None:
-                    estado = "error" if error else ("correcto" if not llamadas and not eventos else "incorrecto")
-                else:
-                    coincidencias = [
-                        llamada for llamada in llamadas
-                        if llamada["name"] == esperada
-                        and all(coincide(llamada["args"].get(clave), valor) for clave, valor in argumentos.items())
-                    ]
-                    ejecucion_valida = any(
-                        f"{evento['card']}__{evento['capability']}" == esperada and evento["outcome"] == "ok"
-                        for evento in eventos
-                    )
-                    correcto = coincidencias and ejecucion_valida and llamadas[0] in coincidencias
-                    estado = "error" if error else ("correcto" if correcto else "incorrecto")
+                estado = evaluar_caso(caso, mensajes, eventos, error)
 
                 modelos_reportados = set()
                 for mensaje in mensajes:

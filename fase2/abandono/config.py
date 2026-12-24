@@ -100,6 +100,8 @@ def _parse_optional_date(value: Any, label: str) -> date | None:
 
 
 def _infer_es_fixture(root: dict[str, Any], params: dict[str, Any]) -> bool:
+    if root.get("es_fixture") is True:
+        return True
     if "es_fixture" in params and isinstance(params["es_fixture"], bool):
         return params["es_fixture"]
     etapas = root.get("etapas")
@@ -271,6 +273,10 @@ def load_config(
 
     random_seed = int(params.get("semilla", 19))
     risk_segments_k = int(params.get("segmentos_retencion_k", 3))
+    if risk_segments_k < 1:
+        raise ConfigError("segmentos_retencion_k debe ser >= 1.")
+    if prod_cutoff > cutoff:
+        raise ConfigError("cortes.produccion no puede ser posterior a fecha_corte.")
 
     salida_raw = (
         ov.get("salida")

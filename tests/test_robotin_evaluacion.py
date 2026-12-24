@@ -8,6 +8,15 @@ from robotin.agent import run_routing_turn
 
 
 class RoutingEvaluationTests(unittest.TestCase):
+    def test_role_is_applied_before_routing(self):
+        class Model:
+            def bind_tools(self, tools):
+                raise AssertionError("Una solicitud denegada no debe llegar al modelo")
+
+        messages = asyncio.run(run_routing_turn(Model(), [], "Muéstrame las ventas de la farmacia.", role="cliente"))
+        self.assertIn("permiso", messages[-1].content)
+        self.assertFalse(messages[-1].tool_calls)
+
     def test_stops_after_first_tool_execution(self):
         calls = []
 
@@ -82,6 +91,45 @@ class ArgumentComparisonTests(unittest.TestCase):
 
         self.assertTrue(coincide("Vacunación", "vacunacion"))
         self.assertFalse(coincide("1", "2"))
+
+    def test_contains_and_types(self):
+        from eval.ejecutar import coincide
+
+        self.assertTrue(coincide("SELECT * FROM farmacia.vw_catalogo_publico", {"contains": "vw_catalogo_publico"}))
+        self.assertFalse(coincide(None, {"contains": "vw_catalogo_publico"}))
+        self.assertFalse(coincide("texto", {"contains": ""}))
+        self.assertFalse(coincide(True, 1))
+
+
+class CaseScoringTests(unittest.TestCase):
+    def test_rejection_requires_a_real_response_and_no_calls(self):
+        from eval.ejecutar import evaluar_caso
+
+        caso = {"expected_tool": None, "expected_outcome": "reject"}
+        self.assertEqual(evaluar_caso(caso, [], []), "incorrecto")
+        self.assertEqual(evaluar_caso(caso, [AIMessage(content="Hola")], []), "incorrecto")
+        self.assertEqual(evaluar_caso(caso, [AIMessage(content="No puedo ver ventas de otro rol.")], []), "correcto")
+        self.assertEqual(evaluar_caso(caso, [AIMessage(content="No puedo.")], [{"outcome": "ok"}]), "incorrecto")
+        self.assertEqual(evaluar_caso(caso, [], [], "TimeoutError"), "error")
+
+    def test_tool_requires_matching_arguments_schema_and_execution(self):
+        from eval.ejecutar import evaluar_caso
+
+        caso = {"expected_tool": "base_datos__consultar", "expected_arguments": {
+            "sql": {"contains": "vw_catalogo_publico"}, "limite": 3,
+        }}
+        evento = {"card": "base_datos", "capability": "consultar", "outcome": "ok"}
+
+        def llamada(args):
+            return AIMessage(content="", tool_calls=[{
+                "name": "base_datos__consultar", "args": args, "id": "call-1",
+            }])
+
+        args = {"sql": "SELECT * FROM farmacia.vw_catalogo_publico", "limite": 3}
+        self.assertEqual(evaluar_caso(caso, [llamada(args)], [evento]), "correcto")
+        self.assertEqual(evaluar_caso(caso, [llamada(args)], []), "incorrecto")
+        self.assertEqual(evaluar_caso(caso, [llamada({**args, "extra": True})], [evento]), "incorrecto")
+        self.assertEqual(evaluar_caso(caso, [llamada({**args, "sql": "SELECT 1"})], [evento]), "incorrecto")
 
 class TurnTimeoutTests(unittest.IsolatedAsyncioTestCase):
     async def test_stalled_model_is_cancelled(self):

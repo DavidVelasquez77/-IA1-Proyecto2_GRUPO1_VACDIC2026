@@ -145,6 +145,7 @@ def write_report(
     chosen_model: str,
     config: ForecastConfig,
     seasonality_candidates: pd.DataFrame | None = None,
+    importance: pd.DataFrame | None = None,
 ) -> Path:
     metrics_plot = output_dir / "metricas.png"
     series_plot = output_dir / "series_y_quiebres.png"
@@ -189,6 +190,12 @@ def write_report(
             f"{('alcanzada' if improvement is not None and improvement >= 15 else 'no alcanzada' if improvement is not None else 'sin evidencia común suficiente')}."
         )
     sarima_info = quality.get("sarima", {})
+    model_limit = {
+        "ridge": "Ridge combina efectos lineales regularizados. Puede fallar ante cambios bruscos de surtido, relaciones no lineales o señales futuras desconocidas.",
+        "bosque_aleatorio": "El bosque captura interacciones y umbrales. Puede fallar al extrapolar niveles fuera del historial observado.",
+        "ingenuo": "La media móvil responde al nivel reciente. Puede fallar ante tendencias, promociones o cierres inesperados.",
+        "sarima": "SARIMA modela dependencia temporal cuando hay evidencia estacional suficiente. Puede fallar si cambia el patrón o la serie es discontinua.",
+    }.get(chosen_model, "La validez depende de la estabilidad de las series y de la cobertura temporal.")
     sarima_omissions = sarima_info.get("motivos_sin_ajuste", {})
     sarima_omission_rows = "".join(
         f"<li>{escape(str(reason))}: {int(count)} intento(s)</li>" for reason, count in sorted(sarima_omissions.items())
@@ -204,8 +211,16 @@ def write_report(
         f"Esta corrida usa ventas_completas={str(config.sales_complete).lower()} e inventario_disponibilidad_verificada={str(config.inventory_available_asof_verified).lower()}. "
         "La configuración general conserva ambos controles en false; los true de la configuración DEMO son supuestos de la copia sintética, no evidencia de procedencia de otra base. "
         "Un no-match de ventas solo se vuelve cero cuando la cobertura está declarada completa, la disponibilidad temporal del inventario está verificada, hay foto positiva en esa semana y la sucursal no estuvo cerrada la semana completa. "
-        "Promociones, eventos y epidemiología se reservan para evidencia retrospectiva porque el esquema no tiene fecha verificable de publicación. "
+        "Promociones, eventos y epidemiología solo entran como variables si se suministra una auditoría de disponibilidad por registro; "
+        "sin ella se usan únicamente para evidencia retrospectiva. "
         "Las fotos sin disponibilidad verificable se excluyen de la inferencia de ceros, la censura, las variables y las compras; esas ausencias quedan desconocidas."
+    )
+    scenario_banner = (
+        '<div class="summary"><strong>Escenario académico con inventario simulado.</strong> '
+        'Las ventas proceden de la base configurada. El inventario y las cantidades de compra son hipotéticos. '
+        'No usar para emitir órdenes. El stock de seguridad puede usar varianza agrupada por producto '
+        'o un buffer hipotético de media semana del pronóstico.</div>'
+        if quality.get("escenario_sintetico") else ""
     )
     html = f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -220,6 +235,7 @@ h1,h2{{color:#214c68}} h2{{margin-top:2.1em;border-bottom:1px solid #d9e1e7;padd
 img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f;font-size:13px}}
 </style></head><body>
 <h1>Quiebres de ventas, pronóstico y compras sugeridas</h1>
+{scenario_banner}
 <p>Fase 2 · #23 · corte {escape(config.cutoff.isoformat())} · zona interpretada {escape(config.timezone)}</p>
 <div class="cards">
 <div class="card">Modelo seleccionado<strong>{escape(selected_label)}</strong></div>
@@ -229,6 +245,7 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <div class="card">Combinaciones de compra completas<strong>{purchase_complete}</strong></div>
 </div>
 <div class="summary"><strong>Resultado medido de selección:</strong> {selection_summary}</div>
+<p>{escape(model_limit)}</p>
 <p class="small">Cortes dominicales usados: {escape(folds_text)}. Las cuatro semanas de un corte se evalúan juntas, sin leer ventas observadas entre horizontes al generar predicciones.</p>
 
 <h2>Calidad de datos y cobertura</h2><ul>{quality_rows}</ul>
@@ -240,7 +257,7 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <p>La venta se agrega desde detalle a producto-sucursal-semana. Los joins dimensionales y de señales resumidas preservan filas, unidades e importe neto; la tabla siguiente expone los conteos y no-matches.</p>
 {_table(join_audit)}
 <h2>Quiebres y explicación retrospectiva</h2>
-<p>Detector mediana móvil: W={config.break_window}, mínimo={config.break_min_history}, cambio relativo={config.break_relative:.2f}, magnitud mínima={config.break_min_units:g}. La coincidencia de fuentes es hipótesis, no causalidad.</p>
+<p>Detector mediana móvil: W={config.break_window}, mínimo={config.break_min_history}, cambio relativo={config.break_relative:.2f}, magnitud mínima={config.break_min_units:g}. Las hipótesis contrastan periodo y ámbito con promociones, eventos, epidemiología o suministro. evidencia_causal registra las fuentes y el cambio en unidades y dinero. Sin evidencia específica se indica causa no confirmada. La coincidencia de fuentes no demuestra causalidad.</p>
 <p>El intervalo retrospectivo de alertas es {escape(break_interval)}; contiene {post_cut_break_weeks} semana(s) de alerta posterior(es) al corte {escape(config.cutoff.isoformat())}. Estas alertas y sus señales contextuales se presentan para análisis posterior y no se usaron como evidencia para las decisiones al corte.</p>
 <img src="quiebres.png" alt="Alertas de quiebres por semana">
 {_table(breaks.sort_values('semana_inicio') if not breaks.empty else breaks, 30)}
@@ -249,6 +266,9 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <p>La métrica propia usa todas las predicciones válidas del modelo. La intersección común compara los cuatro modelos en exactamente los mismos cortes, series y horizontes. Si SARIMA reduce demasiado esa muestra, la selección automática usa la intersección común de baseline, Ridge y bosque. Si SARIMA se fija manualmente, la métrica comparable permanece en la intersección de los cuatro; puede quedar sin observaciones y no sustenta una comparación. La fila de selección identifica los modelos comparados; no se elige un ganador usando muestras distintas. También se publican cobertura, n y tiempo promedio de ajuste.</p>
 <p>Modelos usados para la selección: {escape(selected_models)}. El conjunto de comparación con los cuatro modelos conserva su propia intersección para mostrar la cobertura alcanzada por SARIMA.</p>
 {_table(metrics.round(4))}
+<h2>Variables del modelo seleccionado</h2>
+<p>Importancia descriptiva por horizonte del ajuste final. En Ridge se usa el valor absoluto del coeficiente tras el preprocesamiento; en bosque, reducción de impureza. No son efectos causales. Ingenuo y SARIMA no tienen estas importancias de variables externas. El detalle se guarda en importancia_variables.csv.</p>
+{_table(importance.sort_values(["horizonte", "importancia_relativa"], ascending=[True, False]).groupby("horizonte").head(8).round(4) if importance is not None and not importance.empty else pd.DataFrame())}
 <h2>Métricas por serie y horizonte</h2>
 <p>El CSV de métricas por serie incluye MAE, RMSE, n, cobertura, tiempo promedio y motivos cuando no hubo pronóstico. Las filas de SARIMA que no entrenaron permanecen identificables en predicciones_backtest.csv mediante estado_modelo y motivo_modelo.</p>
 {_table(series_metrics.round(4), 200)}
@@ -262,7 +282,7 @@ img{{max-width:100%;height:auto;border:1px solid #e1e7eb}} .small{{color:#55636f
 <p>Compra sugerida = ceil(max(0, suma de los cuatro pronósticos + stock de seguridad − existencias al corte)). El mismo total se repite por semana. Nivel de servicio {config.service_level:.3f} y plazo {config.lead_time_weeks:g} semanas son supuestos de demostración, no política aprobada. Cuando falta predicción, foto, o sigma estimable, el total queda vacío y el motivo aparece en compras_estado.csv.</p>
 {_table(purchase_audit, 100)}
 <h2>Decisiones de precio y promoción para revisión</h2>
-<p>Las decisiones usan únicamente semanas completas terminadas al corte {escape(config.cutoff.isoformat())}. Una comparación de campaña exige que la promoción haya terminado al corte; las semanas previas terminan antes del inicio y no se solapan con las semanas durante la campaña. Son hipótesis de prueba: no estiman elasticidad ni margen y no atribuyen causalidad.</p>
+<p>La evidencia histórica usa únicamente semanas completas terminadas al corte {escape(config.cutoff.isoformat())}. Una comparación de campaña exige que la promoción haya terminado al corte; las semanas previas terminan antes del inicio y no se solapan con las semanas durante la campaña. La columna de pronóstico agrega las series objetivo cuando los cuatro horizontes están disponibles. Son hipótesis de prueba: no estiman elasticidad ni margen y no atribuyen causalidad.</p>
 {_table(decisions)}
 <h2>Limitaciones</h2>
 <ul><li>Ausencia de una línea de venta sin foto semanal positiva o cobertura completa no se convierte en demanda cero.</li>

@@ -57,6 +57,7 @@ class ForecastConfig:
     sarima_candidate_periods: tuple[int, ...] = (4, 13, 26, 52)
     sarima_candidate_validation_folds: int = 3
     sarima_candidate_min_improvement_pct: float = 10.0
+    signals_path: Path | None = None
 
     def database_url(self) -> str:
         value = os.environ.get(self.url_env, "")
@@ -118,6 +119,9 @@ def load_config(path: str | Path) -> ForecastConfig:
     inventory_verified = coverage.get("inventario_disponibilidad_verificada", False)
     if not isinstance(inventory_verified, bool):
         raise ConfigError("origen.cobertura.inventario_disponibilidad_verificada debe ser booleano")
+    signals_value = coverage.get("senales_disponibilidad_csv")
+    if signals_value is not None and (not isinstance(signals_value, str) or not signals_value.strip()):
+        raise ConfigError("origen.cobertura.senales_disponibilidad_csv debe ser una ruta o null")
 
     cutoff = _date(root.get("fecha_corte"), "fecha_corte")
     timezone = root.get("zona_horaria")
@@ -212,6 +216,7 @@ def load_config(path: str | Path) -> ForecastConfig:
         coverage_end=coverage_end,
         sales_complete=sales_complete,
         inventory_available_asof_verified=inventory_verified,
+        signals_path=Path(signals_value).resolve() if signals_value else None,
         cutoff=cutoff,
         timezone=timezone,
         output_dir=Path(output_value).resolve(),

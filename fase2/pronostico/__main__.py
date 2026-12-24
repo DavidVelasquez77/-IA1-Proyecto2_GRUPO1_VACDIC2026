@@ -49,17 +49,49 @@ def _sarima_backtest_summary(backtest: pd.DataFrame) -> dict[str, int]:
     }
 
 
-def run(config: ForecastConfig, output_dir: Path, run_dir: Path | None = None) -> dict[str, Any]:
+def run(config: ForecastConfig, output_dir: Path, run_dir: Path | None = None,
+        escenario_sintetico: bool = False) -> dict[str, Any]:
+    if escenario_sintetico and (run_dir or (output_dir.exists() and any(output_dir.iterdir()))):
+        raise ValueError("El escenario sintético requiere una carpeta de salida nueva y ejecución independiente")
     output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    print("[pronostico] leyendo tablas de Farmacia en solo lectura", flush=True)
-    tables = read_tables(config)
+    from fase2.limpieza.analitica import MARCA, leer_snapshot, limpiar_vistas
+    snapshot = run_dir / "limpieza" if run_dir else None
+    if snapshot and (snapshot / MARCA).is_file():
+        print("[pronostico] leyendo la limpieza analítica de esta corrida", flush=True)
+        tables = leer_snapshot(snapshot)
+        cleaning_quality = json.loads((snapshot / "reporte_calidad.json").read_text(encoding="utf-8"))
+    else:
+        print("[pronostico] leyendo y limpiando vistas de Farmacia en solo lectura", flush=True)
+        tables, cleaning_quality = limpiar_vistas(read_tables(config), config)
+    if escenario_sintetico:
+        from dataclasses import replace
+        from .escenario import inventario_simulado
+        tables = dict(tables)
+        tables["inventario"] = inventario_simulado(tables, config)
+        config = replace(config, inventory_available_asof_verified=True, sales_complete=False, signals_path=None)
+        _write_csv(output_dir / "inventario_simulado.csv", tables["inventario"])
+        _write_json(output_dir / "procedencia_simulacion.json", {
+            "escenario_sintetico": True,
+            "ventas": "Farmacia configurada, solo lectura",
+            "inventario": "Simulado desde ventas de las cuatro semanas anteriores, cobertura hipotética de cuatro semanas",
+            "stock_seguridad": "Varianza propia o agrupada del producto; si falta, buffer hipotético de media semana de pronóstico",
+            "uso": "Demostración académica; las cantidades no son órdenes de compra reales",
+        })
     panel, joins, quality = build_panel(config, tables)
+    quality["escenario_sintetico"] = escenario_sintetico
+    from .senales import SenalesDisponibles
+    signals = SenalesDisponibles(tables, config.signals_path) if config.signals_path else None
+    quality["senales_temporales_auditadas"] = signals is not None
+    if config.signals_path:
+        import hashlib
+        quality["senales_auditoria_sha256"] = hashlib.sha256(config.signals_path.read_bytes()).hexdigest()
+    quality["limpieza_analitica"] = cleaning_quality["tablas"]
     print(f"[pronostico] panel construido: {len(panel)} celdas; auditando señales y quiebres", flush=True)
     joins.extend(context_join_audits(panel, tables))
     breaks = break_table(panel, tables, config)
     print("[pronostico] comparando baseline, Ridge, bosque y SARIMA con cortes temporales", flush=True)
-    metrics, backtest, folds, chosen, series_scope = compare_models(panel, config)
+    metrics, backtest, folds, chosen, series_scope = compare_models(panel, config, signals)
     series_metrics = metrics_by_series(backtest)
     fold_cutoffs = [value + timedelta(days=6) for value in folds]
     if config.selected_model == "sarima":
@@ -73,11 +105,16 @@ def run(config: ForecastConfig, output_dir: Path, run_dir: Path | None = None) -
     else:
         print(f"[pronostico] modelo elegido por intersección común: {chosen}", flush=True)
     print("[pronostico] generando horizonte actual", flush=True)
-    current = forecast_current(panel, config, chosen)
+    importance_rows: list[dict[str, Any]] = []
+    current = forecast_current(panel, config, chosen, importance_rows, signals)
+    importance = pd.DataFrame(importance_rows, columns=[
+        "modelo", "horizonte", "variable", "importancia_relativa", "coeficiente", "metodo", "n_entrenamiento",
+    ])
     purchases, purchase_audit = build_purchase_output(
-        panel, tables["inventario"], current, backtest, chosen, config,
+        panel, tables["inventario"], current, backtest, chosen, config, pooled_sigma=escenario_sintetico,
+        buffer_demo_semanas=0.5 if escenario_sintetico else None,
     )
-    decisions = build_decisions(panel, tables["promocion"], config.cutoff)
+    decisions = build_decisions(panel, tables["promocion"], config.cutoff, current, chosen)
     print("[pronostico] guardando CSV, auditoría y reporte HTML", flush=True)
     join_frame = pd.DataFrame(joins)
 
@@ -92,6 +129,7 @@ def run(config: ForecastConfig, output_dir: Path, run_dir: Path | None = None) -
     _write_csv(output_dir / "pronostico_compras.csv", purchases)
     _write_csv(output_dir / "compras_estado.csv", purchase_audit)
     _write_csv(output_dir / "decisiones_precio_promocion.csv", decisions)
+    _write_csv(output_dir / "importancia_variables.csv", importance)
 
     sarima_backtest = backtest[backtest["modelo"] == "sarima"] if not backtest.empty else pd.DataFrame()
     sarima_backtest_summary = _sarima_backtest_summary(sarima_backtest)
@@ -157,9 +195,11 @@ def run(config: ForecastConfig, output_dir: Path, run_dir: Path | None = None) -
         chosen_model=chosen,
         config=config,
         seasonality_candidates=seasonality_candidates,
+        importance=importance,
     )
     run_info = {
         "estado": "completada",
+        "escenario_sintetico": escenario_sintetico,
         "run_id": os.environ.get("ROBOTIN_RUN_ID"),
         "fecha_corte": config.cutoff.isoformat(),
         "generado_en": datetime.now(ZoneInfo(config.timezone)).isoformat(timespec="seconds"),
@@ -178,6 +218,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", required=True, help="YAML de configuración sin credenciales")
     parser.add_argument("--run-dir", help="Identificador/ruta de corrida cuando invoca fase2.pipeline")
     parser.add_argument("--salida", help="Carpeta del artefacto pronostico en el runner")
+    parser.add_argument("--escenario-sintetico", action="store_true",
+                        help="Demostración independiente con inventario simulado; requiere --salida nueva")
     return parser
 
 
@@ -185,8 +227,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         config = load_config(args.config)
+        if args.escenario_sintetico and (not args.salida or args.run_dir):
+            raise ValueError("Use --escenario-sintetico con --salida y sin --run-dir")
         output_dir = Path(args.salida) if args.salida else config.output_dir
-        result = run(config, output_dir, Path(args.run_dir) if args.run_dir else None)
+        result = run(config, output_dir, Path(args.run_dir) if args.run_dir else None, args.escenario_sintetico)
     except (ConfigError, RuntimeError, ValueError, OSError) as exc:
         print(f"[pronostico] ERROR: {exc}", file=sys.stderr)
         return 2

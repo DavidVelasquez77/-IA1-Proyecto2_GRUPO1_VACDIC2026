@@ -12,6 +12,7 @@ robotin/.streamlit/secrets.toml
 !/eval/precios-y-privacidad.jsonl
 !/eval/encadenamiento.jsonl
 __pycache__/
+**/.ipynb_checkpoints/
 *.py[cod]
 .venv/
 .venv-*/

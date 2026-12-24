@@ -49,9 +49,10 @@ Todo registro excluido en la preparación de canastas se contabiliza explícitam
 ### 2.1 Corte temporal estricto (prohibido el split aleatorio)
 Está prohibido usar `train_test_split` aleatorio o validación cruzada aleatoria sobre `venta_id`. Todas las transacciones válidas se ordenan cronológicamente por `venta.fecha::date` en hora local `America/Guatemala`:
 
-* **Entrenamiento (`venta.fecha::date <= fecha_corte`):** alimenta el minado de reglas de asociación y el ranking de la línea base de más vendidos. Para calibrar `min_support` y `min_confidence` sin mirar el conjunto de prueba, se emplea únicamente el tramo de entrenamiento o un subcorte interno anterior a `fecha_corte` (`fecha <= fecha_calibracion < fecha_corte`).
-* **Prueba / canastas retenidas (`venta.fecha::date > fecha_corte`):** últimas $W$ semanas configurables posteriores a `fecha_corte` (por defecto `semanas_evaluacion = 4`, o hasta $T_{\max}$ disponible).
-* **Invariante anti-fuga verificable en `#18`:** modificar, agregar o eliminar canastas con `venta.fecha::date > fecha_corte` **no debe alterar ni un solo valor** (antecedentes, consecuentes, soporte, confianza, lift ni orden) de las reglas minadas ni del ranking de la línea base.
+* **Entrenamiento de evaluación:** ventas anteriores a las últimas $W$ semanas que terminan en `fecha_corte`. Se minan reglas y se calcula la línea base solo con este tramo. Los mínimos se fijan antes de evaluar o mediante un subcorte interno.
+* **Prueba:** desde `fecha_corte - 7W + 1` días hasta `fecha_corte`, ambos incluidos. `semanas_evaluacion` vale 4 por defecto. El periodo retenido está disponible incluso si el tutor entrega datos solo hasta el corte.
+* **Publicación:** después de evaluar, se vuelven a minar las reglas con todas las ventas que cumplen `venta.fecha::date <= fecha_corte`. Las métricas informadas corresponden al modelo anterior al periodo de prueba.
+* **Invariante anti-fuga verificable en `#18`:** modificar, agregar o eliminar canastas con `venta.fecha::date > fecha_corte` no altera las reglas publicadas, las reglas de evaluación ni el ranking de la línea base.
 
 ### 2.2 Algoritmo, parámetros configurables y orden determinista
 * **Algoritmo por defecto:** **`fpgrowth`** de `mlxtend` (compatible con `apriori` mediante parámetro `algoritmo` cuando se compare equivalencia).
@@ -97,7 +98,7 @@ Métricas obligatorias en `models/reglas/metrics.json`:
   *(Referencia `PR2.pdf` §9.3 / §9.4: **Suficiente** si supera al baseline; **Excelente** si `acierto_reglas >= acierto_baseline * 1.20`, es decir `mejora_relativa_pct >= 20.0`.)*
 
 ### 3.3 Línea base determinista de más vendidos
-Calculada exclusivamente sobre las transacciones válidas de **entrenamiento (`venta.fecha::date <= fecha_corte`)**, ordenando cada `producto_id` por:
+Calculada exclusivamente sobre las transacciones válidas de **entrenamiento de evaluación**, anteriores al inicio del periodo retenido, ordenando cada `producto_id` por:
 1. `COUNT(DISTINCT venta_id)` descendente (frecuencia de presencia en canastas).
 2. Desempate 1: `SUM(cantidad)` (`unidades_vendidas`) descendente.
 3. Desempate 2: `producto_id` ascendente.

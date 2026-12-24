@@ -278,13 +278,14 @@ export class MarketingService {
       async ({ cliente_id }) => {
         try {
           const metrics = this.artifacts.getChurnMetrics();
-          const lines = await this.db.fetchClientSaleLines(metrics.fecha_corte, cliente_id);
+          const cutoff = metrics.corte_operativo ?? metrics.fecha_corte;
+          const lines = await this.db.fetchClientSaleLines(cutoff, cliente_id);
           if (lines.length === 0) {
             return errorContent(
-              `El cliente ${cliente_id} no registra compras identificadas hasta la fecha de corte ${metrics.fecha_corte}.`,
+              `El cliente ${cliente_id} no registra compras identificadas hasta la fecha de corte ${cutoff}.`,
             );
           }
-          const features = computeClientChurnFeatures(lines, metrics.fecha_corte);
+          const features = computeClientChurnFeatures(lines, cutoff);
           const pred = await this.artifacts.predictClient(cliente_id, features);
           return jsonContent(pred);
         } catch (err) {
@@ -312,8 +313,9 @@ export class MarketingService {
             return errorContent(`Segmento ${segmento_id} no existe en la segmentación actual.`);
           }
 
-          const lines = await this.db.fetchClientSaleLines(metrics.fecha_corte);
-          const allPreds = await this.predictAllAtCutoff(lines, metrics.fecha_corte);
+          const cutoff = metrics.corte_operativo ?? metrics.fecha_corte;
+          const lines = await this.db.fetchClientSaleLines(cutoff);
+          const allPreds = await this.predictAllAtCutoff(lines, cutoff);
           const filtered = allPreds
             .filter((p) => p.en_riesgo)
             .map((p) => {
@@ -325,18 +327,21 @@ export class MarketingService {
                 nombre_segmento: seg?.nombre ?? null,
               };
             })
-            .filter((p) => segmento_id === undefined || p.segmento_id === segmento_id)
-            .slice(0, n ?? 20);
+            .filter((p) => segmento_id === undefined || p.segmento_id === segmento_id);
+          const requested = filtered.slice(0, n ?? 20);
 
           return jsonContent({
             version_modelo: metrics.version_modelo,
             run_id: metrics.run_id,
             fecha_corte: metrics.fecha_corte,
+            corte_operativo: cutoff,
             es_fixture: Boolean(metrics.es_fixture),
             umbral: metrics.umbral,
             segmento_id_filtro: segmento_id ?? null,
-            total_devueltos: filtered.length,
-            clientes: filtered,
+            total_evaluados: allPreds.length,
+            total_en_riesgo: filtered.length,
+            total_devueltos: requested.length,
+            clientes: requested,
           });
         } catch (err) {
           return errorContent((err as Error).message);

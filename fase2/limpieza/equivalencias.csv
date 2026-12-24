@@ -7,3 +7,12 @@ cliente,genero,masc,masculino
 cliente,genero,Masculino,masculino
 sucursal,estado,Abierta,abierta
 sucursal,estado,Cerrada,cerrada
+producto,laboratorio,GENFAR,Genfar
+producto,laboratorio,Genfar S.A.,Genfar
+producto,laboratorio,PFIZER,Pfizer
+producto,laboratorio,Pfizer Inc.,Pfizer
+producto,laboratorio,BAYER,Bayer
+producto,laboratorio,Bayer S.A.,Bayer
+producto,nombre,Acetaminofen,Acetaminofén
+producto,nombre,Acido acetilsalicilico,Ácido acetilsalicílico
+producto,nombre,IBUPROFENO,Ibuprofeno

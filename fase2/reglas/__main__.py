@@ -3,41 +3,67 @@
 from __future__ import annotations
 
 import argparse
+from datetime import timedelta
 import sys
 from pathlib import Path
 from typing import Any
 
 from .config import ConfigError, RulesConfig, load_config
-from .data import prepare_baskets, read_tables
-from .evaluation import build_merchandising_proposals, evaluate_top_k, summarize_rules
+from .calibration import calibrate_minima
+from .data import historical_evaluation_split, prepare_baskets, read_tables
+from .evaluation import build_merchandising_proposals, evaluate_top_k, explain_surprising_rule, summarize_rules
 from .export import export_rules_and_metrics
 from .mining import compute_bestsellers_baseline, mine_association_rules
 from .report import write_reports
 
 
-def run(config: RulesConfig) -> dict[str, Any]:
+def run(config: RulesConfig, run_dir: Path | None = None) -> dict[str, Any]:
     print(
         f"[reglas] origen={config.source_mode} corte={config.cutoff.isoformat()} "
         f"algoritmo={config.algorithm} min_support={config.min_support} min_conf={config.min_confidence}",
         flush=True,
     )
     tables = read_tables(config)
+    if run_dir is not None:
+        from fase2.limpieza.analitica import aplicar_snapshot_analitico
+        tables = aplicar_snapshot_analitico(tables, run_dir / "limpieza")
     prepared = prepare_baskets(tables, config)
-    baseline = compute_bestsellers_baseline(prepared.train_lines, prepared.catalog)
+    eval_train, eval_lines, eval_test, eval_start = historical_evaluation_split(prepared, config)
+    calibration = calibrate_minima(prepared, config, eval_start)
+    baseline = compute_bestsellers_baseline(eval_lines, prepared.catalog)
+    eval_rules = mine_association_rules(eval_train, prepared.catalog, config)
     rules = mine_association_rules(prepared.train_baskets, prepared.catalog, config)
-    eval_metrics = evaluate_top_k(prepared.test_baskets, rules, baseline, top_k=config.top_k)
+    eval_metrics = evaluate_top_k(eval_test, eval_rules, baseline, top_k=config.top_k)
     summary_rules = summarize_rules(rules)
     proposals = build_merchandising_proposals(rules, prepared.catalog, max_proposals=3)
+    audit = {
+        **prepared.audit,
+        "canastas_train_evaluacion": len(eval_train),
+        "canastas_prueba_totales": len(eval_test),
+        "canastas_evaluables_prueba": sum(len(items) >= 2 for _, items in eval_test),
+        "canastas_insuficientes_un_item_prueba": sum(len(items) == 1 for _, items in eval_test),
+    }
+    protocol = {
+        "calibracion_minimos": calibration,
+        "metodo": "ultimas_semanas_hasta_corte",
+        "inicio_prueba": eval_start.isoformat(),
+        "fin_prueba": config.cutoff.isoformat(),
+        "fin_entrenamiento": (eval_start - timedelta(days=1)).isoformat(),
+        "reglas_evaluacion": summarize_rules(eval_rules),
+        "reglas_publicadas": "Reajustadas con todas las canastas hasta fecha_corte.",
+    }
 
     reglas_path, metrics_path, reglas_payload, metrics_payload = export_rules_and_metrics(
         config.output_dir,
         config=config,
         rules=rules,
-        audit=prepared.audit,
+        audit=audit,
         eval_metrics=eval_metrics,
         summary_rules=summary_rules,
         proposals=proposals,
         baseline_ranking=baseline,
+        evaluation_protocol=protocol,
+        surprising_rule=explain_surprising_rule(rules, prepared.train_lines),
     )
 
     report_md: Path | None = None
@@ -87,7 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--min-confidence", type=float, help="Confianza mínima en (0, 1]")
     parser.add_argument("--min-lift", type=float, help="Piso de lift (>= 1.0; filtro estricto > piso)")
     parser.add_argument("--max-len", type=int, help="Longitud máxima de itemsets frecuentes")
-    parser.add_argument("--semanas-evaluacion", type=int, help="Semanas posteriores al corte para evaluación")
+    parser.add_argument("--semanas-evaluacion", type=int, help="Semanas hasta el corte reservadas para evaluación")
     return parser
 
 
@@ -109,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     try:
         config = load_config(args.config, overrides={k: v for k, v in overrides.items() if v is not None})
-        result = run(config)
+        result = run(config, run_dir=Path(args.run_dir) if args.run_dir else None)
     except (ConfigError, RuntimeError, ValueError, OSError) as exc:
         print(f"[reglas] ERROR: {exc}", file=sys.stderr)
         return 2

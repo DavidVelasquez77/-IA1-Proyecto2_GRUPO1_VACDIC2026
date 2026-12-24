@@ -39,6 +39,14 @@ docker compose -f servers/citas/compose.yaml --env-file servers/citas/.env logs 
 
 Sin esa configuración el servidor arranca con el calendario simulado (`CITAS_CALENDAR_MODE=simulado`), sin bloques ocupados.
 
+Para comprobar en PC3 que hay al menos dos calendarios distintos accesibles con permiso de escritura, ejecuta desde la raíz con el Compose activo.
+
+```bash
+docker compose -f servers/citas/compose.yaml --env-file servers/citas/.env exec citas-mcp python -m servers.citas.verificar_calendarios
+```
+
+El comando consulta PostgreSQL en modo de solo lectura y verifica con Google el permiso efectivo y `freeBusy`. Devuelve `ok: true` si hay al menos dos calendarios distintos verificados. No crea eventos ni imprime IDs o credenciales. Un resultado `false` requiere revisar la configuración de las sucursales, el modo de Calendar o los permisos de la cuenta.
+
 ## 3. Invitaciones y recordatorios con OAuth (#31)
 
 Una cuenta de servicio no puede agregar asistentes sin delegación de dominio. Por eso las invitaciones usan el modo `oauth`, con una **cuenta de prueba del grupo** que autoriza la app una sola vez.

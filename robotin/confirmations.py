@@ -116,3 +116,16 @@ class PendingActionStore:
     def discard_session(self, session_id: str) -> None:
         with self._lock:
             self._items = {key: value for key, value in self._items.items() if value.session_id != session_id}
+
+    def expire_for_session(self, identity: Identity, session_id: str) -> int:
+        """Remove expired actions for this session so the interface can notify its owner."""
+        with self._lock:
+            now = self.clock()
+            expired = [
+                key for key, action in self._items.items()
+                if action.expires_at <= now and action.session_id == session_id
+                and action.subject == identity.sub and action.role == identity.role
+            ]
+            for key in expired:
+                self._items.pop(key, None)
+            return len(expired)

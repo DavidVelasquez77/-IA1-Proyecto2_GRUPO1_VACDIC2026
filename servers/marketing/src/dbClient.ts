@@ -85,7 +85,7 @@ export class BaseDatosMCPClient implements DataProvider {
     return token;
   }
 
-  async consultar(sql: string, limite = this.opts.pageSize): Promise<BaseDatosQueryResult> {
+  private async withClient<T>(operation: (client: Client) => Promise<T>): Promise<T> {
     const token = await this.getServiceToken();
     const transport = new StreamableHTTPClientTransport(new URL(this.opts.endpointUrl), {
       requestInit: {
@@ -97,38 +97,40 @@ export class BaseDatosMCPClient implements DataProvider {
     const client = new Client({ name: "marketing-db-client", version: "1.0.0" });
     try {
       await client.connect(transport);
-      const raw = await client.callTool({
-        name: "consultar",
-        arguments: { sql, limite },
-      });
-      return parseQueryResult(raw as {
-        isError?: boolean;
-        structuredContent?: Record<string, unknown>;
-        content?: Array<{ type: string; text?: string }>;
-      });
+      return await operation(client);
     } finally {
       await client.close().catch(() => undefined);
     }
   }
 
+  private async query(client: Client, sql: string, limite: number): Promise<BaseDatosQueryResult> {
+    const result = await client.callTool({ name: "consultar", arguments: { sql, limite } });
+    return parseQueryResult(result as Parameters<typeof parseQueryResult>[0]);
+  }
+
+  async consultar(sql: string, limite = this.opts.pageSize): Promise<BaseDatosQueryResult> {
+    return this.withClient((client) => this.query(client, sql, limite));
+  }
+
   /** Paginación determinista verificando `truncado` para no omitir registros. */
   async fetchAllRows(baseSelectSQL: string, idColumn: string): Promise<Array<Record<string, unknown>>> {
-    const collected: Array<Record<string, unknown>> = [];
-    let offset = 0;
-    const maxPages = 500;
-
-    for (let page = 0; page < maxPages; page++) {
-      const pagedSQL = `${baseSelectSQL} ORDER BY ${idColumn} ASC LIMIT ${this.opts.pageSize} OFFSET ${offset}`;
-      const res = await this.consultar(pagedSQL, this.opts.pageSize);
-      const objs = rowsToObjects(res);
-      collected.push(...objs);
-      if (objs.length < this.opts.pageSize && !res.truncado) {
-        break;
+    return this.withClient(async (client) => {
+      const collected: Array<Record<string, unknown>> = [];
+      const maxPages = 500;
+      for (let page = 0; page < maxPages; page++) {
+        const pagedSQL = `${baseSelectSQL} ORDER BY ${idColumn} ASC LIMIT ${this.opts.pageSize} OFFSET ${collected.length}`;
+        const res = await this.query(client, pagedSQL, this.opts.pageSize);
+        const rows = rowsToObjects(res);
+        collected.push(...rows);
+        if (rows.length < this.opts.pageSize && !res.truncado) {
+          return collected;
+        }
+        if (rows.length === 0) {
+          throw new Error("Base de datos indicó una página truncada sin filas.");
+        }
       }
-      offset += objs.length;
-      if (objs.length === 0) break;
-    }
-    return collected;
+      throw new Error("Se alcanzó el límite de páginas antes de completar la consulta de Base de datos.");
+    });
   }
 
   async fetchClientRFM(referenceDate?: string): Promise<ClientRFMRow[]> {

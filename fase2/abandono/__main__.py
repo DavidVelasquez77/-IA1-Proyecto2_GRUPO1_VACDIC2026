@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .config import ChurnConfig, ConfigError, load_config
-from .data import FEATURE_NAMES, build_temporal_splits, read_tables
+from .data import build_temporal_splits, read_tables
 from .evaluation import (
     build_risk_list_with_segments,
     compute_global_importance_and_meta,
@@ -22,11 +22,15 @@ from .evaluation import (
 from .export import export_model_and_metrics
 from .modeling import rubric_level, safe_binary_metrics, train_and_compare
 from .report import write_report_and_csvs
+from .segmentation import MODEL_FEATURE_NAMES, add_segment_feature
 
 
 def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
     print(f"[abandono] leyendo origen={config.source_mode} sin PII (corte={config.cutoff})", flush=True)
     tables = read_tables(config)
+    if run_dir is not None:
+        from fase2.limpieza.analitica import aplicar_snapshot_analitico
+        tables = aplicar_snapshot_analitico(tables, run_dir / "limpieza")
     splits = build_temporal_splits(tables, config)
     print(
         f"[abandono] cortes: train={len(splits.train_cutoffs)} ({len(splits.train)} filas), "
@@ -129,8 +133,9 @@ def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
 
     hi_test_idx = int(np.argmax(selected.test_probs))
     lo_test_idx = int(np.argmin(selected.test_probs))
-    sample_row_high = splits.test[list(FEATURE_NAMES)].iloc[hi_test_idx].to_numpy(dtype=np.float32)
-    sample_row_low = splits.test[list(FEATURE_NAMES)].iloc[lo_test_idx].to_numpy(dtype=np.float32)
+    test_features = add_segment_feature(splits.test, selected.segmentador)
+    sample_row_high = test_features[list(MODEL_FEATURE_NAMES)].iloc[hi_test_idx].to_numpy(dtype=np.float32)
+    sample_row_low = test_features[list(MODEL_FEATURE_NAMES)].iloc[lo_test_idx].to_numpy(dtype=np.float32)
     model_path, metrics_path, metrics_payload = export_model_and_metrics(
         selected,
         config.output_dir,
@@ -150,22 +155,24 @@ def run(config: ChurnConfig, run_dir: Path | None = None) -> dict[str, Any]:
         selection_reason=selection_reason,
         audit=splits.audit,
         model_comparison=comp_rows,
+        operational_cutoff=splits.prod_cutoff,
     )
 
     # Inferencia operativa en prod_cutoff + lista de riesgo por segmento + casos locales explicados.
-    X_prod = splits.prod[list(FEATURE_NAMES)].to_numpy(dtype=np.float32)
+    prod_features = add_segment_feature(splits.prod, selected.segmentador)
+    X_prod = prod_features[list(MODEL_FEATURE_NAMES)].to_numpy(dtype=np.float32)
     prod_probs = selected.pipeline.predict_proba(X_prod)[:, selected.positive_index]
     risk_df, segment_summaries = build_risk_list_with_segments(
-        splits.prod, prod_probs, chosen_threshold, features_meta, config
+        prod_features, prod_probs, chosen_threshold, features_meta, config
     )
 
     local_examples: list[dict[str, Any]] = []
     if not splits.prod.empty:
         hi_idx = int(np.argmax(prod_probs))
         lo_idx = int(np.argmin(prod_probs))
-        local_examples.append(explain_local_client(splits.prod.iloc[hi_idx], float(prod_probs[hi_idx]), chosen_threshold, features_meta))
+        local_examples.append(explain_local_client(prod_features.iloc[hi_idx], float(prod_probs[hi_idx]), chosen_threshold, features_meta))
         if lo_idx != hi_idx:
-            local_examples.append(explain_local_client(splits.prod.iloc[lo_idx], float(prod_probs[lo_idx]), chosen_threshold, features_meta))
+            local_examples.append(explain_local_client(prod_features.iloc[lo_idx], float(prod_probs[lo_idx]), chosen_threshold, features_meta))
 
     reports_dir = config.reports_dir
     if reports_dir is None:

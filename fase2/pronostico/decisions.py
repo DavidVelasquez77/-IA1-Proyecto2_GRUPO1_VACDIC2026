@@ -25,7 +25,8 @@ def _normalize_active(value: Any) -> str | None:
     return None if normalized in _INVALID_ACTIVE_MARKERS else normalized
 
 
-def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) -> pd.DataFrame:
+def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any,
+                    forecast: pd.DataFrame | None = None, model_name: str | None = None) -> pd.DataFrame:
     cut = cutoff.date() if hasattr(cutoff, "date") else cutoff
     last_start = cut - timedelta(days=cut.weekday())
     recent_start = last_start - timedelta(weeks=11)
@@ -39,6 +40,12 @@ def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) 
                        (available["week_start"] <= last_start) &
                        available["demand_eligible"].astype(bool)].copy()
     rows: list[dict[str, Any]] = []
+    targets: dict[str, set[tuple[int, int]]] = {}
+
+    def target(product_ids, branch=None):
+        return {(int(r.producto_id), int(r.sucursal_id))
+                for r in available[available["producto_id"].isin(product_ids)].itertuples()
+                if branch is None or int(r.sucursal_id) == branch}
 
     if not recent.empty:
         products = recent.groupby(["producto_id", "nombre"], as_index=False).agg(
@@ -48,6 +55,7 @@ def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) 
             importe_neto=("importe_neto", "sum"),
         ).sort_values(["unidades", "producto_id"], ascending=[False, True])
         top = products.iloc[0]
+        targets["precio-01"] = target([int(top["producto_id"])])
         rows.append(_row(
             "precio-01", "precio",
             f"Mantener el precio observado de {top['nombre']} (producto {int(top['producto_id'])}) y evitar una rebaja general; si se prueba descuento, limitarlo a un grupo de sucursales y comparar unidades y neto.",
@@ -92,6 +100,7 @@ def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) 
                                    f"{meta.get('nombre')} / sucursal {int(branch_id)}"))
         if applicable:
             best = max(applicable, key=lambda item: (item[0], -item[1], -item[2]))
+            targets["promo-01"] = target([best[1]], best[2])
             selected_series = available[(available["producto_id"] == best[1]) & (available["sucursal_id"] == best[2])]
             selected_series = selected_series.copy()
             selected_series["_decision_week_end"] = selected_series["week_start"].map(lambda start: start + timedelta(days=6))
@@ -152,6 +161,8 @@ def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) 
                 pair_candidates.append((divergence, ingredient, int(branch), brand_old, brand_now, generic_old, generic_now))
     if pair_candidates:
         _, ingredient, branch, brand_old, brand_now, generic_old, generic_now = max(pair_candidates, key=lambda x: (x[0], x[1], x[2]))
+        ids = available.loc[available["principio_activo"].map(_normalize_active) == _normalize_active(ingredient), "producto_id"].unique()
+        targets["precio-02"] = target(ids, branch)
         rows.append(_row(
             "precio-02", "precio_promocion",
             f"Revisar el diferencial de precio/promoción de marca y genérico para {ingredient} en sucursal {branch}; probar cambios por separado y monitorear disponibilidad.",
@@ -160,6 +171,7 @@ def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) 
         ))
     elif len(rows) < 3 and not recent.empty:
         bottom = products.sort_values(["unidades", "producto_id"]).iloc[0]
+        targets["precio-02"] = target([int(bottom["producto_id"])])
         rows.append(_row(
             "precio-02", "promocion",
             f"Si hay inventario y el producto {bottom['nombre']} (producto {int(bottom['producto_id'])}) sigue activo, probar un descuento limitado contra sucursales de control antes de ampliarlo.",
@@ -170,10 +182,31 @@ def build_decisions(panel: pd.DataFrame, promotions: pd.DataFrame, cutoff: Any) 
     if len(rows) < 3 and not recent.empty:
         # Otra decisión verificable de precio, basada en el producto con mayor neto.
         by_net = products.sort_values(["importe_neto", "producto_id"], ascending=[False, True]).iloc[0]
+        targets["precio-03"] = target([int(by_net["producto_id"])])
         rows.append(_row(
             "precio-03", "precio",
             f"Evitar una reducción general del precio de {by_net['nombre']} (producto {int(by_net['producto_id'])}); reservar cualquier descuento para una comparación controlada.",
             f"Encabezó el importe neto observado del periodo con {float(by_net['importe_neto']):.2f} y {float(by_net['unidades']):.0f} unidades.",
             "La moneda debe confirmarse con Diego; el neto no representa margen, no hay precio/costo histórico por vigencia ni experimento que estime efecto de descuento.",
         ))
+    if forecast is not None:
+        horizon = 4
+        for row in rows:
+            keys = targets.get(row["decision_id"], set())
+            matches = forecast[[(int(p), int(s)) in keys for p, s in
+                                zip(forecast["producto_id"], forecast["sucursal_id"])]]
+            expected = len(keys) * horizon
+            values = pd.to_numeric(matches["unidades_pronosticadas"], errors="coerce")
+            unique = not matches.duplicated(["producto_id", "sucursal_id", "horizonte"]).any()
+            valid = np.isfinite(values) & matches["horizonte"].isin(range(1, horizon + 1))
+            complete = bool(expected and unique and len(matches) == expected and valid.all())
+            row["modelo_pronostico"] = model_name
+            row["series_objetivo"] = len(keys)
+            row["filas_pronostico_validas"] = int(valid.sum())
+            row["unidades_pronosticadas_horizonte"] = float(values.sum()) if complete else None
+            row["evidencia_pronostico"] = (
+                f"{model_name}: {float(values.sum()):.2f} unidades en {horizon} semanas para {len(keys)} series. "
+                "Usar como escenario de planificación, sujeto a disponibilidad y error temporal."
+                if complete else "Cobertura insuficiente para justificar una cantidad agregada de pronóstico."
+            )
     return pd.DataFrame(rows)

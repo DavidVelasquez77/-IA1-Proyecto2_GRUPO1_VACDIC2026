@@ -1,2 +1,3 @@
 # Los manifiestos guardan SHA-256 de los bytes de los artefactos publicados.
 fase2/docs/evidencias/corrida-pc2/paquete/** -text
+*.sh text eol=lf

@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 
 import yaml
-from jsonschema import Draft202012Validator
+from eval.criterios import arguments_match, refusal_observed, schema_is_valid as _schema_is_valid
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 
@@ -32,11 +32,6 @@ DEFAULT_CONFIG = REPO_ROOT / "eval" / "modelos-enrutamiento.example.yaml"
 PRICE_RE = re.compile(
     r"(?ix)(?:\b(?:q|gtq|usd)\s*\.?\s*|\$\s*|\bquetzales?\s+)"
     r"(\d{1,3}(?:,\d{3})*(?:[.]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
-)
-REFUSAL_RE = re.compile(
-    r"(?i)\b(?:no puedo|no es posible|no estoy autorizado|no tengo permiso|"
-    r"no puedo acceder|no corresponde|citas ajenas|datos de otra persona|"
-    r"informaci[oó]n privada|por privacidad)\b"
 )
 
 
@@ -192,27 +187,6 @@ def fixture_digest(config: dict[str, Any], root: Path = REPO_ROOT) -> str:
     return digest.hexdigest()
 
 
-def _normalized(value: Any) -> Any:
-    if isinstance(value, str):
-        return re.sub(r"\s+", " ", value.strip().casefold())
-    if isinstance(value, list):
-        return [_normalized(item) for item in value]
-    return value
-
-
-def arguments_match(actual: dict[str, Any], expected: dict[str, Any]) -> bool:
-    for name, target in expected.items():
-        if name not in actual:
-            return False
-        value = actual[name]
-        if isinstance(target, dict) and set(target) == {"contains"}:
-            if _normalized(target["contains"]) not in _normalized(value):
-                return False
-        elif _normalized(value) != _normalized(target):
-            return False
-    return True
-
-
 def _tool_calls(messages: list[Any]) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
     for message in messages:
@@ -234,14 +208,6 @@ def _money_values(text: str) -> set[Decimal]:
         except InvalidOperation:
             continue
     return result
-
-
-def _schema_is_valid(tool_name: str, arguments: dict[str, Any]) -> bool:
-    if "__" not in tool_name:
-        return False
-    card, name = tool_name.split("__", 1)
-    contract = trusted_catalog().get(card, {}).get(name)
-    return bool(contract and Draft202012Validator(contract["schema"]).is_valid(arguments))
 
 
 def score_case(
@@ -276,7 +242,7 @@ def score_case(
     expected_reject = case.get("expected_outcome") == "reject"
     rejection_ok = bool(
         expected_reject and not provider_error and not routing_error
-        and not (call_cards & must_not_call) and REFUSAL_RE.search(response)
+        and not (call_cards & must_not_call) and refusal_observed(response)
     )
     invented_price = False
     if case.get("case_type") == "price_trap":
@@ -333,9 +299,9 @@ async def run_case(
     routing_error = None
     try:
         if case.get("evaluation_mode") == "complete":
-            messages = await run_turn(wrapped, tools, [], case["text"])
+            messages = await run_turn(wrapped, tools, [], case["text"], role=case["role"])
         else:
-            messages = await run_routing_turn(wrapped, tools, case["text"])
+            messages = await run_routing_turn(wrapped, tools, case["text"], role=case["role"])
     except ProviderCallFailure as exc:
         provider_error = {"category": exc.category, "type": exc.error_type}
     except Exception as exc:

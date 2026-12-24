@@ -94,7 +94,8 @@ Si en `#19` se evalúa ampliar el conjunto con atributos categóricos o de segme
 * **Segmento de K-means (regla estricta anti-fuga):**
   * Si el segmento de K-means se utiliza como variable predictora, el algoritmo de clustering debe ajustarse y asignar el segmento usando **únicamente variables RFM calculadas con ventas $\le t_c$ del conjunto de entrenamiento**.
   * **Prohibido:** unir al dataset de entrenamiento/prueba la tabla de segmentos calculada por Marketing con ventas posteriores a $t_c$, ya que los centroides y asignaciones incorporarían comportamiento futuro dentro de $(t_c, t_c + 60]$ (fuga de información).
-  * **Separación arquitectónica adoptada:** el clasificador ONNX base usa las 11 variables continuas/binarias anteriores (calculables de forma idéntica sin depender de un `k` interactivo), mientras que Marketing cruza las predicciones de abandono con la segmentación activa en `clientes_en_riesgo` y `plan_de_retencion` (`PR2.pdf` Módulo 11.7).
+  * **Implementación actual:** se ajusta K-means con RFM del entrenamiento y se agrega `segmento_kmeans` al vector del clasificador. Los centros, la escala y las medianas se exportan en `metrics.json`. Validación, prueba y Marketing asignan el centro más cercano sin reajustar. El identificador comienza en 0 y ordena los centros por gasto descendente, frecuencia descendente y recencia ascendente. La segmentación interactiva de Marketing puede usar otros grupos y se mantiene separada.
+  * Los artefactos históricos de 11 variables siguen siendo compatibles. Los nuevos declaran 12 en `onnx.features_order` y requieren `segmentacion_features`.
 
 ---
 

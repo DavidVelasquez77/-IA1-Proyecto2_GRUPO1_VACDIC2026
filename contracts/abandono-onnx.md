@@ -60,6 +60,15 @@ El artefacto `model.onnx` encapsula un `sklearn.pipeline.Pipeline` completo:
 4. **Exportación sin `ZipMap`:** se exporta pasando `options={type(clf): {"zipmap": False}}` para que `output_probability` sea un tensor plano `float32` de forma `[N, 2]` directamente legible por `onnxruntime-node` en TypeScript.
 
 ### 3.2 Qué debe preparar TypeScript de forma idéntica antes de inferir
+
+**Extensión compatible para artefactos nuevos.** Cuando `onnx.features_order` contiene
+`segmento_kmeans`, se calcula antes de construir el tensor. `metrics.json` incluye
+`segmentacion_features` con `variables`, `medianas`, `media`, `escala` y
+`centros_escalados` en el orden aprendido en entrenamiento. Se estandariza RFM
+con esos valores y se usa el índice del centro de menor distancia euclídea,
+comenzando en 0. El tensor nuevo tiene 12 columnas. Los artefactos históricos de
+11 columnas conservan el comportamiento descrito abajo. Marketing no reajusta
+estos centros durante la inferencia.
 Antes de invocar `session.run({ [input_name]: tensor })`, `servers/marketing/` debe ejecutar exactamente los mismos pasos que el extractor Python de `fase2/abandono/`:
 1. **Consulta en Base de datos:** mediante su token de servicio `gerente` (`sub = "svc-marketing"`), obtiene para el `cliente_id` (o lote de clientes elegibles) las compras identificadas (`cliente_id IS NOT NULL`) con `fecha::date <= fecha_corte` y la fecha de registro de `vw_clientes_analisis` (sin leer `nombre` ni `correo`).
 2. **Cálculo determinista al corte:** aplica las 11 fórmulas exactas de [abandono-variables-y-etiqueta.md](../docs/fase-2/abandono-variables-y-etiqueta.md):
